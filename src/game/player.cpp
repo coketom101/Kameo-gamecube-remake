@@ -41,6 +41,7 @@ bool Game::transformTo(Form f) {
     }
     p_.pos = test;
     p_.form = f;
+    world_.revealPhantoms = f == FORM_LUMISPRITE;
     p_.transformFlash = 1.f;
     p_.attackT = p_.specialT = -1;
     p_.leaping = p_.leapStomp = false;
@@ -55,6 +56,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_MAGMABACK ? Vec3{1.0f, 0.45f, 0.1f}
              : f == FORM_CLINGTAIL ? Vec3{0.55f, 0.85f, 0.35f}
              : f == FORM_SPRINGHOP ? Vec3{0.75f, 0.85f, 1.0f}
+             : f == FORM_LUMISPRITE ? Vec3{1.0f, 0.95f, 0.6f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -455,6 +457,12 @@ void Game::playerAttack() {
             synth_.play(Sfx::Hit);
             if (settings_.screenShake) shake_ = std::max(shake_, 0.12f);
             break;
+        case FORM_LUMISPRITE:  // Flare: a quick bolt of light
+            p_.attackT = 0;
+            projectiles_.push_back({origin, aim * 18.f, 0.9f, 1.f * stageMul(save_, FORM_LUMISPRITE, 0.25f), 0.4f,
+                                    Element::Light, true, 0});
+            synth_.play(Sfx::Bolt);
+            break;
         case FORM_SPRINGHOP:  // Hop Kick: a quick double-legged kick in front
             p_.attackT = 0;
             hitWorldAt(origin + forwardOf(p_.yaw) * 0.6f, 1.4f, Element::Storm, 1.4f * stageMul(save_, FORM_SPRINGHOP, 0.25f));
@@ -578,6 +586,20 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 p_.energy -= 30;
                 p_.specialT = 0;
                 p_.vel.x = p_.vel.z = 0;
+            }
+            break;
+        case FORM_LUMISPRITE:
+            // Radiant Pulse: heals Fenna a little and dazzles everything nearby.
+            if (pressed) {
+                if (p_.energy < 40) {
+                    showMessage("Lumisprite's light is too dim. Let it recharge.", 1.5f);
+                    break;
+                }
+                p_.energy -= 40;
+                p_.health = std::min(p_.maxHealth, p_.health + 1.f + save_.progress[FORM_LUMISPRITE].stage());
+                hitWorldAt(p_.pos + Vec3{0, 0.6f, 0}, 4.5f, Element::Light, 1.f);
+                burst(p_.pos + Vec3{0, 0.6f, 0}, {1.0f, 0.95f, 0.6f}, 40, 7.f, 0.5f, 0.8f);
+                synth_.play(Sfx::Heartstone);
             }
             break;
         case FORM_SPRINGHOP:

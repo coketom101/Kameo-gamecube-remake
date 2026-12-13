@@ -382,6 +382,13 @@ void World::buildCaverns() {
     addRockBox({46, -1, -36}, {48, 8, -16});
     addRockBox({28, -1, -38}, {48, 8, -36});
     cageMagmaback = {38, terrainHeight(38, -27), -27};
+    // Lumen Alcove: a 10 m crystal pillar against the west wall, reached by phantom
+    // steps that only exist while Lumisprite glows.
+    addRockBox({-48, -1, -20}, {-42, 10, -14});
+    for (int i = 0; i < 6; ++i) {
+        float x = -26.f - 2.6f * i, top = 1.5f + 1.5f * i;
+        addRockBox({x - 1, top - 0.5f, -18}, {x + 1, top, -16}, BoxKind::Phantom);
+    }
     cageClingtail = {39, terrainHeight(39, 39), 39};
     cageSpots = {{cageMagmaback, 6 /* FORM_MAGMABACK */}, {cageClingtail, 7 /* FORM_CLINGTAIL */}};
     // North-west Heartstone chamber sealed by an obsidian barrier (only a Quake Slam breaks it).
@@ -408,9 +415,9 @@ void World::buildCaverns() {
         addCylinder(crystalMesh_, 0.45f, 0.0f, 2.2f + 0.5f * k, 5, c, false);
     }
     auto onGround = [&](float x, float z, float lift = 0.8f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
-    food = {onGround(24, 4, 0.3f), onGround(-8, 4, 0.3f), onGround(38, -30, 0.3f), onGround(-24, -8, 0.3f)};
+    food = {onGround(24, 4, 0.3f), onGround(-8, 4, 0.3f), onGround(38, -30, 0.3f), onGround(-24, -8, 0.3f), {-46.5f, 10.3f, -18.5f}};
     motes = {onGround(30, -2), onGround(20, -2), onGround(5, -2), {13, 3.2f, -11}, {-3, 4.8f, -13}, {-19, 6.4f, -15},
-             {1, 9.8f, 13}, onGround(32, -30), {-30, -2.0f, 20}, {23, 7.8f, 23}, onGround(43, 42)};
+             {1, 9.8f, 13}, onGround(32, -30), {-30, -2.0f, 20}, {23, 7.8f, 23}, onGround(43, 42), {-45, 10.8f, -17}, {-43.5f, 10.8f, -15}};
     enemySpawns = {onGround(10, 6, 0), onGround(-12, -6, 0), onGround(-20, 30, 0)};
 }
 
@@ -448,6 +455,7 @@ void World::buildRuins() {
     addRockBox({-2.5f, ty - 1, -29.6f}, {2.5f, ty + 5, -28.4f}, BoxKind::Rune);
     heartstone = {0, ty + 1.2f, -40};
     hasHeartstone = true;
+    cageSpots = {{{-6, ty, -38}, 9 /* FORM_LUMISPRITE */}};
     // Rune braziers: courtyard (ground), Long Wall top (via moss), terrace (via Coil Leap).
     braziers = {onGround(-6, 30), {36, 7.0f, 25}, onGround(-14, -26)};
     for (const Vec3& b : braziers) addRockBox({b.x - 0.5f, b.y - 1, b.z - 0.5f}, {b.x + 0.5f, b.y + 0.9f, b.z + 0.5f});
@@ -478,6 +486,7 @@ void World::buildBoxMeshes() {
             case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
             case BoxKind::Ice:
             case BoxKind::Rune:
+            case BoxKind::Phantom:
             case BoxKind::Obsidian:
             case BoxKind::GrownVine:
             case BoxKind::Cracked: {
@@ -669,7 +678,7 @@ float World::groundHeight(float x, float z, float y, float radius, float step, i
     float inset = radius * 0.5f;
     for (size_t i = 0; i < boxes.size(); ++i) {
         const Box& b = boxes[i];
-        if (!b.alive) continue;
+        if (!b.alive || (b.kind == BoxKind::Phantom && !revealPhantoms)) continue;
         if (x < b.mn.x - inset || x > b.mx.x + inset || z < b.mn.z - inset || z > b.mx.z + inset) continue;
         if (b.mx.y <= y + step && b.mx.y > g) {
             g = b.mx.y;
@@ -684,7 +693,7 @@ int World::resolveCylinder(Vec3& feet, float radius, float height, float step) c
     for (int iter = 0; iter < 2; ++iter)
         for (size_t i = 0; i < boxes.size(); ++i) {
             const Box& b = boxes[i];
-            if (!b.alive) continue;
+            if (!b.alive || (b.kind == BoxKind::Phantom && !revealPhantoms)) continue;
             if (feet.y + height <= b.mn.y || feet.y + step >= b.mx.y) continue;  // no vertical overlap / can step up
             float cx = clampf(feet.x, b.mn.x, b.mx.x), cz = clampf(feet.z, b.mn.z, b.mx.z);
             float dx = feet.x - cx, dz = feet.z - cz;
@@ -717,7 +726,7 @@ float World::cameraRay(const Vec3& from, const Vec3& dir, float maxDist) const {
         Vec3 p = from + dir * t;
         if (p.y < terrainHeight(p.x, p.z) + 0.4f) return std::max(0.8f, t - 0.5f);
         for (const Box& b : boxes) {
-            if (!b.alive || isVine(b.kind) || b.kind == BoxKind::Moss) continue;
+            if (!b.alive || isVine(b.kind) || b.kind == BoxKind::Moss || b.kind == BoxKind::Phantom) continue;
             if (b.mx.x - b.mn.x < 1.0f) continue;  // ignore thin tree trunks
             if (p.x > b.mn.x - 0.2f && p.x < b.mx.x + 0.2f && p.y > b.mn.y - 0.2f && p.y < b.mx.y + 0.2f &&
                 p.z > b.mn.z - 0.2f && p.z < b.mx.z + 0.2f)
@@ -791,6 +800,13 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             d.model = Mat4::translate({c.x, b.mn.y + (b.mx.y - b.mn.y) * 0.5f * s, c.z}) * Mat4::scale({1, s, 1});
             d.tex = tex.get(TEX_ICE);
             d.blend = Blend::Alpha;
+        } else if (b.kind == BoxKind::Phantom) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_CRYSTAL);
+            d.blend = Blend::Alpha;
+            d.alpha = revealPhantoms ? 0.75f : 0.07f + 0.05f * std::sin(time * 2.f + c.x);
+            d.tint = revealPhantoms ? Vec3{1.6f, 1.5f, 1.1f} : Vec3{0.8f, 0.9f, 1.2f};
+            d.depthWrite = revealPhantoms;
         } else if (b.kind == BoxKind::Rune) {
             d.model = Mat4::translate(c);
             d.tex = tex.get(TEX_CRYSTAL);

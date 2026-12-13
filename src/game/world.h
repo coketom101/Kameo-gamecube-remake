@@ -8,8 +8,9 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom };
 // Moss: a thin climbable face that only Clingtail can grip. Rune: a sealed barrier lifted by a puzzle.
+// Phantom: a crystal step that is only solid (and clearly visible) while Lumisprite glows nearby.
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
 struct Box {
@@ -67,7 +68,8 @@ public:
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
     Vec3 cageMagmaback, cageClingtail, cageSpringhop, golemPos;
-    std::vector<Vec3> braziers;  // Mossgate Ruins: rune braziers Emberclaw must light
+    std::vector<Vec3> braziers;
+    bool revealPhantoms = false;  // set each frame: Lumisprite's glow makes Phantom boxes solid  // Mossgate Ruins: rune braziers Emberclaw must light
     std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
     std::vector<Portal> portals;

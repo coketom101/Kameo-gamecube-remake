@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 14 && implemented == 8);
+    CHECK(roster().size() == 14 && implemented == 9);
     return ok;
 }
 
@@ -1389,6 +1389,55 @@ TEST(mossgate_ruins_chain) {
     sealed = false;
     for (const Box& b : t.g.world().boxes) sealed |= b.kind == BoxKind::Rune && b.alive;
     CHECK(!sealed);
+    return ok;
+}
+
+TEST(lumisprite_reveals_phantom_steps) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.enterRegion(REGION_CAVERNS, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    std::vector<Box> steps;
+    for (const Box& b : s.g.world().boxes)
+        if (b.kind == BoxKind::Phantom) steps.push_back(b);
+    CHECK(steps.size() == 6);
+    if (steps.size() != 6) return ok;
+    // As Fenna the steps are not there: she stands on the cave floor beneath the first one.
+    Vec3 c0 = (steps[0].mn + steps[0].mx) * 0.5f;
+    CHECK(s.g.world().groundHeight(c0.x, c0.z, 50.f, 0.45f) < steps[0].mx.y - 0.5f);
+    // Lumisprite's glow makes them solid; it climbs them jump by jump onto the Lumen Alcove.
+    s.g.save().unlocked[FORM_LUMISPRITE] = true;
+    CHECK(s.g.transformTo(FORM_LUMISPRITE));
+    CHECK(s.g.world().groundHeight(c0.x, c0.z, 50.f, 0.45f) > steps[0].mx.y - 0.05f);
+    const float west = kPi / 2;  // facing -X
+    // Run west and jump, letting go of forward when nearly over the target's centre.
+    auto hop = [&](float targetX) {
+        s.run(80, [&](InputState& in, int i) {
+            in.moveY = s.g.player().pos.x - targetX > 1.0f ? 1.f : 0.f;
+            in.held[BTN_JUMP] = i >= 8 && i < 35;
+        });
+    };
+    s.place(steps[0].mx.x + 1.6f, -17.f, west);
+    for (size_t k = 0; k < steps.size(); ++k) {
+        hop((steps[k].mn.x + steps[k].mx.x) * 0.5f);
+        const Vec3& pp = s.g.player().pos;
+        bool on = pp.y > steps[k].mx.y - 0.05f && pp.x > steps[k].mn.x - 0.3f && pp.x < steps[k].mx.x + 0.3f;
+        if (!on) std::printf("    step %zu: player at x %.2f y %.2f (top %.2f)\n", k, pp.x, pp.y, steps[k].mx.y);
+        CHECK(on);
+        if (!on) return ok;
+        s.place(steps[k].mx.x - 0.4f, -17.f, west);  // settle at the step's east edge for the next run-up
+    }
+    hop(-44.5f);
+    CHECK(s.g.player().pos.y > 9.9f);  // on top of the alcove pillar
+    s.run(60, [](InputState& in, int) { in.moveX = -0.6f; });
+    int n = int(s.g.save().motes[REGION_CAVERNS].size());
+    CHECK(s.g.save().motes[REGION_CAVERNS][n - 2] || s.g.save().motes[REGION_CAVERNS][n - 1]);
+    // Changing form on a step drops you straight through it.
+    s.place(steps[2].mx.x - 1.0f, -17.f, west);
+    s.g.transformTo(FORM_HEROINE);
+    s.run(60);
+    CHECK(s.g.player().pos.y < steps[2].mx.y - 1.f);
     return ok;
 }
 

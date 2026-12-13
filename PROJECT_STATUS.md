@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-13. Prototype 0.7._
+_Updated 2026-12-13. Prototype 0.8._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 50/50 passing on Linux.
+Verified by `k64_tests`, 51/51 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -56,6 +56,11 @@ Verified by `k64_tests`, 50/50 passing on Linux.
   - the rune seal lifts, Fenna walks in and takes the Amber Heartstone
   - all of it survives save and load
 - **0.7 additions (tested):** Mirefang wakes near the cistern; raised heads ignore fire; a head slams where Fenna stands; burning dazed heads sinks all three; the seal holds until both the braziers and Mirefang are done; the full ruins chain still runs end to end, now including the fight.
+- **0.8 additions (tested):**
+  - as Fenna, the phantom steps have no collision
+  - Lumisprite climbs all six steps jump by jump onto the 10 m Lumen Alcove and collects a mote there
+  - switching back to Fenna on a step drops her through it
+- Screenshots reviewed (0.8): phantom steps lit by Lumisprite.
 - Screenshots reviewed (0.7): Mirefang's raised heads, a slammed head on the shore.
 - Screenshots reviewed (0.6): ruins arrival, courtyard brazier and Long Wall breach, terrace wall, sanctum rune seal.
 - Screenshots reviewed (0.5): hub after two Heartstones, companion order label, Clingtail on the mossy wall, grotto ice gate, 8-slot wheel, Springhop coiling and leaping at the perch.

@@ -48,6 +48,12 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Hop Kick: a lunging double kick
   - Coil Leap: 15 energy; hold to coil (it slows down), release to leap. A full coil reaches about 7 m and thumps on landing.
   - Evolution: Hopling, Springhop, Thunderhop (wing cases, then a crest)
+- **Lumisprite** (Light, 0.8): a hovering orb of warm light with four pale moth wings, feathered antennae and a wisp tail.
+  - Flare: a light bolt
+  - Radiant Pulse: 40 energy; heals Fenna (more at higher stages) and hits everything within 4.5 m
+  - Passive glow: phantom crystal steps are solid only while Lumisprite is out
+  - It glides, and can't swim
+  - Evolution: Glimmer, Lumisprite, Radiance (a halo ring, then a second wing pair)
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)

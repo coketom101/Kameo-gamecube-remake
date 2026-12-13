@@ -292,6 +292,7 @@ void Game::update(float dt, const InputState& in) {
 
 void Game::updatePlaying(float dt, const InputState& in) {
     save_.playTime += dt;
+    world_.revealPhantoms = p_.form == FORM_LUMISPRITE;
     messageT_ -= dt;
     shake_ = std::max(0.f, shake_ - dt);
     if (in.pressed[BTN_LOCK]) {
@@ -416,6 +417,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
                                    : c.creature == FORM_MAGMABACK ? "Its Quake Slam (K) shatters obsidian."
                                    : c.creature == FORM_CLINGTAIL ? "It scales mossy walls, and its Tongue Snap (K) grabs things from afar."
                                    : c.creature == FORM_SPRINGHOP ? "Hold K to coil its legs, release for a huge Coil Leap."
+                                   : c.creature == FORM_LUMISPRITE ? "Its glow makes phantom crystal steps solid. K: Radiant Pulse heals."
                                                                   : "Tidefin swims fast. Hold K in deep water to dive.";
                 showMessage(std::string("You rescued ") + formStats(c.creature).name + "! Hold Q to transform. " + hint, 6.f);
                 autosave();
@@ -834,7 +836,7 @@ std::string Game::runCommand(const std::string& cmd) {
         fillSlots();
         return "all creatures unlocked";
     }
-    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-8"; }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-9"; }
     if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
     if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
     if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }

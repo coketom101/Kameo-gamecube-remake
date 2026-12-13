@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 (2026-12-13)
+- **Lumisprite** (original, Light): a hovering moth-wisp of warm light.
+  - While you are Lumisprite, **phantom crystal steps** turn solid and bright. To every other form they are faint shimmers you fall straight through.
+  - Flare fires a light bolt. Radiant Pulse (K, 40 energy) heals Fenna and dazzles everything nearby.
+  - It glides, and it is caged inside the Mossgate Ruins sanctum, beside the Amber Heartstone.
+- **Lumen Alcove** in the Crystal Caverns: six phantom steps climb to a 10 m crystal pillar against the west wall, with 2 motes and a glowgrub on top. No jump, leap, glide or gust can reach it.
+- Roster: 9 of 14 creatures playable. Number keys 1–9 and 0 cover all ten forms.
+- 51 headless tests.
+
 ## 0.7.0 (2026-12-13)
 - **Mirefang** (original boss): a weed-choked, three-headed serpent in the Mossgate Ruins cistern.
   - It wakes when Fenna comes near, with its own face-off intro.

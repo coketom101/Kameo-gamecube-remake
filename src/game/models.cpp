@@ -382,6 +382,43 @@ void buildSpringhop(Model& m) {
     addFin(m.parts[H_CREST].mesh, {0, 0, 0.05f}, {0, 0.3f, 0.15f}, {0, 0.02f, 0.25f}, col(bolt));
 }
 
+// ---------------- Lumisprite (light moth-wisp, original design) ----------------
+// A hovering orb of warm light with four pale moth wings, feathered antennae and
+// a trailing wisp tail. Stage 1 adds a halo ring, stage 2 a second wing pair.
+enum { L_BODY, L_WING_FL, L_WING_FR, L_WING_BL, L_WING_BR, L_TAIL, L_HALO, L_WING2 };
+void buildLumisprite(Model& m) {
+    const Vec3 glow{1.0f, 0.95f, 0.7f}, core{1.0f, 0.85f, 0.45f}, wing{0.95f, 0.9f, 1.0f}, dusk{0.7f, 0.6f, 0.9f};
+    addPart(m, {0, 0.75f, 0}, -1);
+    addPart(m, {-0.12f, 0.1f, -0.05f}, L_BODY);
+    addPart(m, {0.12f, 0.1f, -0.05f}, L_BODY);
+    addPart(m, {-0.1f, -0.05f, 0.1f}, L_BODY);
+    addPart(m, {0.1f, -0.05f, 0.1f}, L_BODY);
+    addPart(m, {0, -0.15f, 0.2f}, L_BODY);
+    addPart(m, {0, 0.42f, 0}, L_BODY, 1);
+    addPart(m, {0, 0.05f, 0.05f}, L_BODY, 2);
+    Mesh& b = m.parts[L_BODY].mesh;
+    addSphere(b, 0.28f, 8, 6, col(glow));
+    addSphere(b, 0.18f, 6, 4, col(core, T(0, -0.05f, 0.05f)));
+    addSphere(b, 0.06f, 4, 3, col({0.25f, 0.2f, 0.45f}, T(-0.1f, 0.06f, -0.24f)));
+    addSphere(b, 0.06f, 4, 3, col({0.25f, 0.2f, 0.45f}, T(0.1f, 0.06f, -0.24f)));
+    for (int s = 0; s < 2; ++s) {  // feathered antennae
+        float sx = s ? 1.f : -1.f;
+        addFin(b, {sx * 0.08f, 0.22f, -0.15f}, {sx * 0.3f, 0.55f, -0.35f}, {sx * 0.18f, 0.4f, -0.2f}, col(dusk));
+    }
+    addFin(m.parts[L_WING_FL].mesh, {0, 0, 0}, {-0.75f, 0.25f, -0.25f}, {-0.6f, -0.05f, 0.15f}, col(wing));
+    addFin(m.parts[L_WING_FR].mesh, {0, 0, 0}, {0.75f, 0.25f, -0.25f}, {0.6f, -0.05f, 0.15f}, col(wing));
+    addFin(m.parts[L_WING_BL].mesh, {0, 0, 0}, {-0.5f, -0.05f, 0.35f}, {-0.2f, -0.1f, 0.45f}, col(dusk));
+    addFin(m.parts[L_WING_BR].mesh, {0, 0, 0}, {0.5f, -0.05f, 0.35f}, {0.2f, -0.1f, 0.45f}, col(dusk));
+    for (int i = 0; i < 3; ++i)  // wisp tail, fading
+        addSphere(m.parts[L_TAIL].mesh, 0.1f - 0.025f * i, 5, 3, col(glow * (0.9f - 0.2f * i), T(0, -0.05f * i, 0.18f * i)));
+    for (int i = 0; i < 8; ++i) {  // halo ring of motes
+        float a = i * kPi / 4;
+        addSphere(m.parts[L_HALO].mesh, 0.05f, 4, 3, col(core, T(std::cos(a) * 0.3f, 0, std::sin(a) * 0.3f)));
+    }
+    addFin(m.parts[L_WING2].mesh, {-0.1f, 0, 0}, {-0.95f, 0.5f, 0.05f}, {-0.55f, 0.3f, 0.3f}, col(core));
+    addFin(m.parts[L_WING2].mesh, {0.1f, 0, 0}, {0.95f, 0.5f, 0.05f}, {0.55f, 0.3f, 0.3f}, col(core));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -401,11 +438,12 @@ void ModelBank::build() {
     buildMagmaback(models_[MDL_MAGMABACK]);
     buildClingtail(models_[MDL_CLINGTAIL]);
     buildSpringhop(models_[MDL_SPRINGHOP]);
+    buildLumisprite(models_[MDL_LUMISPRITE]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite"};
     return kNames[id];
 }
 
@@ -677,6 +715,21 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             if (a.attackT >= 0) local[H_HIND_L] = local[H_HIND_R] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
             break;
         }
+        case MDL_LUMISPRITE: {
+            // always hovering: fast wing flutter, gentle bob, the tail trails behind
+            float flap = std::sin(t * (a.mode == AnimMode::Glide ? 6.f : 22.f)) * (a.mode == AnimMode::Glide ? 0.15f : 0.55f);
+            local[L_WING_FL] = Mat4::rotateZ(flap);
+            local[L_WING_FR] = Mat4::rotateZ(-flap);
+            local[L_WING_BL] = Mat4::rotateZ(flap * 0.7f);
+            local[L_WING_BR] = Mat4::rotateZ(-flap * 0.7f);
+            local[L_WING2] = Mat4::rotateZ(std::sin(t * 9.f) * 0.2f);
+            local[L_TAIL] = Mat4::rotateY(std::sin(t * 2.5f) * 0.4f) * Mat4::rotateX(0.3f * sp);
+            local[L_HALO] = Mat4::rotateY(t * 1.5f);
+            rootOffset.y = 0.12f * std::sin(t * 3.f);
+            rootPitch = -0.25f * sp;
+            if (a.attackT >= 0) rootPitch -= 0.4f * std::sin(a.attackT * kPi);
+            break;
+        }
         case MDL_MOTE: case MDL_HEARTSTONE:
             local[0] = Mat4::rotateY(t * 2.5f);
             rootOffset.y = std::sin(t * 3.f) * 0.12f;
@@ -704,9 +757,10 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
                     (id == MDL_TIDEFIN && i != T_BODY && i != T_HEAD) || (id == MDL_EMBERCLAW && i == E_MANE2) ||
                     (id == MDL_GALECREST && (i == G_WING_L || i == G_WING_R || i == G_TAIL || i == G_CREST || i == G_TAIL2)) ||
                     (id == MDL_THORNROOT && i == R_BLOOM) || (id == MDL_CLINGTAIL && (i == C_FRILL1 || i == C_FRILL2)) ||
-                    (id == MDL_SPRINGHOP && (i == H_WINGS || i == H_CREST));
+                    (id == MDL_SPRINGHOP && (i == H_WINGS || i == H_CREST)) ||
+                    (id == MDL_LUMISPRITE && i != L_BODY && i != L_TAIL && i != L_HALO);
         dp.cull = !thin;
-        dp.blend = (id == MDL_FENNA && thin) ? Blend::Alpha : Blend::Opaque;
+        dp.blend = ((id == MDL_FENNA || id == MDL_LUMISPRITE) && thin) ? Blend::Alpha : Blend::Opaque;
         dp.depthWrite = dp.blend == Blend::Opaque;
         if (a.alpha < 0.99f) {  // see-through shell: blend, but keep depth so it self-occludes
             dp.blend = Blend::Alpha;

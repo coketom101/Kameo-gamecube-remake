@@ -28,6 +28,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **North-west chamber:** sealed by an obsidian barrier that only Magmaback's Quake Slam breaks. Inside, the **Prism Golem** guards the Crystal Heartstone.
 - **Prism Golem:** a crystal-armoured guardian. All damage bounces off until a Quake Slam topples it, exposing its molten core for a few seconds; fire does extra damage. It takes three topples. Attacks: a sweeping prism beam at waist height (jump it), crystal shards dropped on glowing markers, and a stomp up close.
 - **Mossy pillar** (0.5): the east face of the second pillar is moss; Clingtail climbs to a mote on top.
+- **Lumen Alcove** (0.8): a 10 m crystal pillar against the west wall, reached by six phantom steps that only Lumisprite's glow makes solid. 2 motes and a glowgrub on top.
 - **North-east grotto** (0.5): sealed by an ice wall (Emberclaw). Clingtail's cage is inside, with a mote.
 - 11 motes, 4 glowgrubs, 3 Brambleblights.
 
@@ -36,6 +37,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Courtyard** (south): arrival from the hub, toppled columns, the first rune brazier, 4 motes.
 - **Long Wall** across the middle: a cracked breach (Stonehorn) and a moss face at its east end (Clingtail) up to a walkway with 2 motes, a glowgrub and the second brazier.
 - **Plaza:** a broken arcade whose lintel is a high walkway with 2 motes, a raised dais, and a flooded **cistern** to the east with a mote on the bottom (Tidefin).
+- **Sanctum interior:** the Amber Heartstone, plus Lumisprite's cage (0.8).
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
 

@@ -5,6 +5,7 @@ Done in 0.4: all seven P1 items below, and the Prism Golem (item 17).
 Done in 0.5: items 8, 9, 15 and 17b, plus companion orders (Follow, Attack, Hold).
 Done in 0.6: item 19 (Mossgate Ruins, without a boss yet).
 Done in 0.7: items 14 and 20 (Mirefang, the ruins hydra).
+Done in 0.8: item 18 (Lumisprite and the phantom steps).
 
 Thomas asked on 2026-12-13 for the feature research report to be built into development. Source: `/mnt/project-files/kameo64/research/feature-research-2026-12-13.md`. Its sourced rows are in `HISTORICAL_EVIDENCE.md`. Every name and design stays original.
 
@@ -31,7 +32,7 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 ## Region and boss work
 17. ~~Caverns boss (Prism Golem)~~ done in 0.4.
 17b. ~~The Great Tree reacts as Heartstones come home~~ done in 0.5.
-18. **Lumisprite** (Light) for dark rooms in the caverns.
+18. ~~**Lumisprite**~~ done in 0.8 (phantom steps to the Lumen Alcove). A truly dark room is still to do.
 19. ~~**Ruins region** behind the north waygate~~ done in 0.6 (Mossgate Ruins, Amber Heartstone).
 20. ~~**Ruins boss**~~ done in 0.7 (Mirefang guards the sanctum seal).
 21. **West waygate region** (fourth Heartstone).

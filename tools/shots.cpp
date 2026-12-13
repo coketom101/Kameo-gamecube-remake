@@ -277,5 +277,18 @@ int main(int argc, char** argv) {
     g.setCameraYaw(-kPi / 2 + 0.4f);
     step(g, 3);
     shot("39_mirefang_slammed_head", 640, 480, false);
+    // Lumisprite and the phantom steps up to the Lumen Alcove.
+    g.save().unlocked[FORM_LUMISPRITE] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_CAVERNS, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp -16 0 -9");
+    g.player().yaw = kPi / 2 - 0.45f;
+    g.setCameraYaw(kPi / 2 - 0.45f);
+    step(g, 40);
+    shot("40_phantom_steps_hidden", 640, 480, false);
+    g.transformTo(FORM_LUMISPRITE);
+    step(g, 30);
+    shot("41_lumisprite_reveals_steps", 640, 480, false);
     return 0;
 }
