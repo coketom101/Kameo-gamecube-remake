@@ -13,6 +13,8 @@ ModelId modelFor(Form f) {
         case FORM_STONEHORN: return MDL_STONEHORN;
         case FORM_EMBERCLAW: return MDL_EMBERCLAW;
         case FORM_TIDEFIN: return MDL_TIDEFIN;
+        case FORM_THORNROOT: return MDL_THORNROOT;
+        case FORM_GALECREST: return MDL_GALECREST;
         default: return MDL_FENNA;
     }
 }
@@ -108,6 +110,15 @@ void Game::render(Rasterizer& r) {
         models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.motes[i]), a);
     }
     renderBoss(r);
+    if (!save_.heartbloom) {
+        AnimState a;
+        a.time = time_;
+        models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.heartbloom) * Mat4::scale({2.2f, 2.2f, 2.2f}), a, {1.0f, 0.45f, 0.7f});
+    }
+    if (!save_.vineGrown && p_.form == FORM_THORNROOT) {
+        r.billboard(world_.seedSocket + Vec3{0, 0.6f, 0}, 1.4f + 0.2f * std::sin(time_ * 5), {0.4f, 1, 0.4f}, 0.6f,
+                    Blend::Additive, tex_.get(TEX_SPARK));
+    }
     if (!save_.heartstone) {
         AnimState a;
         a.time = time_;
@@ -316,11 +327,10 @@ void Game::renderWheel(Rasterizer& r) {
     int sc = uiScale(r, settings_.largeText);
     int cx = r.width() / 2, cy = r.height() / 2;
     r.fillRect(0, 0, r.width(), r.height(), {0.05f, 0.0f, 0.15f}, 0.35f);
-    const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
-    const Form order[4] = {FORM_HEROINE, FORM_STONEHORN, FORM_EMBERCLAW, FORM_TIDEFIN};
-    for (int i = 0; i < 4; ++i) {
-        Form f = order[i];
-        int px = cx + dx[i] * 60 * sc, py = cy + dy[i] * 45 * sc;
+    for (int i = 0; i < FORM_COUNT; ++i) {
+        Form f = Form(i);
+        float ang = i * kPi / 3.f;
+        int px = cx + int(std::sin(ang) * 70 * sc), py = cy - int(std::cos(ang) * 50 * sc);
         bool sel = wheelChoice_ == f;
         bool ok = save_.unlocked[f];
         std::string name = ok ? formStats(f).name : "???";

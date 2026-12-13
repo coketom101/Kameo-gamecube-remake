@@ -19,5 +19,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Plateau:** a sealed cave behind a cracked wall (Stonehorn charge) holds the Emberclaw cage.
 - **West:** a stone ridge with an ice barrier (Emberclaw flame). The shrine behind it holds the Tidefin cage.
 - **East pond:** a curtain wall reaches below the surface. Only Tidefin can dive under it to reach the grotto island with the Forest Heartstone.
-- **Collectibles:** 24 glimmer motes, including some on ledges, the vine, inside the cave, underwater, and in the grotto.
+- **Sunspire (south-east):** a stone pillar. Thornroot grows a vine from the seed socket at its base. The Galecrest cage is on top. Galecrest's Gust Jump reaches the sky ledge, which holds the Heartbloom (+1 heart).
+- **Plateau boss arena:** the Bramble Matriarch at (26, -48). The Thornroot cage is nearby at (8, -52).
+- **Collectibles:** 27 glimmer motes, including some on ledges, the vine, inside the cave, underwater, and in the grotto.
 - **Enemies:** 6 Brambleblights.

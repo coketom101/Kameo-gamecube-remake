@@ -319,7 +319,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 12 && implemented == 3);
+    CHECK(roster().size() == 12 && implemented == 5);
     return ok;
 }
 
@@ -516,6 +516,55 @@ TEST(companions_fight_and_level) {
     CHECK(t.g.loadFromSlot(4));
     CHECK(t.g.save().thornlings.size() == 3 && t.g.companions().size() == 2);
     std::filesystem::remove(s.g.savePath(4));
+    return ok;
+}
+
+TEST(thornroot_grows_vine_for_fenna) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    // Fenna can't climb the bare pillar.
+    s.place(30, 44.5f, 0);
+    s.run(240, [](InputState& in, int) { in.moveY = 1; });
+    CHECK(s.g.player().pos.y < 2.f);
+    s.place(30, 44.5f, 0);
+    CHECK(s.g.transformTo(FORM_THORNROOT));
+    s.run(10, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.save().vineGrown);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(30, 44.5f, 0);
+    // climb, then stop once standing on top
+    s.run(360, [&](InputState& in, int) { in.moveY = s.g.player().pos.y > 8.5f && s.g.player().onGround ? 0.f : 1.f; });
+    CHECK(s.g.player().pos.y > 8.5f);
+    return ok;
+}
+
+TEST(galecrest_gust_reaches_sky_ledge) {
+    bool ok = true;
+    auto attempt = [](bool useGust) {
+        Sim s;
+        s.g.runCommand("giveall");
+        Vec3 from{32.3f, 9, 36.7f}, to{37.5f, 13, 28.5f};
+        Vec3 d = to - from;
+        float yaw = std::atan2(-d.x, -d.z);
+        s.g.player().pos = from;
+        s.g.player().yaw = yaw;
+        s.g.setCameraYaw(yaw);
+        s.g.player().state = PState::Ground;
+        s.run(2);
+        s.g.transformTo(FORM_GALECREST);
+        s.run(200, [&](InputState& in, int i) {
+            in.moveY = 1;
+            in.held[BTN_JUMP] = true;
+            in.held[BTN_SPECIAL] = useGust && i >= 22 && i < 24;
+            // steer toward the ledge
+            Vec3 dd = to - s.g.player().pos;
+            s.g.setCameraYaw(std::atan2(-dd.x, -dd.z));
+        });
+        return s.g.save().heartbloom;
+    };
+    CHECK(!attempt(false));
+    CHECK(attempt(true));
     return ok;
 }
 

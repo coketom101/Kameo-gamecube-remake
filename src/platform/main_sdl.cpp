@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
                 case SDL_EVENT_KEY_DOWN:
                     if (ev.key.repeat && ev.key.scancode != SDL_SCANCODE_BACKSPACE) break;
                     if (ev.key.scancode == SDL_SCANCODE_BACKSPACE) in.backspace = true;
-                    if (ev.key.scancode >= SDL_SCANCODE_1 && ev.key.scancode <= SDL_SCANCODE_4 && !game.consoleOpen)
+                    if (ev.key.scancode >= SDL_SCANCODE_1 && ev.key.scancode <= SDL_SCANCODE_6 && !game.consoleOpen)
                         in.formSelect = ev.key.scancode - SDL_SCANCODE_1;
                     if (ev.key.scancode == SDL_SCANCODE_F2) settings.cyclePresentation();
                     if (ev.key.scancode == SDL_SCANCODE_F3) settings.crt = !settings.crt;

@@ -95,6 +95,17 @@ int main(int argc, char** argv) {
     g.setCameraYaw(0.8f);
     step(g, 90, 0.5f);
     shot("14_companions", 640, 480, false);
+    g.transformTo(FORM_THORNROOT);
+    g.runCommand("tp 30 1 47");
+    g.player().yaw = 0.5f;
+    g.setCameraYaw(0.9f);
+    step(g, 40, 0.3f);
+    shot("15_thornroot", 640, 480, false);
+    g.transformTo(FORM_GALECREST);
+    g.runCommand("tp 20 12 30");
+    g.setCameraYaw(1.2f);
+    step(g, 25, 0.5f, true);
+    shot("16_galecrest_glide", 640, 480, false);
     g.setMode(Mode::Wheel);
     shot("11_wheel", 640, 480, false);
     return 0;

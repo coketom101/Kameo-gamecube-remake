@@ -7,7 +7,8 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine };
+inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
 struct Box {
     Vec3 mn, mx;
@@ -47,6 +48,7 @@ public:
     std::vector<Vec3> enemySpawns;
     Vec3 playerSpawn;
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
+    Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
 
     void render(Rasterizer& r, const TextureBank& tex, float time) const;       // opaque + cutout
     void renderWater(Rasterizer& r, const TextureBank& tex, float time) const;  // translucent, draw last

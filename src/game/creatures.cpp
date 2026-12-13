@@ -13,6 +13,10 @@ const FormStats& formStats(Form f) {
          "Claw Flurry", "Flame Breath"},
         {"Tidefin", Element::Water, 2.5f, 4.0f, 20.f, 7.5f, 28.f, 0.6f, 1.1f, false, true, true, false, 11.f,
          "Bubble Spit", "Deep Dive"},
+        {"Thornroot", Element::Plant, 3.0f, 5.5f, 20.f, 8.5f, 30.f, 0.6f, 1.5f, false, false, false, false, 0.f,
+         "Thorn Lash", "Vine Sprout"},
+        {"Galecrest", Element::Air, 4.5f, 9.0f, 30.f, 11.0f, 22.f, 0.55f, 1.3f, true, false, false, false, 0.f,
+         "Wing Slash", "Gust Jump"},
     };
     return kStats[f];
 }
@@ -58,13 +62,13 @@ const std::array<RosterEntry, 12>& roster() {
         {"Stonehorn", Element::Earth, "Charging bruiser", "Bulldozes through rubble", "Breaks cracked walls",
          {"Pebblehorn", "Stonehorn", "Mountainhorn"}, true},
         {"Thornroot", Element::Plant, "Snaring support", "Grows climbable vines", "Seed sockets, vine bridges",
-         {"Sproutling", "Thornroot", "Elderroot"}, false},
+         {"Sproutling", "Thornroot", "Elderroot"}, true},
         {"Burrowfang", Element::Earth, "Ambush digger", "Tunnels under walls", "Dig spots, buried switches",
          {"Diglet", "Burrowfang", "Quakefang"}, false},
         {"Stormtail", Element::Storm, "Lightning dasher", "Chain-dash between rods", "Powers machinery",
          {"Zapkit", "Stormtail", "Tempesttail"}, false},
         {"Galecrest", Element::Air, "Wind manipulator", "Long glide, gust jump", "Turns windmills, clears fog",
-         {"Breezling", "Galecrest", "Cyclonecrest"}, false},
+         {"Breezling", "Galecrest", "Cyclonecrest"}, true},
         {"Lumisprite", Element::Light, "Light support, healing", "Lights dark rooms", "Reveals hidden platforms",
          {"Glimmer", "Lumisprite", "Radiance"}, false},
     }};

@@ -52,7 +52,8 @@ void Game::startNewGame() {
         enemies_.push_back(e);
     }
     cages_ = {{world_.cageStonehorn, FORM_STONEHORN}, {world_.cageEmberclaw, FORM_EMBERCLAW},
-              {world_.cageTidefin, FORM_TIDEFIN}};
+              {world_.cageTidefin, FORM_TIDEFIN}, {world_.cageThornroot, FORM_THORNROOT},
+              {world_.cageGalecrest, FORM_GALECREST}};
     projectiles_.clear();
     particles_.clear();
     companions_.clear();
@@ -114,8 +115,11 @@ void Game::update(float dt, const InputState& in) {
             // Transformation wheel: time slows to a crawl while choosing.
             float slow = dt * 0.15f;
             if (std::fabs(in.moveX) + std::fabs(in.moveY) > 0.5f) {
-                if (std::fabs(in.moveY) >= std::fabs(in.moveX)) wheelChoice_ = in.moveY > 0 ? FORM_HEROINE : FORM_EMBERCLAW;
-                else wheelChoice_ = in.moveX > 0 ? FORM_STONEHORN : FORM_TIDEFIN;
+                // six sectors clockwise from "up"
+                float a = std::atan2(in.moveX, in.moveY);
+                if (a < 0) a += 2 * kPi;
+                int sector = int((a + kPi / 6) / (kPi / 3)) % 6;
+                wheelChoice_ = sector;  // sector order matches Form order
             }
             InputState none;
             updatePlaying(slow, none);
@@ -410,6 +414,15 @@ void Game::updatePickups(float) {
             }
         }
     }
+    if (!save_.heartbloom && length(world_.heartbloom - c) < 1.2f + fs.radius) {
+        save_.heartbloom = true;
+        p_.maxHealth += 2;
+        p_.health = p_.maxHealth;
+        synth_.play(Sfx::Heartstone);
+        burst(world_.heartbloom, {1, 0.4f, 0.6f}, 40, 5.f, 0.5f, 1.f);
+        showMessage("Heartbloom! Fenna's maximum health increased.", 4.f);
+        autosave();
+    }
     if (!save_.heartstone && !save_.bossDefeated && length(world_.heartstone - c) < 3.5f + fs.radius) {
         if (messageT_ <= 0) showMessage("Thorns of the Bramble Matriarch seal the Heartstone. She waits on the plateau.");
     }
@@ -438,7 +451,8 @@ bool Game::saveToSlot(int slot) const {
     for (size_t i = 0; i < save_.thornlings.size(); ++i) f << save_.thornlings[i].xp << (i + 1 < save_.thornlings.size() ? "," : "");
     f << "\nmotes=";
     for (bool b : save_.motes) f << (b ? '1' : '0');
-    f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated;
+    f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
+      << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
     f << "\nhealth=" << p_.health << "\nmaxhealth=" << p_.maxHealth << "\nplaytime=" << save_.playTime << "\n";
     return bool(f);
@@ -472,6 +486,8 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "ice") save_.iceMelted = v == "1";
             else if (k == "heartstone") save_.heartstone = v == "1";
             else if (k == "boss") save_.bossDefeated = v == "1";
+            else if (k == "vine") save_.vineGrown = v == "1";
+            else if (k == "heartbloom") save_.heartbloom = v == "1";
             else if (k == "pos") {
                 float x, y, z;
                 if (std::sscanf(v.c_str(), "%f,%f,%f", &x, &y, &z) == 3) p_.pos = p_.lastSafe = {x, y, z};
@@ -486,6 +502,7 @@ bool Game::loadFromSlot(int slot) {
     for (Box& b : world_.boxes) {
         if (b.kind == BoxKind::Cracked && save_.wallBroken) b.alive = false;
         if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
+        if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
     }
     boss_.defeated = save_.bossDefeated;
     spawnCompanions();
@@ -554,7 +571,7 @@ std::string Game::runCommand(const std::string& cmd) {
         for (Cage& cg : cages_) cg.open = true;
         return "all creatures unlocked";
     }
-    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-3"; }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-5"; }
     if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
     if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
     if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }

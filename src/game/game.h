@@ -36,6 +36,7 @@ struct Player {
     Vec3 lastSafe;
     bool jumpHeld = false;
     bool onGround = false;
+    bool gustUsed = false;
 };
 
 struct Enemy {
@@ -101,10 +102,10 @@ constexpr int kMaxThornlings = 6;
 const char* thornlingStageName(int stage);
 
 struct SaveData {
-    bool unlocked[FORM_COUNT] = {true, false, false, false};
+    bool unlocked[FORM_COUNT] = {true};
     std::array<CreatureProgress, FORM_COUNT> progress{};
     std::vector<bool> motes;
-    bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false;
+    bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
     float playTime = 0;

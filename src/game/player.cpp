@@ -49,6 +49,8 @@ bool Game::transformTo(Form f) {
     Vec3 c = f == FORM_EMBERCLAW ? Vec3{1, 0.5f, 0.2f}
              : f == FORM_TIDEFIN ? Vec3{0.3f, 0.7f, 1}
              : f == FORM_STONEHORN ? Vec3{0.8f, 0.7f, 0.4f}
+             : f == FORM_THORNROOT ? Vec3{0.4f, 0.9f, 0.3f}
+             : f == FORM_GALECREST ? Vec3{0.85f, 0.95f, 1.0f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -123,6 +125,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
 
     switch (p_.state) {
         case PState::Ground: {
+            p_.gustUsed = false;
             steerHorizontal(fs.accel, targetSpeed);
             faceWish(12.f);
             p_.vel.y = 0;
@@ -145,7 +148,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
             if (fs.canGlide && in.held[BTN_JUMP] && p_.vel.y < 0) setState(PState::Glide);
             if (p_.state == PState::Glide) {
                 if (!in.held[BTN_JUMP]) setState(PState::Air);
-                else p_.vel.y = std::max(p_.vel.y, -2.2f);
+                else p_.vel.y = std::max(p_.vel.y, p_.form == FORM_GALECREST ? -0.9f : -2.2f);
             }
             if (p_.vel.y < -30.f) p_.vel.y = -30.f;
             break;
@@ -257,7 +260,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
             burst((b.mn + b.mx) * 0.5f, {0.7f, 0.6f, 0.5f}, 40, 9.f, 0.7f, 1.2f);
             showMessage("The cracked wall crumbles!");
             autosave();
-        } else if (b.kind != BoxKind::Vine && p_.stateT > 0.1f) {
+        } else if (!isVine(b.kind) && p_.stateT > 0.1f) {
             shake_ = 0.3f;
             synth_.play(Sfx::Hit);
             p_.vel = forwardOf(p_.yaw) * -4.f;
@@ -266,7 +269,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
         }
     }
     // Walk into the vine as the heroine -> start climbing
-    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Vine && fs.canClimb &&
+    if (touched >= 0 && isVine(world_.boxes[touched].kind) && fs.canClimb &&
         (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide) && in.moveY > 0.3f) {
         const Box& b = world_.boxes[touched];
         p_.climbBox = touched;
@@ -378,6 +381,17 @@ void Game::playerAttack() {
             burst(origin + forwardOf(p_.yaw) * 0.6f, {1, 0.6f, 0.2f}, 5, 3.f, 0.35f, 0.25f);
             synth_.play(Sfx::Hit);
             break;
+        case FORM_THORNROOT:
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 1.0f, 1.8f, Element::Plant, 1.5f * (1.f + 0.25f * save_.progress[FORM_THORNROOT].stage()));
+            synth_.play(Sfx::Hit);
+            break;
+        case FORM_GALECREST:
+            p_.attackT = 0;
+            projectiles_.push_back({origin, aim * 20.f, 0.5f, 1.f + 0.4f * save_.progress[FORM_GALECREST].stage(), 0.6f,
+                                    Element::Air, true, 5});
+            synth_.play(Sfx::Bolt);
+            break;
         case FORM_TIDEFIN:
             p_.attackT = 0;
             projectiles_.push_back({origin, aim * 16.f, 0.9f, 1.f + 0.5f * save_.progress[FORM_TIDEFIN].stage(), 0.4f,
@@ -442,6 +456,38 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
             }
             break;
         }
+        case FORM_THORNROOT:
+            if (pressed) {
+                Vec3 s = world_.seedSocket;
+                if (lenXZ(s - p_.pos) < 3.5f && !save_.vineGrown) {
+                    save_.vineGrown = true;
+                    for (Box& b : world_.boxes)
+                        if (b.kind == BoxKind::GrownVine) b.alive = true;
+                    synth_.play(Sfx::Rescue);
+                    burst(s + Vec3{0, 2, 0}, {0.4f, 1, 0.4f}, 40, 5.f, 0.5f, 1.2f);
+                    showMessage("Thornroot coaxes a great vine up the Sunspire! Fenna can climb it.", 4.f);
+                    autosave();
+                } else if (p_.energy >= 20) {
+                    // Bramble snare: roots burst from the ground around Thornroot.
+                    p_.energy -= 20;
+                    hitWorldAt(p_.pos + Vec3{0, 0.5f, 0}, 2.8f, Element::Plant, 1.5f);
+                    burst(p_.pos, {0.4f, 0.8f, 0.3f}, 20, 4.f, 0.5f, 0.5f);
+                    synth_.play(Sfx::Break);
+                }
+            }
+            break;
+        case FORM_GALECREST:
+            if (pressed && (p_.state == PState::Air || p_.state == PState::Glide) && !p_.gustUsed) {
+                p_.gustUsed = true;
+                p_.vel.y = 11.f + 1.f * save_.progress[FORM_GALECREST].stage();
+                p_.state = PState::Air;
+                p_.stateT = 0;
+                burst(p_.pos, {0.85f, 0.95f, 1}, 16, 4.f, 0.6f, 0.5f);
+                synth_.play(Sfx::Jump);
+            } else if (pressed && p_.state == PState::Ground) {
+                showMessage("Jump first, then use Gust Jump in mid-air.", 1.5f);
+            }
+            break;
         case FORM_TIDEFIN:
             if (pressed && p_.state != PState::Swim && p_.state != PState::Dive)
                 showMessage("Tidefin can only dive in deep water.", 1.5f);

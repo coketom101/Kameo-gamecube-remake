@@ -194,6 +194,66 @@ void buildHeartstone(Model& m) {
     addCylinder(m.parts[0].mesh, 0.5f, 0.0f, 0.8f, 6, col({0.3f, 0.85f, 0.5f}, Mat4::rotateX(kPi)));
 }
 
+// ---------------- Thornroot (walking sapling, original) ----------------
+enum { R_BODY, R_CROWN, R_LEG_L, R_LEG_R, R_ARM_L, R_ARM_R, R_BLOOM, R_CROWN2 };
+void buildThornroot(Model& m) {
+    const Vec3 bark{0.5f, 0.35f, 0.22f}, leaf{0.35f, 0.72f, 0.25f}, glow{1.0f, 0.8f, 0.3f};
+    addPart(m, {0, 0.55f, 0}, -1);
+    addPart(m, {0, 0.95f, 0}, R_BODY);
+    addPart(m, {-0.2f, 0.05f, 0}, R_BODY);
+    addPart(m, {0.2f, 0.05f, 0}, R_BODY);
+    addPart(m, {-0.38f, 0.7f, 0}, R_BODY);
+    addPart(m, {0.38f, 0.7f, 0}, R_BODY);
+    addPart(m, {0, 1.2f, 0}, R_BODY, 1);
+    addPart(m, {0, 1.0f, 0}, R_BODY, 2);
+    addCylinder(m.parts[R_BODY].mesh, 0.38f, 0.28f, 1.0f, 7, col(bark));
+    addSphere(m.parts[R_BODY].mesh, 0.07f, 4, 3, col(glow, T(-0.12f, 0.72f, -0.3f)));
+    addSphere(m.parts[R_BODY].mesh, 0.07f, 4, 3, col(glow, T(0.12f, 0.72f, -0.3f)));
+    addCylinder(m.parts[R_CROWN].mesh, 0.6f, 0.0f, 0.8f, 7, col(leaf));
+    addSphere(m.parts[R_CROWN].mesh, 0.45f, 6, 4, col(leaf * 1.1f, T(0, 0.05f, 0) * S(1, 0.6f, 1)));
+    for (int s = 0; s < 2; ++s) {
+        addCylinder(m.parts[R_LEG_L + s].mesh, 0.12f, 0.09f, 0.55f, 5, col(bark * 0.8f, Mat4::rotateX(kPi)));
+        addBox(m.parts[R_LEG_L + s].mesh, {0.16f, 0.06f, 0.2f}, col(bark * 0.7f, T(0, -0.58f, -0.04f)));
+        float sx = s ? 1.f : -1.f;
+        addCylinder(m.parts[R_ARM_L + s].mesh, 0.08f, 0.04f, 0.6f, 4, col(bark, Mat4::rotateZ(sx * -2.3f)));
+        addSphere(m.parts[R_ARM_L + s].mesh, 0.14f, 4, 3, col(leaf, T(sx * 0.45f, -0.4f, 0)));
+    }
+    for (int i = 0; i < 5; ++i) {
+        float a = i * 2 * kPi / 5;
+        addFin(m.parts[R_BLOOM].mesh, {0, 0, 0}, {std::cos(a) * 0.35f, 0.15f, std::sin(a) * 0.35f},
+               {std::cos(a + 0.6f) * 0.3f, 0.1f, std::sin(a + 0.6f) * 0.3f}, col({1.0f, 0.55f, 0.7f}));
+    }
+    addCylinder(m.parts[R_CROWN2].mesh, 0.85f, 0.0f, 1.1f, 7, col(leaf * 0.85f));
+}
+
+// ---------------- Galecrest (wind bird, original) ----------------
+enum { G_BODY, G_HEAD, G_WING_L, G_WING_R, G_TAIL, G_LEG_L, G_LEG_R, G_CREST, G_TAIL2 };
+void buildGalecrest(Model& m) {
+    const Vec3 down{0.88f, 0.94f, 1.0f}, blue{0.45f, 0.7f, 0.95f}, beak{1.0f, 0.75f, 0.3f};
+    addPart(m, {0, 0.8f, 0}, -1);
+    addPart(m, {0, 0.35f, -0.4f}, G_BODY);
+    addPart(m, {-0.25f, 0.15f, 0}, G_BODY);
+    addPart(m, {0.25f, 0.15f, 0}, G_BODY);
+    addPart(m, {0, 0.05f, 0.45f}, G_BODY);
+    addPart(m, {-0.15f, -0.3f, 0}, G_BODY);
+    addPart(m, {0.15f, -0.3f, 0}, G_BODY);
+    addPart(m, {0, 0.25f, 0}, G_HEAD, 1);
+    addPart(m, {0, 0.0f, 0.55f}, G_BODY, 2);
+    addSphere(m.parts[G_BODY].mesh, 0.42f, 7, 5, col(down, S(0.85f, 0.8f, 1.15f)));
+    addSphere(m.parts[G_BODY].mesh, 0.3f, 6, 4, col(blue, T(0, 0.12f, 0.1f) * S(0.9f, 0.7f, 1.2f)));
+    addSphere(m.parts[G_HEAD].mesh, 0.25f, 6, 5, col(down));
+    addCylinder(m.parts[G_HEAD].mesh, 0.08f, 0.0f, 0.3f, 4, col(beak, T(0, -0.02f, -0.2f) * Mat4::rotateX(-kPi / 2)));
+    addSphere(m.parts[G_HEAD].mesh, 0.045f, 4, 3, col({0.1f, 0.1f, 0.2f}, T(-0.12f, 0.06f, -0.17f)));
+    addSphere(m.parts[G_HEAD].mesh, 0.045f, 4, 3, col({0.1f, 0.1f, 0.2f}, T(0.12f, 0.06f, -0.17f)));
+    addFin(m.parts[G_WING_L].mesh, {0, 0, -0.2f}, {-1.0f, 0.1f, 0.1f}, {-0.2f, 0, 0.35f}, col(blue));
+    addFin(m.parts[G_WING_R].mesh, {0, 0, -0.2f}, {1.0f, 0.1f, 0.1f}, {0.2f, 0, 0.35f}, col(blue));
+    addFin(m.parts[G_TAIL].mesh, {0, 0, 0}, {-0.3f, 0.05f, 0.5f}, {0.3f, 0.05f, 0.5f}, col(blue * 0.9f));
+    for (int s = 0; s < 2; ++s)
+        addCylinder(m.parts[G_LEG_L + s].mesh, 0.04f, 0.04f, 0.3f, 4, col(beak, Mat4::rotateX(kPi)));
+    addFin(m.parts[G_CREST].mesh, {0, 0, 0}, {0, 0.35f, 0.25f}, {0, 0.05f, 0.3f}, col({0.4f, 0.85f, 1.0f}));
+    addFin(m.parts[G_TAIL2].mesh, {0, 0, 0}, {-0.2f, 0.1f, 0.9f}, {0.2f, 0.1f, 0.9f}, col({0.6f, 0.9f, 1.0f}));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -208,6 +268,8 @@ void ModelBank::build() {
     buildCage(models_[MDL_CAGE]);
     buildMote(models_[MDL_MOTE]);
     buildHeartstone(models_[MDL_HEARTSTONE]);
+    buildThornroot(models_[MDL_THORNROOT]);
+    buildGalecrest(models_[MDL_GALECREST]);
 }
 
 void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& root, const AnimState& a,
@@ -320,6 +382,30 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             rootRoll = std::sin(cyc * 0.5f) * 0.12f * sp;
             break;
         }
+        case MDL_THORNROOT: {
+            float amt = a.mode == AnimMode::Ground ? 0.7f * sp : 0.f;
+            local[R_LEG_L] = Mat4::rotateX(std::sin(cyc * 0.7f) * amt);
+            local[R_LEG_R] = Mat4::rotateX(-std::sin(cyc * 0.7f) * amt);
+            local[R_ARM_L] = Mat4::rotateX(-std::sin(cyc * 0.7f) * amt * 0.6f);
+            local[R_ARM_R] = Mat4::rotateX(std::sin(cyc * 0.7f) * amt * 0.6f);
+            local[R_CROWN] = Mat4::rotateZ(std::sin(t * 1.7f) * 0.08f);
+            rootRoll = std::sin(cyc * 0.35f) * 0.08f * sp;
+            if (a.attackT >= 0) local[R_ARM_R] = Mat4::rotateX(-2.0f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_GALECREST: {
+            bool air = a.mode == AnimMode::Air || a.mode == AnimMode::Glide;
+            float flap = air ? (a.mode == AnimMode::Glide ? 0.1f * std::sin(t * 6) : 0.7f * std::sin(t * 18))
+                             : 0.15f + 0.1f * std::sin(t * 2);
+            local[G_WING_L] = Mat4::rotateZ(air ? flap : -0.9f);
+            local[G_WING_R] = Mat4::rotateZ(air ? -flap : 0.9f);
+            local[G_LEG_L] = Mat4::rotateX(air ? 0.6f : std::sin(cyc) * 0.6f * sp);
+            local[G_LEG_R] = Mat4::rotateX(air ? 0.6f : -std::sin(cyc) * 0.6f * sp);
+            local[G_HEAD] = Mat4::rotateX(std::sin(cyc * 0.5f) * 0.1f * sp);
+            rootOffset.y = air ? 0 : std::fabs(std::sin(cyc)) * 0.06f * sp;
+            if (a.attackT >= 0) local[G_WING_R] = Mat4::rotateY(-1.2f * std::sin(a.attackT * kPi));
+            break;
+        }
         case MDL_MOTE: case MDL_HEARTSTONE:
             local[0] = Mat4::rotateY(t * 2.5f);
             rootOffset.y = std::sin(t * 3.f) * 0.12f;
@@ -328,7 +414,8 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
     }
 
     // Evolution stage visibly scales the creature.
-    float stageScale = (id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN) ? 0.8f + 0.2f * a.stage : 1.f;
+    bool creature = id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN || id == MDL_THORNROOT || id == MDL_GALECREST;
+    float stageScale = creature ? 0.8f + 0.2f * a.stage : 1.f;
     Mat4 base = root * Mat4::translate(rootOffset) * Mat4::scale({stageScale, stageScale, stageScale}) *
                 Mat4::rotateX(rootPitch) * Mat4::rotateZ(rootRoll);
     std::vector<Mat4> world(m.parts.size());
@@ -343,7 +430,9 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
         if (p.minStage > a.stage) continue;
         dp.model = world[i];
         bool thin = (id == MDL_FENNA && (i == F_WING_L || i == F_WING_R)) ||
-                    (id == MDL_TIDEFIN && i != T_BODY && i != T_HEAD) || (id == MDL_EMBERCLAW && i == E_MANE2);
+                    (id == MDL_TIDEFIN && i != T_BODY && i != T_HEAD) || (id == MDL_EMBERCLAW && i == E_MANE2) ||
+                    (id == MDL_GALECREST && (i == G_WING_L || i == G_WING_R || i == G_TAIL || i == G_CREST || i == G_TAIL2)) ||
+                    (id == MDL_THORNROOT && i == R_BLOOM);
         dp.cull = !thin;
         dp.blend = (id == MDL_FENNA && thin) ? Blend::Alpha : Blend::Opaque;
         dp.depthWrite = dp.blend == Blend::Opaque;

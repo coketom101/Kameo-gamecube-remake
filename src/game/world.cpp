@@ -135,6 +135,11 @@ void World::build(const TextureBank& tex) {
     addRockBox({-32, -1, -30}, {-29, 7, -3});
     addRockBox({-32, -1, 3}, {-29, 7, 60});
     addRockBox({-31.5f, -1, -3}, {-29.5f, 6.5f, 3}, BoxKind::Ice);
+    // Sunspire pillar near spawn: Thornroot grows a vine up its south face.
+    addRockBox({27, -1, 36}, {33, 9, 42});
+    addRockBox({27.5f, 0, 42.0f}, {32.5f, 9, 42.4f}, BoxKind::GrownVine);
+    // Sky ledge: reachable from the pillar top only with Galecrest's gust jump.
+    addRockBox({35, 12.2f, 26}, {40, 13, 31}, BoxKind::Ledge);
     // Shrine pedestal
     addRockBox({-47.5f, -1, -2.5f}, {-42.5f, 1.4f, 2.5f});
     // --- Pond curtain wall with a submerged gap, grotto rims ---
@@ -156,6 +161,7 @@ void World::build(const TextureBank& tex) {
             case BoxKind::Ledge: p.color = {0.75f, 0.6f, 0.45f}; addBox(ledges_, h, p); break;
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
             case BoxKind::Ice:
+            case BoxKind::GrownVine:
             case BoxKind::Cracked: {
                 Mesh m;
                 p.xf = Mat4::identity();  // drawn with model matrix so it can shrink while melting
@@ -179,6 +185,12 @@ void World::build(const TextureBank& tex) {
     cageTidefin = {-45, 1.4f, 0};
     heartstone = onGround(54, 10, 1.2f);
     bossPos = onGround(26, -48);
+    cageThornroot = onGround(8, -52);
+    cageGalecrest = {30, 9, 39};
+    seedSocket = onGround(30, 43.5f);
+    heartbloom = {37.5f, 14.f, 28.5f};
+    for (Box& b : boxes)
+        if (b.kind == BoxKind::GrownVine) b.alive = false;
 
     motes.clear();
     const float mxz[][2] = {{0, 40}, {1, 32}, {-1, 24}, {2, 14}, {0, 4}, {-2, -6}, {1, -16}};
@@ -200,6 +212,9 @@ void World::build(const TextureBank& tex) {
     motes.push_back(onGround(52, 8, 0.8f));
     motes.push_back(onGround(30, 40, 0.8f));
     motes.push_back(onGround(-20, 45, 0.8f));
+    motes.push_back({28.5f, 9.8f, 37.5f});  // pillar top
+    motes.push_back({31.5f, 9.8f, 37.5f});
+    motes.push_back({30, 5.0f, 42.9f});      // halfway up the grown vine
 
     enemySpawns = {onGround(8, 12), onGround(-6, -8), onGround(12, -12), onGround(-10, -45), onGround(40, -45),
                    onGround(-46, 28)};
@@ -246,6 +261,8 @@ void World::buildDecor(const TextureBank&) {
         if (x > -34 && x < -27) continue;  // ridge
         if (x < -40 && std::fabs(z) < 8) continue;  // shrine
         if (x > -48 && x < -20 && z < -40) continue;  // cave
+        if (x > 22 && x < 42 && z > 22 && z < 48) continue;  // Sunspire pillar and sky ledge
+        if (x > 2 && x < 14 && z < -46) continue;  // Thornroot cage
         Vec3 pos{x, terrainHeight(x, z), z};
         bool clash = false;
         for (auto& t : treeSpots)
@@ -371,7 +388,7 @@ float World::cameraRay(const Vec3& from, const Vec3& dir, float maxDist) const {
         Vec3 p = from + dir * t;
         if (p.y < terrainHeight(p.x, p.z) + 0.4f) return std::max(0.8f, t - 0.5f);
         for (const Box& b : boxes) {
-            if (!b.alive || b.kind == BoxKind::Vine) continue;
+            if (!b.alive || isVine(b.kind)) continue;
             if (b.mx.x - b.mn.x < 1.0f) continue;  // ignore thin tree trunks
             if (p.x > b.mn.x - 0.2f && p.x < b.mx.x + 0.2f && p.y > b.mn.y - 0.2f && p.y < b.mx.y + 0.2f &&
                 p.z > b.mn.z - 0.2f && p.z < b.mx.z + 0.2f)
@@ -415,7 +432,11 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
         if (!b.alive || b.meshIndex < 0) continue;
         DrawParams d;
         Vec3 c = (b.mn + b.mx) * 0.5f;
-        if (b.kind == BoxKind::Ice) {
+        if (b.kind == BoxKind::GrownVine) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_VINE);
+            d.alphaTest = true;
+        } else if (b.kind == BoxKind::Ice) {
             float s = 0.35f + 0.65f * (b.hp / b.maxHp);
             d.model = Mat4::translate({c.x, b.mn.y + (b.mx.y - b.mn.y) * 0.5f * s, c.z}) * Mat4::scale({1, s, 1});
             d.tex = tex.get(TEX_ICE);
