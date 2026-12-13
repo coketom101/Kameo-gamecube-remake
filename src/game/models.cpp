@@ -391,6 +391,7 @@ void ModelBank::drawImported(Rasterizer& r, ModelId id, const Mat4& root, const 
     DrawParams dp;
     dp.dynamicLight = true;
     dp.tint = a.flash > 0 ? lerp(tint, Vec3{3, 3, 3}, a.flash) : tint;
+    dp.alpha = a.alpha;
     m.draw(r, root * Mat4::scale({s, s, s}), clip, t, a.stage, dp);
 }
 
@@ -585,6 +586,10 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
         dp.cull = !thin;
         dp.blend = (id == MDL_FENNA && thin) ? Blend::Alpha : Blend::Opaque;
         dp.depthWrite = dp.blend == Blend::Opaque;
+        if (a.alpha < 0.99f) {  // see-through shell: blend, but keep depth so it self-occludes
+            dp.blend = Blend::Alpha;
+            dp.alpha = a.alpha;
+        }
         r.draw(p.mesh, dp);
     }
 }

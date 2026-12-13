@@ -89,7 +89,7 @@ struct Boss {
     int alive() const { int n = 0; for (auto& b : bulbs) n += !b.destroyed; return n; }
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
 // steer the lantern bubble into the vortex's heart while the creature tugs it away.
@@ -200,6 +200,8 @@ private:
     void finishCapture(bool success);
     void renderCapture(Rasterizer& r);
     CaptureState capture_;
+    float bossIntroT_ = 0;
+    void renderBossIntro(Rasterizer& r);
     void renderCollection(Rasterizer& r);
     void updateSettingsMenu(const InputState& in);
     void renderSettings(Rasterizer& r);

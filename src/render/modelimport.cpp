@@ -580,6 +580,8 @@ void ImportedModel::draw(Rasterizer& r, const Mat4& root, int clip, float t, int
         if (p.alphaBlend || p.alpha < 0.99f) {
             d.blend = Blend::Alpha;
             d.depthWrite = false;
+        } else if (base.alpha < 0.99f) {  // whole-model fade keeps depth
+            d.blend = Blend::Alpha;
         }
         r.draw(meshes[i], d);
     }

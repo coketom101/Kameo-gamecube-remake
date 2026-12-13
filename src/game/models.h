@@ -23,6 +23,7 @@ struct AnimState {
     float specialT = -1;  // 0..1 while a special plays
     int stage = 0;        // evolution stage 0..2
     float flash = 0;      // hurt / transform flash 0..1
+    float alpha = 1;      // < 1 draws the model see-through (morph shell)
 };
 
 struct Part {

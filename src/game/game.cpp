@@ -211,6 +211,18 @@ void Game::update(float dt, const InputState& in) {
         case Mode::Capture:
             updateCapture(dt, in);
             break;
+        case Mode::BossIntro: {
+            // Face-off: the world holds still while the boss shows off.
+            bossIntroT_ += dt;
+            boss_.animTime += dt;
+            p_.animTime += dt;
+            bool skip = bossIntroT_ > 0.5f && (in.pressed[BTN_CONFIRM] || in.pressed[BTN_JUMP] || in.pressed[BTN_ATTACK]);
+            if (bossIntroT_ > 3.0f || skip) {
+                mode_ = Mode::Playing;
+                showMessage("The Bramble Matriarch awakens! Crack her bark, then burn the seed bulbs.", 5.f);
+            }
+            break;
+        }
         case Mode::Wheel: {
             // Transformation wheel: time slows to a crawl while choosing.
             float slow = dt * 0.15f;

@@ -34,6 +34,7 @@ struct Sim {
     Game g{s};
     Sim() {
         s.setDefaultKeys();
+        s.bossIntros = false;  // scripted tests skip the face-off; boss_face_off_intro covers it
         g.saveDir = std::filesystem::temp_directory_path().string();
         g.init();
         g.startNewGame();
@@ -619,7 +620,7 @@ TEST(settings_menu_changes_values) {
     press(BTN_LEFT);
     CHECK(std::fabs(s.s.masterVolume - (v - 0.1f)) < 0.01f);
     // Controls: rebind jump
-    for (int i = 0; i < 10; ++i) press(BTN_DOWN);  // row 15 = Controls...
+    for (int i = 0; i < 12; ++i) press(BTN_DOWN);  // row 17 = Controls...
     press(BTN_CONFIRM);
     CHECK(s.g.mode() == Mode::Controls);
     for (int i = 0; i < 4; ++i) press(BTN_DOWN);  // jump
@@ -985,6 +986,28 @@ TEST(companion_temperaments_change_engagement) {
         if (temper == TEMPER_AGGRESSIVE) CHECK(d < 3.f || !s.g.enemies()[0].alive);
         else CHECK(d > 5.f && s.g.enemies()[0].alive);
     }
+    return ok;
+}
+
+TEST(boss_face_off_intro) {
+    bool ok = true;
+    Sim s;
+    s.s.bossIntros = true;
+    Boss& b = s.g.boss();
+    s.place(b.pos.x, b.pos.z + 9.f, 0);
+    s.run(60, [](InputState& in, int) { in.moveY = 1.f; });
+    CHECK(b.awake);
+    CHECK(s.g.mode() == Mode::BossIntro);
+    Vec3 frozen = s.g.player().pos;
+    s.run(20, [](InputState& in, int) { in.moveY = 1.f; });
+    CHECK(length(s.g.player().pos - frozen) < 1e-4f);  // nobody moves during the face-off
+    Rasterizer r;
+    r.resize(160, 120);
+    s.g.render(r);
+    CHECK(r.trianglesDrawn > 50);
+    s.run(200);
+    CHECK(s.g.mode() == Mode::Playing);  // ends by itself
+    CHECK(s.g.lastMessage().find("Matriarch") != std::string::npos);
     return ok;
 }
 

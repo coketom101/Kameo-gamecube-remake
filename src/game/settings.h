@@ -28,6 +28,8 @@ struct Settings {
     bool invertY = false;
     bool autoCamera = true;
     bool screenShake = true;
+    bool bossIntros = true;     // face-off intro before boss fights
+    bool ghostShell = true;     // creature forms drawn see-through with Fenna inside
     bool largeText = false;
     bool highContrastHud = false;
     float gameSpeed = 1.0f;       // accessibility slow-mode (0.5 .. 1.0)

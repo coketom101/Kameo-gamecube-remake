@@ -75,6 +75,15 @@ void Game::render(Rasterizer& r) {
     r.proj = Mat4::perspective(60.f * kPi / 180.f, aspect, 0.25f, 500.f);
 
     Vec3 eye = camPos_, target = camTarget_;
+    if (mode_ == Mode::BossIntro) {
+        // slow push-in on the boss from Fenna's side
+        Vec3 toP = p_.pos - boss_.pos;
+        toP.y = 0;
+        toP = length(toP) > 0.1f ? normalize(toP) : Vec3{0, 0, 1};
+        float k = saturate(bossIntroT_ / 3.f);
+        target = boss_.pos + Vec3{0, 2.6f, 0};
+        eye = boss_.pos + toP * (11.f - 3.f * k) + Vec3{0, 1.6f + 0.8f * k, 0};
+    }
     if (mode_ == Mode::Title) {
         target = {0, 2.5f, 10};
         eye = target + Vec3{std::sin(camYaw_) * 30, 12, std::cos(camYaw_) * 30};
@@ -174,6 +183,18 @@ void Game::render(Rasterizer& r) {
             a.stage = p_.form == FORM_HEROINE ? 0 : save_.progress[p_.form].stage();
             Mat4 root = Mat4::translate(p_.pos) * Mat4::rotateY(p_.yaw);
             if (p_.state == PState::Dodge) root = root * Mat4::translate({0, 0.5f, 0}) * Mat4::rotateX(-p_.stateT / 0.38f * 2 * kPi) * Mat4::translate({0, -0.5f, 0});
+            if (p_.form != FORM_HEROINE && settings_.ghostShell) {
+                // Morph shell: Fenna rides inside, curled up and glowing faintly, and the creature
+                // is drawn see-through around her (documented 2001 idea, original look).
+                const FormStats& fs = formStats(p_.form);
+                float s = std::clamp(fs.height * 0.25f, 0.3f, 0.55f);
+                AnimState fa;
+                fa.time = time_;
+                fa.mode = AnimMode::Glide;  // arms out, wings folded back
+                Mat4 inner = root * Mat4::translate({0, fs.height * 0.33f, 0}) * Mat4::scale({s, s, s});
+                models_.draw(r, tex_, MDL_FENNA, inner, fa, {1.25f, 1.2f, 1.35f});
+                a.alpha = 0.75f;
+            }
             models_.draw(r, tex_, modelFor(p_.form), root, a);
         }
         // blob shadow (classic N64 drop shadow)
@@ -225,6 +246,7 @@ void Game::render(Rasterizer& r) {
         case Mode::Paused: renderHud(r); renderPause(r); break;
         case Mode::Wheel: renderHud(r); renderWheel(r); break;
         case Mode::Capture: renderCapture(r); break;
+        case Mode::BossIntro: renderBossIntro(r); break;
         case Mode::Complete: renderHud(r); renderPause(r); break;
         case Mode::Collection: renderHud(r); renderCollection(r); break;
         case Mode::Settings:
@@ -323,6 +345,33 @@ void Game::renderHud(Rasterizer& r) {
         drawPanel(r, 8 * sc, by, r.width() - 16 * sc, bh, 0.7f * saturate(messageT_ * 2));
         for (size_t i = 0; i < lines.size(); ++i) centerText(r, by + 4 * sc + int(i) * 9 * sc, lines[i], kWhite, sc);
     }
+}
+
+void Game::renderBossIntro(Rasterizer& r) {
+    // Fighting-game style face-off card (original layout).
+    int sc = uiScale(r, settings_.largeText);
+    int w = r.width(), h = r.height();
+    float t = bossIntroT_;
+    int bar = int(h * 0.12f * saturate(t * 4));
+    r.fillRect(0, 0, w, bar, {0, 0, 0});
+    r.fillRect(0, h - bar, w, bar, {0, 0, 0});
+    float slide = 1.f - saturate((t - 0.3f) * 3.f);
+    std::string name = "BRAMBLE MATRIARCH";
+    std::string title = "Thorn queen of the withered plateau";
+    int nx = w - textWidth(name, sc * 2) - 12 * sc + int(slide * w * 0.6f);
+    drawPanel(r, nx - 6 * sc, h / 2 - 30 * sc, textWidth(name, sc * 2) + 12 * sc, 30 * sc, 0.75f);
+    drawText(r, nx, h / 2 - 26 * sc, name, {1.0f, 0.45f, 0.55f}, sc * 2);
+    drawText(r, nx, h / 2 - 9 * sc, title, kDim, sc);
+    float slide2 = 1.f - saturate((t - 0.9f) * 3.f);
+    int fx = 12 * sc - int(slide2 * w * 0.6f);
+    drawPanel(r, fx - 6 * sc, h / 2 + 14 * sc, textWidth("FENNA", sc * 2) + 12 * sc, 22 * sc, 0.75f);
+    drawText(r, fx, h / 2 + 18 * sc, "FENNA", kGold, sc * 2);
+    if (t > 1.3f) {
+        float pulse = 1.f + 0.15f * std::sin(t * 12.f);
+        int vs = std::max(1, int(sc * 3 * pulse));
+        centerText(r, h / 2 - 4 * sc, "VS", {1, 1, 1}, vs);
+    }
+    if (t > 0.5f) drawText(r, w - textWidth("Skip: Enter", sc) - 6 * sc, h - bar - 10 * sc, "Skip: Enter", kDim, sc);
 }
 
 void Game::renderTitle(Rasterizer& r) {

@@ -36,6 +36,8 @@ std::vector<std::pair<std::string, std::string>> Game::settingsRows() const {
         {"Large text", onOff(s.largeText)},
         {"High-contrast HUD", onOff(s.highContrastHud)},
         {"Game speed", pct(s.gameSpeed)},
+        {"Boss intros", onOff(s.bossIntros)},
+        {"See-through transform", onOff(s.ghostShell)},
         {"Controls...", ""},
         {"Back", ""},
     };
@@ -65,6 +67,8 @@ void Game::adjustSetting(int row, int dir) {
         case 12: s.largeText = !s.largeText; break;
         case 13: s.highContrastHud = !s.highContrastHud; break;
         case 14: s.gameSpeed = s.gameSpeed > 0.9f ? (dir < 0 ? 0.5f : 0.75f) : s.gameSpeed > 0.6f ? (dir < 0 ? 1.f : 0.5f) : (dir < 0 ? 0.75f : 1.f); break;
+        case 15: s.bossIntros = !s.bossIntros; break;
+        case 16: s.ghostShell = !s.ghostShell; break;
         default: return;
     }
     settingsDirty = true;
@@ -94,7 +98,7 @@ void Game::updateSettingsMenu(const InputState& in) {
             else back = true;
             synth_.play(Sfx::MenuSelect);
         }
-        if (back && rebinding_ < 0) { mode_ = Mode::Settings; menuIndex_ = 15; }
+        if (back && rebinding_ < 0) { mode_ = Mode::Settings; menuIndex_ = int(settingsRows().size()) - 2; }
         return;
     }
     int n = int(settingsRows().size());
