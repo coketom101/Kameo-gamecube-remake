@@ -178,6 +178,7 @@ void World::build(const TextureBank& tex) {
     cageEmberclaw = onGround(-34, -50);
     cageTidefin = {-45, 1.4f, 0};
     heartstone = onGround(54, 10, 1.2f);
+    bossPos = onGround(26, -48);
 
     motes.clear();
     const float mxz[][2] = {{0, 40}, {1, 32}, {-1, 24}, {2, 14}, {0, 4}, {-2, -6}, {1, -16}};

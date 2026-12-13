@@ -403,6 +403,77 @@ TEST(synth_produces_audio) {
     return ok;
 }
 
+// Fight loop used by boss tests: approach a bulb as Stonehorn and charge, then burn it as Emberclaw.
+static void defeatBoss(Sim& s) {
+    Boss& b = s.g.boss();
+    s.g.runCommand("god");
+    for (int round = 0; round < 12 && !b.defeated; ++round) {
+        int target = -1;
+        for (int i = 0; i < 3; ++i) if (!b.bulbs[i].destroyed) { target = i; break; }
+        // stand outside the target bulb, facing the boss centre
+        Vec3 bp = b.bulbPos(target);
+        Vec3 dir = normalize(Vec3{bp.x - b.pos.x, 0, bp.z - b.pos.z});
+        Vec3 stand = b.pos + dir * 6.f;
+        float yaw = std::atan2(dir.x, dir.z);  // facing -dir
+        s.g.transformTo(FORM_HEROINE);
+        s.place(stand.x, stand.z, yaw);
+        s.g.transformTo(FORM_STONEHORN);
+        s.g.player().energy = 100;
+        s.run(50, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+        // burn whichever bulb is now exposed
+        int exposed = -1;
+        for (int i = 0; i < 3; ++i) if (!b.bulbs[i].destroyed && !b.bulbs[i].armored) exposed = i;
+        if (exposed < 0) continue;
+        bp = b.bulbPos(exposed);
+        dir = normalize(Vec3{bp.x - b.pos.x, 0, bp.z - b.pos.z});
+        stand = b.pos + dir * 3.2f;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(stand.x, stand.z, std::atan2(dir.x, dir.z));
+        s.g.transformTo(FORM_EMBERCLAW);
+        s.g.player().energy = 100;
+        s.run(150, [&](InputState& in, int) {
+            in.held[BTN_SPECIAL] = true;
+            Vec3 q = b.bulbPos(exposed);
+            Vec3 dd = q - s.g.player().pos;
+            s.g.player().yaw = std::atan2(-dd.x, -dd.z);
+        });
+    }
+    s.g.runCommand("god");
+}
+
+TEST(boss_needs_charge_then_fire) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.g.runCommand("god");
+    Boss& b = s.g.boss();
+    // Bolts alone never hurt the armoured bulbs.
+    s.place(b.pos.x, b.pos.z + 8, 0);
+    s.run(300, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 20) < 2; in.held[BTN_JUMP] = false; });
+    CHECK(b.awake);
+    CHECK(b.alive() == 3);
+    s.g.runCommand("god");
+    defeatBoss(s);
+    CHECK(b.defeated);
+    CHECK(s.g.save().bossDefeated);
+    return ok;
+}
+
+TEST(heartstone_sealed_until_boss) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.g.transformTo(FORM_TIDEFIN);
+    s.g.runCommand("tp 54 1.5 10");
+    s.run(60);
+    CHECK(!s.g.save().heartstone);
+    s.g.save().bossDefeated = true;
+    s.g.boss().defeated = true;
+    s.run(60);
+    CHECK(s.g.save().heartstone);
+    return ok;
+}
+
 TEST(full_puzzle_chain) {
     // Scripted progression through the whole test level using real mechanics.
     bool ok = true;
@@ -433,7 +504,10 @@ TEST(full_puzzle_chain) {
     s.place(-40.5f, 0, kPi / 2);
     s.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
     CHECK(s.g.save().unlocked[FORM_TIDEFIN]);
-    // 6. Dive under the curtain wall and claim the Heartstone
+    // 6. Defeat the Bramble Matriarch (charge to crack bark, burn the bulb)
+    defeatBoss(s);
+    CHECK(s.g.save().bossDefeated);
+    // 7. Dive under the curtain wall and claim the Heartstone
     s.place(38, 10, -kPi / 2);
     s.run(5);
     s.g.transformTo(FORM_TIDEFIN);

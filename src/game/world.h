@@ -46,7 +46,7 @@ public:
     std::vector<Vec3> motes;          // collectible positions
     std::vector<Vec3> enemySpawns;
     Vec3 playerSpawn;
-    Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone;
+    Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
 
     void render(Rasterizer& r, const TextureBank& tex, float time) const;       // opaque + cutout
     void renderWater(Rasterizer& r, const TextureBank& tex, float time) const;  // translucent, draw last

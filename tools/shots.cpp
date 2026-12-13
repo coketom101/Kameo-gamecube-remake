@@ -77,6 +77,12 @@ int main(int argc, char** argv) {
     g.setCameraYaw(2.4f);
     step(g, 20, 0, true);
     shot("09_plateau_glide", 640, 480, false);
+    g.transformTo(FORM_EMBERCLAW);
+    g.runCommand("tp 26 7 -38");
+    g.player().yaw = 0;
+    g.setCameraYaw(0.35f);
+    step(g, 90);
+    shot("12_boss", 640, 480, false);
     g.setMode(Mode::Paused);
     shot("10_pause", 640, 480, false);
     g.setMode(Mode::Wheel);

@@ -107,10 +107,15 @@ void Game::render(Rasterizer& r) {
         a.time = time_ + i;
         models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.motes[i]), a);
     }
+    renderBoss(r);
     if (!save_.heartstone) {
         AnimState a;
         a.time = time_;
         models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);
+        if (!save_.bossDefeated) {
+            AnimState s;
+            models_.draw(r, tex_, MDL_CAGE, Mat4::translate(world_.heartstone - Vec3{0, 1.2f, 0}) * Mat4::scale({1.3f, 1.2f, 1.3f}), s);
+        }
         r.billboard(world_.heartstone + Vec3{0, 0.4f, 0}, 2.5f + 0.3f * std::sin(time_ * 4), {0.4f, 1, 0.6f}, 0.5f,
                     Blend::Additive, tex_.get(TEX_SPARK));
     }
@@ -167,7 +172,8 @@ void Game::render(Rasterizer& r) {
     }
     // Projectiles and particles
     for (const Projectile& pr : projectiles_) {
-        Vec3 c = pr.kind == 0 ? Vec3{0.7f, 1, 0.9f} : pr.kind == 1 ? Vec3{1, 0.5f, 0.12f} : Vec3{0.5f, 0.75f, 1};
+        Vec3 c = pr.kind == 0 ? Vec3{0.7f, 1, 0.9f} : pr.kind == 1 ? Vec3{1, 0.5f, 0.12f}
+               : pr.kind == 3 ? Vec3{0.9f, 0.3f, 0.6f} : Vec3{0.5f, 0.75f, 1};
         float sz = pr.kind == 1 ? 0.6f + (0.6f - pr.life) * 2.5f : 0.7f;
         r.billboard(pr.pos, sz, c, pr.kind == 1 ? saturate(pr.life * 3) : 1.f, Blend::Additive, tex_.get(TEX_SPARK));
     }

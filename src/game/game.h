@@ -68,13 +68,33 @@ struct Cage {
     float shake = 0;
 };
 
+// Bramble Matriarch: Enchanted Forest boss (original design).
+// Three seed bulbs are armoured in bark: a Stonehorn charge cracks the bark of the
+// bulb facing you, then the exposed bulb must be burned with fire. Bark regrows.
+struct Bulb {
+    bool armored = true, destroyed = false;
+    float hp = 3, regrow = 0, flash = 0;
+};
+struct Boss {
+    Vec3 pos;
+    float yaw = 0, radius = 2.2f;
+    bool awake = false, defeated = false;
+    Bulb bulbs[3];
+    float volleyCd = 3, slamCd = 2, slamWind = -1, summonCd = 8, stagger = 0, animTime = 0, flash = 0;
+    Vec3 bulbPos(int i) const {
+        float a = yaw + i * 2.f * kPi / 3.f;
+        return pos + Vec3{-std::sin(a) * 1.9f, 2.0f, -std::cos(a) * 1.9f};
+    }
+    int alive() const { int n = 0; for (auto& b : bulbs) n += !b.destroyed; return n; }
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete };
 
 struct SaveData {
     bool unlocked[FORM_COUNT] = {true, false, false, false};
     std::array<CreatureProgress, FORM_COUNT> progress{};
     std::vector<bool> motes;
-    bool wallBroken = false, iceMelted = false, heartstone = false;
+    bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false;
     Vec3 pos;
     float playTime = 0;
 };
@@ -95,6 +115,7 @@ public:
     World& world() { return world_; }
     std::vector<Enemy>& enemies() { return enemies_; }
     std::vector<Cage>& cages() { return cages_; }
+    Boss& boss() { return boss_; }
     SaveData& save() { return save_; }
     void startNewGame();
     bool transformTo(Form f);
@@ -118,6 +139,9 @@ private:
     void updateProjectiles(float dt);
     void updateParticles(float dt);
     void updatePickups(float dt);
+    void updateBoss(float dt);
+    bool hitBoss(const Vec3& p, float radius, Element el, float dmg);
+    void renderBoss(Rasterizer& r);
     void playerAttack();
     void playerSpecial(float dt, bool pressed, bool held);
     void damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from);
@@ -145,6 +169,7 @@ private:
     std::vector<Projectile> projectiles_;
     std::vector<Particle> particles_;
     std::vector<Cage> cages_;
+    Boss boss_;
     SaveData save_;
     Mode mode_ = Mode::Title;
     int menuIndex_ = 0;

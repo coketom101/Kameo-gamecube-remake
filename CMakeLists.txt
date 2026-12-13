@@ -27,6 +27,7 @@ add_library(k64core STATIC
   src/game/player.cpp
   src/game/game.cpp
   src/game/hud.cpp
+  src/game/boss.cpp
 )
 target_include_directories(k64core PUBLIC src)
 if(MSVC)

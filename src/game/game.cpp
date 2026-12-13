@@ -55,6 +55,8 @@ void Game::startNewGame() {
               {world_.cageTidefin, FORM_TIDEFIN}};
     projectiles_.clear();
     particles_.clear();
+    boss_ = Boss{};
+    boss_.pos = world_.bossPos;
     lockTarget_ = -1;
     time_ = 0;
     showMessage("Whisperwood Glade. Free the creatures trapped in thorn cages!", 5.f);
@@ -163,6 +165,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateProjectiles(dt);
     updateParticles(dt);
     updatePickups(dt);
+    updateBoss(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
         showMessage("Fenna fainted... the forest spirits carry her back.", 4.f);
@@ -230,6 +233,7 @@ void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
 }
 
 void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
+    if (dmg > 0) hitBoss(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -338,6 +342,19 @@ void Game::updateProjectiles(float dt) {
             burst(pr.pos, pr.kind == 2 ? Vec3{0.6f, 0.8f, 1} : Vec3{1, 0.9f, 0.6f}, 4, 2.f, 0.25f, 0.3f);
             continue;
         }
+        if (!pr.fromPlayer) {
+            const FormStats& pf = formStats(p_.form);
+            if (length(p_.pos + Vec3{0, pf.height * 0.5f, 0} - pr.pos) < pr.radius + pf.radius + 0.2f &&
+                p_.state != PState::Dodge) {
+                hurtPlayer(pr.damage, pr.pos - pr.vel * 0.1f);
+                pr.life = 0;
+            }
+            continue;
+        }
+        if (hitBoss(pr.pos, pr.radius, pr.element, pr.damage) && pr.kind != 1) {
+            pr.life = 0;
+            continue;
+        }
         // enemies & cages
         for (Enemy& e : enemies_)
             if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pr.pos) < pr.radius + 0.6f) {
@@ -382,7 +399,10 @@ void Game::updatePickups(float) {
             }
         }
     }
-    if (!save_.heartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
+    if (!save_.heartstone && !save_.bossDefeated && length(world_.heartstone - c) < 3.5f + fs.radius) {
+        if (messageT_ <= 0) showMessage("Thorns of the Bramble Matriarch seal the Heartstone. She waits on the plateau.");
+    }
+    if (!save_.heartstone && save_.bossDefeated && length(world_.heartstone - c) < 1.6f + fs.radius) {
         save_.heartstone = true;
         synth_.play(Sfx::Heartstone);
         burst(world_.heartstone, {0.5f, 1, 0.6f}, 80, 8.f, 0.7f, 2.f);
@@ -405,7 +425,7 @@ bool Game::saveToSlot(int slot) const {
     for (int i = 0; i < FORM_COUNT; ++i) f << save_.progress[i].xp << (i + 1 < FORM_COUNT ? "," : "");
     f << "\nmotes=";
     for (bool b : save_.motes) f << (b ? '1' : '0');
-    f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone;
+    f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
     f << "\nhealth=" << p_.health << "\nmaxhealth=" << p_.maxHealth << "\nplaytime=" << save_.playTime << "\n";
     return bool(f);
@@ -433,6 +453,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
             else if (k == "heartstone") save_.heartstone = v == "1";
+            else if (k == "boss") save_.bossDefeated = v == "1";
             else if (k == "pos") {
                 float x, y, z;
                 if (std::sscanf(v.c_str(), "%f,%f,%f", &x, &y, &z) == 3) p_.pos = p_.lastSafe = {x, y, z};
@@ -448,6 +469,7 @@ bool Game::loadFromSlot(int slot) {
         if (b.kind == BoxKind::Cracked && save_.wallBroken) b.alive = false;
         if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
     }
+    boss_.defeated = save_.bossDefeated;
     camTarget_ = p_.pos;
     camPos_ = p_.pos + Vec3{0, 3, 7};
     logf("loaded slot %d", slot);
