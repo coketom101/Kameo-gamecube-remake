@@ -5,7 +5,6 @@
 
 namespace k64 {
 namespace {
-const Vec3 kSkyTop{0.28f, 0.48f, 0.88f}, kHorizon{0.78f, 0.86f, 0.95f};
 const Vec3 kGold{1.0f, 0.85f, 0.35f}, kWhite{1, 1, 1}, kDim{0.7f, 0.7f, 0.8f};
 
 ModelId modelFor(Form f) {
@@ -85,10 +84,11 @@ void Game::render(Rasterizer& r) {
     r.eye = eye;
     r.view = Mat4::lookAt(eye, target, {0, 1, 0});
     bool underwater = world_.inWater(eye.x, eye.z) && eye.y < world_.waterLevel();
-    r.fogColor = underwater ? Vec3{0.15f, 0.35f, 0.55f} : kHorizon;
-    r.fogNear = underwater ? 2.f : (retro ? 28.f : 45.f);
-    r.fogFar = underwater ? 22.f : (retro ? 95.f : 140.f);
-    r.clearSky(kSkyTop, kHorizon, kHorizon * 0.9f);
+    float fogScale = retro ? 0.65f : 1.f;  // N64 Retro keeps its shorter draw distance
+    r.fogColor = underwater ? Vec3{0.15f, 0.35f, 0.55f} : world_.horizon;
+    r.fogNear = underwater ? 2.f : world_.fogNear * fogScale;
+    r.fogFar = underwater ? 22.f : world_.fogFar * (retro ? 0.68f : 1.f);
+    r.clearSky(world_.skyTop, world_.horizon, world_.horizon * 0.9f);
 
     world_.render(r, tex_, time_);
 
@@ -104,22 +104,23 @@ void Game::render(Rasterizer& r) {
         models_.draw(r, tex_, MDL_CAGE, Mat4::translate(c.pos + Vec3{sh, 0, 0}), s);
     }
     for (size_t i = 0; i < world_.motes.size(); ++i) {
-        if (save_.motes[i]) continue;
+        if (i < save_.motes[region_].size() && save_.motes[region_][i]) continue;
         AnimState a;
         a.time = time_ + i;
         models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.motes[i]), a);
     }
     renderBoss(r);
-    if (!save_.heartbloom) {
+    renderRegionProps(r);
+    if (world_.hasHeartbloom && !save_.heartbloom) {
         AnimState a;
         a.time = time_;
         models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.heartbloom) * Mat4::scale({2.2f, 2.2f, 2.2f}), a, {1.0f, 0.45f, 0.7f});
     }
-    if (!save_.vineGrown && p_.form == FORM_THORNROOT) {
+    if (region_ == REGION_GLADE && !save_.vineGrown && p_.form == FORM_THORNROOT) {
         r.billboard(world_.seedSocket + Vec3{0, 0.6f, 0}, 1.4f + 0.2f * std::sin(time_ * 5), {0.4f, 1, 0.4f}, 0.6f,
                     Blend::Additive, tex_.get(TEX_SPARK));
     }
-    if (!save_.heartstone) {
+    if (world_.hasHeartstone && !save_.heartstone) {
         AnimState a;
         a.time = time_;
         models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);
@@ -268,6 +269,22 @@ void Game::renderHud(Rasterizer& r) {
             r.fillRect(sx + s, sy - s, sc, 2 * s + sc, c);
         }
     }
+    // region title card on arrival
+    if (regionBannerT_ > 0) {
+        float a = saturate(regionBannerT_ * 1.5f) * saturate((3.5f - regionBannerT_) * 3.f);
+        std::string nm = regionName(region_);
+        int tw = textWidth(nm, sc * 2);
+        drawPanel(r, (r.width() - tw) / 2 - 8 * sc, r.height() / 4 - 6 * sc, tw + 16 * sc, 26 * sc, 0.6f * a);
+        centerText(r, r.height() / 4, nm, kGold * a + kDim * (1 - a) * 0.3f, sc * 2);
+    }
+    // talk prompt
+    if (p_.form == FORM_HEROINE && messageT_ <= 0)
+        for (const Npc& n : world_.npcs)
+            if (lenXZ(p_.pos - n.pos) < 2.6f) {
+                int sx, sy;
+                if (project(r, n.pos + Vec3{0, 3.2f, 0}, sx, sy))
+                    drawText(r, sx - textWidth("Talk", sc) / 2, sy, "Talk", kWhite, sc);
+            }
     // message box
     if (messageT_ > 0 && !message_.empty()) {
         int cols = std::max(10, (r.width() - 24 * sc) / (6 * sc));

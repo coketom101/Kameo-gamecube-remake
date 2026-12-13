@@ -341,7 +341,7 @@ TEST(save_load_roundtrip) {
     Sim s;
     s.g.save().unlocked[FORM_TIDEFIN] = true;
     s.g.save().progress[FORM_TIDEFIN].xp = 55;
-    s.g.save().motes[3] = true;
+    s.g.save().motes[REGION_GLADE][3] = true;
     s.g.save().iceMelted = true;
     CHECK(s.g.saveToSlot(3));
     Sim t;
@@ -349,7 +349,7 @@ TEST(save_load_roundtrip) {
     CHECK(t.g.loadFromSlot(3));
     CHECK(t.g.save().unlocked[FORM_TIDEFIN]);
     CHECK(t.g.save().progress[FORM_TIDEFIN].xp == 55);
-    CHECK(t.g.save().motes[3]);
+    CHECK(t.g.save().motes[REGION_GLADE][3]);
     bool iceGone = true;
     for (auto& b : t.g.world().boxes)
         if (b.kind == BoxKind::Ice && b.alive) iceGone = false;
@@ -644,6 +644,95 @@ TEST(full_puzzle_chain) {
     });
     CHECK(s.g.save().heartstone);
     CHECK(s.g.mode() == Mode::Complete);
+    return ok;
+}
+
+// Walk forward (camera-relative) for `frames` frames.
+// Stops pushing once a waygate changes the region.
+static void walk(Sim& s, int frames) {
+    int start = s.g.region();
+    s.run(frames, [&](InputState& in, int) { in.moveY = s.g.region() == start ? 1.f : 0.f; });
+}
+
+TEST(waygate_glade_to_hub_and_back) {
+    bool ok = true;
+    Sim s;
+    CHECK(s.g.region() == REGION_GLADE);
+    s.place(-10, 51, kPi);  // facing +Z toward the waygate
+    walk(s, 120);
+    CHECK(s.g.region() == REGION_HUB);
+    CHECK(s.g.world().npcs.size() == 1);
+    CHECK(s.g.world().portals.size() == 4);
+    CHECK(s.g.world().pedestals.size() == 8);
+    // south gate returns to the glade
+    s.place(0, 22, kPi);
+    walk(s, 120);
+    CHECK(s.g.region() == REGION_GLADE);
+    return ok;
+}
+
+TEST(caverns_gate_needs_forest_heartstone) {
+    bool ok = true;
+    Sim s;
+    s.g.enterRegion(REGION_HUB, 0);
+    s.place(22, 0, -kPi / 2);  // facing +X toward the east gate
+    walk(s, 120);
+    CHECK(s.g.region() == REGION_HUB);
+    CHECK(s.g.lastMessage().find("Heartstone") != std::string::npos);
+    s.g.save().heartstone = true;
+    s.place(22, 0, -kPi / 2);
+    s.run(130);  // locked-gate message cooldown
+    walk(s, 120);
+    CHECK(s.g.region() == REGION_CAVERNS);
+    CHECK(s.g.world().underground);
+    // the caverns gate leads back to the hub's east arrival
+    s.place(45, -2, -kPi / 2);
+    walk(s, 120);
+    CHECK(s.g.region() == REGION_HUB);
+    CHECK(s.g.player().pos.x > 15.f && s.g.player().pos.x < 22.f);  // arrived facing back into the hollow
+    return ok;
+}
+
+TEST(region_state_persists_in_save) {
+    bool ok = true;
+    Sim s;
+    s.g.save().heartstone = true;
+    s.g.save().motes[REGION_GLADE][2] = true;
+    s.g.enterRegion(REGION_CAVERNS, 0);
+    CHECK(s.g.world().motes.size() == s.g.save().motes[REGION_CAVERNS].size());
+    s.g.save().motes[REGION_CAVERNS][1] = true;
+    s.g.save().cavernWall = true;
+    CHECK(s.g.saveToSlot(4));
+    Sim t;
+    t.g.saveDir = s.g.saveDir;
+    CHECK(t.g.loadFromSlot(4));
+    CHECK(t.g.region() == REGION_CAVERNS);
+    CHECK(t.g.save().motes[REGION_CAVERNS][1]);
+    CHECK(t.g.save().motes[REGION_GLADE][2]);
+    CHECK(t.g.motesCollected() == 1);
+    CHECK(t.g.totalMotes() == 2);
+    bool wallGone = true;
+    for (auto& b : t.g.world().boxes)
+        if (b.kind == BoxKind::Cracked && b.alive) wallGone = false;
+    CHECK(wallGone);
+    // the glade wall is a separate puzzle and is still standing
+    t.g.enterRegion(REGION_GLADE, 0);
+    bool gladeWall = false;
+    for (auto& b : t.g.world().boxes)
+        if (b.kind == BoxKind::Cracked && b.alive) gladeWall = true;
+    CHECK(gladeWall);
+    return ok;
+}
+
+TEST(hub_keeper_talks) {
+    bool ok = true;
+    Sim s;
+    s.g.enterRegion(REGION_HUB, 0);
+    const Npc n = s.g.world().npcs[0];
+    s.place(n.pos.x, n.pos.z + 1.8f, 0);
+    s.run(10, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 3; });
+    CHECK(s.g.lastMessage().rfind("Warden Olm", 0) == 0);
+    CHECK(s.g.player().attackT < 0);  // talking replaced the attack
     return ok;
 }
 

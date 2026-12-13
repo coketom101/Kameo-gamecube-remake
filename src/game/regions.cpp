@@ -1,0 +1,143 @@
+// Region travel (waygates), the hub's keeper NPC and region-specific props.
+// All of it is original reconstruction content (see WORLD_DESIGN.md).
+#include "core/log.h"
+#include "game/game.h"
+#include "render/font.h"
+#include "render/meshbuild.h"
+
+namespace k64 {
+namespace {
+Prim col(const Vec3& c, const Mat4& xf = Mat4::identity()) {
+    Prim p;
+    p.color = c;
+    p.xf = xf;
+    p.uvScale = 0;
+    return p;
+}
+
+// Heartstone index for each region that owns one (pedestal slot in the hub).
+bool regionHeartstone(const SaveData& s, int region) {
+    if (region == REGION_GLADE) return s.heartstone;
+    return false;
+}
+
+enum class GateState { Open, Locked, Dormant };
+GateState gateState(const Portal& p, const SaveData& s) {
+    if (p.to < 0 || p.to >= REGION_COUNT) return GateState::Dormant;
+    if (p.needHeartstone >= 0 && !regionHeartstone(s, p.needHeartstone)) return GateState::Locked;
+    return GateState::Open;
+}
+Vec3 fwd(float yaw) { return {-std::sin(yaw), 0, -std::cos(yaw)}; }
+float yawTo(const Vec3& d) { return std::atan2(-d.x, -d.z); }
+}  // namespace
+
+void Game::updatePortals(float dt) {
+    portalCd_ = std::max(0.f, portalCd_ - dt);
+    if (portalCd_ > 0) return;
+    for (const Portal& pt : world_.portals) {
+        if (lenXZ(p_.pos - pt.pos) > 1.8f || std::fabs(p_.pos.y - pt.pos.y) > 3.f) continue;
+        switch (gateState(pt, save_)) {
+            case GateState::Dormant:
+                showMessage("This waygate is dormant. Its Heartstone sleeps somewhere far away.");
+                portalCd_ = 2.f;
+                return;
+            case GateState::Locked:
+                showMessage(std::string("The waygate is dark. It needs the light of the ") +
+                            (pt.needHeartstone == REGION_GLADE ? "Forest" : "missing") + " Heartstone.");
+                portalCd_ = 2.f;
+                return;
+            case GateState::Open: {
+                int to = pt.to, arr = pt.arrival;
+                synth_.play(Sfx::Transform);
+                enterRegion(to, arr);
+                burst(p_.pos + Vec3{0, 1, 0}, {0.5f, 0.9f, 1.0f}, 40, 6.f, 0.5f, 0.8f);
+                showMessage(regionName(to), 3.f);
+                autosave();
+                return;
+            }
+        }
+    }
+}
+
+bool Game::talkToNpc() {
+    for (const Npc& n : world_.npcs) {
+        if (lenXZ(p_.pos - n.pos) > 2.6f) continue;
+        // Warden Olm, keeper of the Great Tree (original character).
+        std::vector<std::string> lines = {
+            "Warden Olm: Welcome to the Great Tree Hollow, little wing. Eight waygates ring this old tree.",
+            "Warden Olm: Each realm guards a Heartstone. Set them on these pedestals and the tree will wake.",
+        };
+        if (!save_.heartstone)
+            lines.push_back("Warden Olm: The east gate sleeps. Bring back the Forest Heartstone from the Bramble Matriarch.");
+        else
+            lines.push_back("Warden Olm: The east gate hums again! Beyond it lie the Crystal Caverns. Mind the dark.");
+        if (!save_.thornlings.empty())
+            lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
+        lines.push_back("Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
+        showMessage(lines[talkLine_ % lines.size()], 5.f);
+        ++talkLine_;
+        synth_.play(Sfx::MenuSelect);
+        return true;
+    }
+    return false;
+}
+
+void Game::renderRegionProps(Rasterizer& r) {
+    static Mesh olm, gem;
+    if (olm.verts.empty()) {
+        // A squat, moss-shelled keeper with a lantern staff.
+        addSphere(olm, 1.0f, 8, 5, col({0.45f, 0.55f, 0.3f}, Mat4::translate({0, 0.9f, 0}) * Mat4::scale({1.1f, 0.8f, 1.1f})));
+        addCylinder(olm, 1.05f, 1.15f, 0.35f, 9, col({0.5f, 0.42f, 0.3f}, Mat4::translate({0, 0.45f, 0})));
+        addSphere(olm, 0.45f, 6, 4, col({0.75f, 0.68f, 0.5f}, Mat4::translate({0, 1.15f, -1.0f})));
+        addSphere(olm, 0.09f, 4, 3, col({0.1f, 0.1f, 0.1f}, Mat4::translate({-0.18f, 1.25f, -1.38f})));
+        addSphere(olm, 0.09f, 4, 3, col({0.1f, 0.1f, 0.1f}, Mat4::translate({0.18f, 1.25f, -1.38f})));
+        for (int i = 0; i < 4; ++i) {
+            float x = (i % 2 ? 0.7f : -0.7f), z = (i < 2 ? -0.6f : 0.6f);
+            addCylinder(olm, 0.28f, 0.25f, 0.55f, 6, col({0.7f, 0.62f, 0.45f}, Mat4::translate({x, 0, z})));
+        }
+        addCylinder(olm, 0.06f, 0.06f, 2.6f, 4, col({0.45f, 0.3f, 0.18f}, Mat4::translate({1.0f, 0, -0.5f})));
+        addSphere(olm, 0.2f, 5, 4, col({1.0f, 0.85f, 0.4f}, Mat4::translate({1.0f, 2.7f, -0.5f})));
+        addSphere(gem, 0.45f, 6, 4, col({0.5f, 1.0f, 0.6f}));
+    }
+    // Waygates: swirling light inside the arch.
+    for (const Portal& pt : world_.portals) {
+        GateState st = gateState(pt, save_);
+        Vec3 c = st == GateState::Open ? Vec3{0.4f, 0.85f, 1.0f} : st == GateState::Locked ? Vec3{0.45f, 0.45f, 0.55f}
+                                                                                            : Vec3{0.3f, 0.25f, 0.35f};
+        float a = st == GateState::Open ? 0.55f : 0.25f;
+        Vec3 mid = pt.pos + Vec3{0, 2.2f, 0};
+        r.billboard(mid, 3.6f + 0.2f * std::sin(time_ * 3), c, a, Blend::Additive, tex_.get(TEX_SPARK));
+        if (st == GateState::Open) {
+            Vec3 side{std::cos(pt.yaw), 0, -std::sin(pt.yaw)};
+            for (int i = 0; i < 6; ++i) {
+                float t = time_ * 2.f + i * kPi / 3;
+                Vec3 q = mid + side * (std::cos(t) * 1.4f) + Vec3{0, std::sin(t) * 1.6f, 0};
+                r.billboard(q, 0.7f, {0.7f, 1.0f, 1.0f}, 0.7f, Blend::Additive, tex_.get(TEX_SPARK));
+            }
+        }
+    }
+    // Hub pedestals: recovered Heartstones float above their slot.
+    for (size_t i = 0; i < world_.pedestals.size(); ++i) {
+        if (!regionHeartstone(save_, int(i))) continue;
+        DrawParams d;
+        d.dynamicLight = true;
+        Vec3 at = world_.pedestals[i] + Vec3{0, 0.9f + 0.15f * std::sin(time_ * 2 + i), 0};
+        d.model = Mat4::translate(at) * Mat4::rotateY(time_);
+        r.draw(gem, d);
+        r.billboard(at, 1.6f, {0.4f, 1, 0.6f}, 0.4f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Keeper NPC
+    for (const Npc& n : world_.npcs) {
+        DrawParams d;
+        d.dynamicLight = true;
+        float bob = 0.03f * std::sin(time_ * 1.5f);
+        float face = n.yaw;
+        if (lenXZ(p_.pos - n.pos) < 8.f) face = yawTo(p_.pos - n.pos);
+        d.model = Mat4::translate(n.pos + Vec3{0, bob, 0}) * Mat4::rotateY(face);
+        r.draw(olm, d);
+        Vec3 lamp = n.pos + Vec3{0, 2.7f, 0} + Vec3{std::cos(face) * 1.0f, 0, -std::sin(face) * 1.0f} + fwd(face) * 0.5f;
+        r.billboard(lamp, 1.0f + 0.1f * std::sin(time_ * 6), {1, 0.85f, 0.4f}, 0.6f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+}
+
+}  // namespace k64

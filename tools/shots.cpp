@@ -108,5 +108,27 @@ int main(int argc, char** argv) {
     shot("16_galecrest_glide", 640, 480, false);
     g.setMode(Mode::Wheel);
     shot("11_wheel", 640, 480, false);
+    g.setMode(Mode::Playing);
+    g.transformTo(FORM_HEROINE);
+    g.save().heartstone = true;
+    g.enterRegion(REGION_HUB, 0);
+    step(g, 40);
+    shot("17_hub_arrival", 640, 480, false);
+    g.runCommand("tp 7 1 17");
+    g.player().yaw = 0.6f;
+    g.setCameraYaw(-0.3f);
+    step(g, 30);
+    shot("18_hub_keeper", 640, 480, false);
+    g.runCommand("tp 18 1 4");
+    g.player().yaw = -2.0f;
+    g.setCameraYaw(-1.9f);
+    step(g, 30);
+    shot("19_hub_eastgate", 640, 480, false);
+    g.enterRegion(REGION_CAVERNS, 0);
+    step(g, 40);
+    shot("20_caverns", 640, 480, false);
+    s.presentation = 1;
+    shot("20b_caverns_n64_retro", 320, 240, true);
+    s.presentation = 0;
     return 0;
 }

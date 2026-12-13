@@ -34,6 +34,8 @@ Last researched: 2026-12-13. Rare's own *Kameo* making-of material and Retro Gam
 | E3 2001 hands-on: the heroine fires a capture bubble at a creature, then steers it into a vortex to bind it. A status screen shows stats and the next evolution stage. Analogue stick moves, C-stick controls the camera. | Confirmed (contemporary press) | GameSpot, "E3 2001 Hands-on: Kameo" |
 | E3 2001 preview (29 May 2001): about 60 creatures; catch them young to bond; she can hang back while creatures fight or possess one and control it directly; demo forms were a flier, a high jumper and a melee brute; boss: giant plant beaten by switching between a bomb-lobbing form and a fire-breather; story goal was to find six "Elemental Children" (story **not used**). | Confirmed (contemporary press) | Nintendo World Report hands-on #2610 |
 | GameCube demo: two partner monsters escort the heroine; creatures evolve by fighting; forms included a dinosaur, a fire-breathing lizard and a slime monster. | Reported (retrospective) | Siliconera, "Kameo then and now" |
+| Early GameCube footage (NeoGamer compilation, 0:00 to 7:05): the heroine explores lush outdoor areas, **caverns and ruins**, and transforms into elemental forms: a fiery creature, a boulder-like beast, a fast plant/vine creature, a winged flyer and a **heavy brute**. Clips also show early UI layouts, a creature capture (about 2:16), gliding and aerial sequences (3:39 to 4:38) and a line-up of elemental forms (4:43 to 4:54). | Reported (second-hand: YouTube's AI summary of the video, relayed as screenshots by the project owner on 2026-12-13; the footage itself was not viewed) | YouTube, NeoGamer compilation (see Sources) |
+| Later Xbox footage in the same video (7:07 onward): darker lighting, changing HUD designs, story sequences, split-screen multi-transformation showcases. | Reported (same AI summary) | Same. **Xbox era, not a design reference here** |
 | Microsoft bought Rare in Sept 2002. The game moved to Xbox, then launched on Xbox 360 in Nov 2005. | Confirmed | Wikipedia |
 
 **Conclusion:** no GameCube build or disc image is publicly available either. This project uses only the documented design ideas (creature catching, feeding and evolving, companions, transformation, an elemental fairy heroine), reinterpreted with original content.
@@ -50,6 +52,7 @@ Last researched: 2026-12-13. Rare's own *Kameo* making-of material and Retro Gam
 - Nintendo Everything, Kameo tag: https://nintendoeverything.com/tag/kameo
 - Retro Gamer #122 (Nov 2013), "Desert Island Disks: Phil Tossell". Print source, cited via Wikipedia.
 - Eurogamer, Steve Burke interview (Nov 2015). Cited via Wikipedia.
+- YouTube, NeoGamer - The Video Game Archive, "Kameo: Elements of Power - Early Prototypes for GameCube and Xbox OG [Gameplay and Trailers]" (2 Sep 2022): https://youtu.be/juVEpxhUk-Q. Its description lists its own sources as the *Future of Video Games vol. 1* DVD, an Xbox press disc and IGN. Supplied by the project owner on 2026-12-13. **Not viewed by the AI sessions** (YouTube is blocked from the build environment). Its mechanics are known only through YouTube's AI summary (see the GameCube table).
 
 ## Do not confuse
 Xbox and Xbox 360 footage (elf heroine, Elemental Warriors, Thorn's castle) is **not** GameCube or N64 footage. Kameo's real characters, names, story, art and music are not reproduced here.

@@ -1,4 +1,5 @@
-// The Whisperwood Glade test level: terrain, colliders, puzzles and static meshes.
+// Regions: terrain, colliders, puzzles, portals and static meshes.
+// All layouts are original reconstruction content (see WORLD_DESIGN.md).
 #pragma once
 #include <vector>
 
@@ -14,19 +15,34 @@ struct Box {
     Vec3 mn, mx;
     BoxKind kind = BoxKind::Solid;
     bool alive = true;
+    bool hidden = false;  // collider only (drawn by another mesh)
     float hp = 0;      // for Ice (melt) / Cracked (breakable)
     float maxHp = 0;
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-struct Spawn {
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_COUNT };
+const char* regionName(int r);
+
+// A waygate: walking into it moves Fenna to another region.
+struct Portal {
     Vec3 pos;
-    int kind;  // depends on list
+    int to;                 // Region, or REGION_COUNT for a dormant (future) gate
+    int arrival = 0;        // arrival index in the target region
+    int needHeartstone = -1;  // region whose Heartstone must be recovered first
+    float yaw = 0;          // gate orientation (for rendering)
+};
+struct Npc {
+    Vec3 pos;
+    float yaw = 0;
+    int id = 0;
 };
 
 class World {
 public:
-    void build(const TextureBank& tex);
+    void build(const TextureBank& tex, Region r = REGION_GLADE);
+    Region region = REGION_GLADE;
+    float waterFactor(float x, float z) const;
 
     // Terrain height (matches rendered triangles).
     float terrainHeight(float x, float z) const;
@@ -49,6 +65,16 @@ public:
     Vec3 playerSpawn;
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
+    std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
+    std::vector<Portal> portals;
+    std::vector<std::pair<Vec3, float>> arrivals;  // position, yaw
+    std::vector<Npc> npcs;
+    std::vector<Vec3> pedestals;   // hub Heartstone pedestals
+    std::vector<Vec3> crystals;    // glowing crystal clusters (caverns)
+    bool hasBoss = false, hasHeartstone = false, hasHeartbloom = false;
+    Vec3 skyTop{0.28f, 0.48f, 0.88f}, horizon{0.78f, 0.86f, 0.95f};
+    float fogNear = 45, fogFar = 140;
+    bool underground = false;
 
     void render(Rasterizer& r, const TextureBank& tex, float time) const;       // opaque + cutout
     void renderWater(Rasterizer& r, const TextureBank& tex, float time) const;  // translucent, draw last
@@ -56,6 +82,13 @@ public:
 private:
     void buildTerrain();
     void buildDecor(const TextureBank& tex);
+    void buildGlade();
+    void buildHub();
+    void buildCaverns();
+    void buildBoxMeshes();
+    void gladeSpots();
+    void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);
+    Vec3 sun_, sunCol_, amb_;
     float rawHeight(float x, float z) const;
     void addRockBox(const Vec3& mn, const Vec3& mx, BoxKind kind = BoxKind::Solid);
 
@@ -66,7 +99,8 @@ private:
     float waterLevel_ = 0.f;
 
     Mesh terrainGrass_, terrainPath_, terrainSand_;
-    Mesh rocks_, trunks_, canopies_, water_, mountains_, vines_, ledges_, grassTufts_;
+    Mesh rocks_, trunks_, canopies_, water_, mountains_, vines_, ledges_, grassTufts_, crystalMesh_, bigTree_, bigCanopy_;
+    float waterX0_ = 20, waterX1_ = 64, waterZ0_ = -14, waterZ1_ = 34;
     std::vector<Mesh> destructibleMeshes_;
 };
 

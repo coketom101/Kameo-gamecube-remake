@@ -254,7 +254,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
         Box& b = world_.boxes[touched];
         if (b.kind == BoxKind::Cracked && b.alive) {
             b.alive = false;
-            save_.wallBroken = true;
+            (region_ == REGION_CAVERNS ? save_.cavernWall : save_.wallBroken) = true;
             synth_.play(Sfx::Break);
             shake_ = 0.6f;
             burst((b.mn + b.mx) * 0.5f, {0.7f, 0.6f, 0.5f}, 40, 9.f, 0.7f, 1.2f);

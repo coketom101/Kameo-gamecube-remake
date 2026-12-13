@@ -8,9 +8,9 @@ float smoothstep(float e0, float e1, float x) {
     float t = saturate((x - e0) / (e1 - e0));
     return t * t * (3 - 2 * t);
 }
-const Vec3 kSun = normalize(Vec3{0.45f, 0.8f, 0.35f});
-const Vec3 kSunCol{0.80f, 0.74f, 0.62f};
-const Vec3 kAmb{0.42f, 0.45f, 0.58f};
+#define kSun sun_
+#define kSunCol sunCol_
+#define kAmb amb_
 
 // Pond basin shape (shared by height and water tests).
 float pondFactor(float x, float z) {
@@ -21,7 +21,47 @@ float pondFactor(float x, float z) {
 Mesh gTrunk, gCanopy, gTuft;
 }  // namespace
 
+const char* regionName(int r) {
+    switch (r) {
+        case REGION_GLADE: return "Whisperwood Glade";
+        case REGION_HUB: return "Great Tree Hollow";
+        case REGION_CAVERNS: return "Crystal Caverns";
+        default: return "???";
+    }
+}
+
+float World::waterFactor(float x, float z) const {
+    switch (region) {
+        case REGION_GLADE: return pondFactor(x, z);
+        case REGION_HUB: {
+            float d = std::sqrt((x - 14) * (x - 14) + (z + 12) * (z + 12)) / 6.f;
+            return smoothstep(1.0f, 0.6f, d);
+        }
+        case REGION_CAVERNS: {
+            float d = std::max(std::fabs(x + 30.f) / 18.f, std::fabs(z - 20.f) / 14.f);
+            return smoothstep(1.0f, 0.7f, d);
+        }
+        default: return 0.f;
+    }
+}
+
 float World::rawHeight(float x, float z) const {
+    if (region == REGION_HUB) {
+        float r = std::sqrt(x * x + z * z);
+        float h = 0.5f + 0.15f * std::sin(x * 0.3f) * std::cos(z * 0.25f);
+        h = lerp(h, -2.5f, waterFactor(x, z));
+        if (r > 30.f) h += std::pow(r - 30.f, 1.4f) * 1.6f;  // ring cliff around the hollow
+        return h;
+    }
+    if (region == REGION_CAVERNS) {
+        float h = 0.3f + 0.6f * std::sin(x * 0.17f) * std::sin(z * 0.13f) + 0.3f * std::cos(x * 0.41f + z * 0.07f);
+        // central mining trench
+        h = lerp(h, -1.0f, smoothstep(6.f, 2.f, std::fabs(z + 2.f)) * smoothstep(-10.f, 0.f, x));
+        h = lerp(h, -3.f, waterFactor(x, z));
+        float r = std::max(std::fabs(x), std::fabs(z));
+        if (r > 50.f) h += std::pow(r - 50.f, 1.3f) * 2.0f;  // cave walls
+        return h;
+    }
     float h = 0.7f + 0.45f * std::sin(x * 0.13f) * std::cos(z * 0.11f) + 0.25f * std::sin(x * 0.31f + z * 0.2f);
     // flatten the central path from spawn to the cliff
     float pathW = smoothstep(7.f, 3.f, std::fabs(x - 2.f * std::sin(z * 0.08f)));
@@ -53,7 +93,15 @@ void World::buildTerrain() {
             float pathD = std::fabs(ctr.x - 2.f * std::sin(ctr.z * 0.08f));
             Mesh* m = &terrainGrass_;
             if (pathD < 4.f && ctr.z > -31 && ctr.z < 62) m = &terrainPath_;
-            if (pondFactor(ctr.x, ctr.z) > 0.05f && ctr.y < 0.9f) m = &terrainSand_;
+            if (waterFactor(ctr.x, ctr.z) > 0.05f && ctr.y < 0.9f) m = &terrainSand_;
+            if (region != REGION_GLADE) {
+                m = &terrainGrass_;
+                float rr = std::sqrt(ctr.x * ctr.x + ctr.z * ctr.z);
+                if (region == REGION_HUB && ((rr > 10 && rr < 14) || (std::fabs(ctr.x) < 3 && rr < 30) || (std::fabs(ctr.z) < 3 && ctr.x > 0 && rr < 30)))
+                    m = &terrainPath_;
+                if (region == REGION_CAVERNS && std::fabs(ctr.z + 2.f) < 3.f) m = &terrainPath_;
+                if (waterFactor(ctr.x, ctr.z) > 0.05f && ctr.y < 0.9f) m = &terrainSand_;
+            }
             // two triangles: (a, d, c) and (a, c, b) -> CCW seen from above
             Vec3 n1 = normalize(cross(d - a, c - a));
             Vec3 n2 = normalize(cross(c - a, b - a));
@@ -97,7 +145,7 @@ Vec3 World::terrainNormal(float x, float z) const {
     return normalize(Vec3{-hx, 2 * e, -hz});
 }
 
-bool World::inWater(float x, float z) const { return pondFactor(x, z) > 0.0f && terrainHeight(x, z) < waterLevel_; }
+bool World::inWater(float x, float z) const { return waterFactor(x, z) > 0.0f && terrainHeight(x, z) < waterLevel_; }
 
 void World::addRockBox(const Vec3& mn, const Vec3& mx, BoxKind kind) {
     Box b;
@@ -109,9 +157,67 @@ void World::addRockBox(const Vec3& mn, const Vec3& mx, BoxKind kind) {
     boxes.push_back(b);
 }
 
-void World::build(const TextureBank& tex) {
+void World::addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone) {
+    Vec3 side{std::cos(yaw), 0, -std::sin(yaw)};
+    float g = terrainHeight(pos.x, pos.z);
+    for (int s = -1; s <= 1; s += 2) {
+        Vec3 c = pos + side * (2.2f * s);
+        addRockBox({c.x - 0.5f, g - 1, c.z - 0.5f}, {c.x + 0.5f, g + 4.5f, c.z + 0.5f});
+    }
+    Vec3 c0 = pos - side * 2.7f, c1 = pos + side * 2.7f;
+    addRockBox({std::min(c0.x, c1.x) - 0.5f, g + 4.5f, std::min(c0.z, c1.z) - 0.5f},
+               {std::max(c0.x, c1.x) + 0.5f, g + 5.3f, std::max(c0.z, c1.z) + 0.5f});
+    Portal p;
+    p.pos = {pos.x, g, pos.z};
+    p.to = to;
+    p.arrival = arrival;
+    p.needHeartstone = needHeartstone;
+    p.yaw = yaw;
+    portals.push_back(p);
+}
+
+void World::build(const TextureBank& tex, Region r) {
+    region = r;
+    sun_ = normalize(Vec3{0.45f, 0.8f, 0.35f});
+    sunCol_ = {0.80f, 0.74f, 0.62f};
+    amb_ = {0.42f, 0.45f, 0.58f};
+    skyTop = {0.28f, 0.48f, 0.88f};
+    horizon = {0.78f, 0.86f, 0.95f};
+    fogNear = 45;
+    fogFar = 140;
+    underground = false;
+    hasBoss = hasHeartstone = hasHeartbloom = false;
+    waterX0_ = 20; waterX1_ = 64; waterZ0_ = -14; waterZ1_ = 34;
+    if (r == REGION_CAVERNS) {
+        sun_ = normalize(Vec3{0.2f, 1.0f, 0.1f});
+        sunCol_ = {0.35f, 0.3f, 0.5f};
+        amb_ = {0.32f, 0.3f, 0.45f};
+        skyTop = {0.02f, 0.01f, 0.05f};
+        horizon = {0.10f, 0.08f, 0.20f};
+        fogNear = 12;
+        fogFar = 60;
+        underground = true;
+        waterX0_ = -50; waterX1_ = -10; waterZ0_ = 4; waterZ1_ = 36;
+    } else if (r == REGION_HUB) {
+        sunCol_ = {0.85f, 0.75f, 0.6f};
+        horizon = {0.9f, 0.85f, 0.75f};
+        waterX0_ = 6; waterX1_ = 22; waterZ0_ = -20; waterZ1_ = -4;
+    }
+    terrainGrass_.clear(); terrainPath_.clear(); terrainSand_.clear();
     buildTerrain();
     boxes.clear();
+    portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
+    motes.clear(); enemySpawns.clear(); treeSpots.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear();
+    if (r == REGION_HUB) buildHub();
+    else if (r == REGION_CAVERNS) buildCaverns();
+    else buildGlade();
+    buildBoxMeshes();
+    buildDecor(tex);
+}
+
+void World::buildGlade() {
+    hasBoss = hasHeartstone = hasHeartbloom = true;
     // --- North cliff (two segments, gap filled by the ledge stair) ---
     addRockBox({-58, -1, -33}, {28, 6.4f, -30});
     addRockBox({38, -1, -33}, {58, 6.4f, -30});
@@ -146,12 +252,106 @@ void World::build(const TextureBank& tex) {
     addRockBox({44, -1.5f, -12}, {46, 9, 32});
     addRockBox({44, -1, -17}, {66, 9, -12});
     addRockBox({44, -1, 32}, {66, 9, 37});
+    // Waygate home to the Great Tree Hollow, beside the spawn point.
+    addGate({-10, 0, 56}, 0.f, REGION_HUB, 0, -1);
 
+    playerSpawn = {0, 0, 50};
+    playerSpawn.y = terrainHeight(playerSpawn.x, playerSpawn.z);
+    arrivals.push_back({{-10, terrainHeight(-10, 52), 52}, 0.f});
+    gladeSpots();
+}
+
+void World::buildHub() {
+    // Great Tree Hollow: a ringed clearing around the Great Tree (original design).
+    Prim p;
+    p.uvScale = 0.25f;
+    p.color = {0.95f, 0.85f, 0.7f};
+    addCylinder(bigTree_, 5.f, 3.6f, 22.f, 12, p);
+    for (int i = 0; i < 6; ++i) {  // roots
+        float a = i * kPi / 3;
+        Prim rp = p;
+        rp.xf = Mat4::translate({std::cos(a) * 4.5f, 0, std::sin(a) * 4.5f}) * Mat4::rotateY(-a) * Mat4::rotateZ(-1.1f);
+        addCylinder(bigTree_, 1.2f, 0.3f, 4.f, 6, rp);
+    }
+    // Broad canopy: overlapping leaf clumps high above the hollow.
+    Rng crng(0x7EE);
+    Prim lp;
+    lp.uvScale = 0.2f;
+    lp.color = {0.75f, 0.95f, 0.7f};
+    lp.xf = Mat4::translate({0, 23.f, 0}) * Mat4::scale({1.f, 0.55f, 1.f});
+    addSphere(bigCanopy_, 9.f, 10, 6, lp);
+    for (int i = 0; i < 7; ++i) {
+        float a = i * 2 * kPi / 7 + crng.range(0, 0.4f);
+        float rr = crng.range(7.f, 10.f);
+        lp.xf = Mat4::translate({std::cos(a) * rr, crng.range(19.f, 22.f), std::sin(a) * rr}) * Mat4::scale({1.f, 0.6f, 1.f});
+        addSphere(bigCanopy_, crng.range(4.5f, 6.f), 8, 5, lp);
+    }
+    bakeLighting(bigTree_, kSun, kSunCol, kAmb);
+    bakeLighting(bigCanopy_, kSun, kSunCol, kAmb);
+    addRockBox({-3.9f, -1, -3.9f}, {3.9f, 22, 3.9f});  // trunk collider (the trunk mesh draws it)
+    boxes.back().hidden = true;
+    treeSpots.clear();
+    // Heartstone pedestals in a ring around the tree.
+    for (int i = 0; i < 8; ++i) {
+        float a = i * kPi / 4 + kPi / 8;
+        Vec3 c{std::cos(a) * 8.5f, 0, std::sin(a) * 8.5f};
+        c.y = terrainHeight(c.x, c.z);
+        addRockBox({c.x - 0.6f, c.y - 1, c.z - 0.6f}, {c.x + 0.6f, c.y + 1.0f, c.z + 0.6f});
+        pedestals.push_back(c + Vec3{0, 1.0f, 0});
+    }
+    // Waygates: south = glade, east = caverns (needs the Forest Heartstone), others dormant.
+    addGate({0, 0, 26}, 0.f, REGION_GLADE, 0, -1);
+    addGate({26, 0, 0}, kPi / 2, REGION_CAVERNS, 0, REGION_GLADE);
+    addGate({0, 0, -26}, 0.f, REGION_COUNT, 0, -1);
+    addGate({-26, 0, 0}, kPi / 2, REGION_COUNT, 0, -1);
+    arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
+    arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
+    playerSpawn = arrivals[0].first;
+    npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
+    motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
+}
+
+void World::buildCaverns() {
+    // Crystal Caverns, first chamber (work in progress).
+    playerSpawn = {44, 0, -2};
+    playerSpawn.y = terrainHeight(44, -2);
+    arrivals.push_back({playerSpawn, kPi / 2});
+    addGate({48, 0, -2}, kPi / 2, REGION_HUB, 1, -1);
+    // mine-cart rail ledges and pillars
+    addRockBox({10, -1, -14}, {16, 2.4f, -8}, BoxKind::Ledge);
+    addRockBox({-6, -1, -16}, {0, 4.0f, -10}, BoxKind::Ledge);
+    addRockBox({-22, -1, -18}, {-16, 5.6f, -12}, BoxKind::Ledge);
+    addRockBox({-2, -1, 10}, {4, 9, 16});
+    addRockBox({20, -1, 20}, {26, 7, 26});
+    // a cracked boulder wall sealing a side gallery (Stonehorn)
+    addRockBox({28, -1, -40}, {34, 8, -20});
+    addRockBox({28, -1, -20}, {30, 8, -14}, BoxKind::Cracked);
+    Rng rng(0xC4A7E);
+    for (int i = 0; i < 14; ++i) {
+        float x = rng.range(-44, 44), z = rng.range(-44, 44);
+        if (waterFactor(x, z) > 0 || std::fabs(z + 2) < 5) continue;
+        crystals.push_back({x, terrainHeight(x, z) - 0.2f, z});
+    }
+    Prim c;
+    c.uvScale = 0;
+    c.color = {0.8f, 0.85f, 1.0f};
+    for (int k = 0; k < 4; ++k) {
+        c.xf = Mat4::rotateY(k * 1.6f) * Mat4::rotateZ(0.25f * (k % 2 ? 1 : -1)) * Mat4::translate({0.3f * k - 0.4f, 0, 0});
+        addCylinder(crystalMesh_, 0.45f, 0.0f, 2.2f + 0.5f * k, 5, c, false);
+    }
+    auto onGround = [&](float x, float z, float lift = 0.8f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    motes = {onGround(30, -2), onGround(20, -2), onGround(5, -2), {13, 3.2f, -11}, {-3, 4.8f, -13}, {-19, 6.4f, -15},
+             {1, 9.8f, 13}, onGround(32, -30), {-30, -2.0f, 20}};
+    enemySpawns = {onGround(10, 6, 0), onGround(-12, -6, 0), onGround(-20, 30, 0)};
+}
+
+void World::buildBoxMeshes() {
     // Meshes for static boxes / destructibles
     rocks_.clear(); ledges_.clear(); vines_.clear();
     destructibleMeshes_.clear();
     for (size_t i = 0; i < boxes.size(); ++i) {
         Box& b = boxes[i];
+        if (b.hidden) continue;
         Prim p;
         p.xf = Mat4::translate((b.mn + b.mx) * 0.5f);
         p.uvScale = 0.25f;
@@ -176,9 +376,9 @@ void World::build(const TextureBank& tex) {
     bakeLighting(rocks_, kSun, kSunCol, kAmb);
     bakeLighting(ledges_, kSun, kSunCol, kAmb);
     bakeLighting(vines_, kSun, kSunCol, kAmb);
+}
 
-    playerSpawn = {0, 0, 50};
-    playerSpawn.y = terrainHeight(playerSpawn.x, playerSpawn.z);
+void World::gladeSpots() {
     auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
     cageStonehorn = onGround(-12, 22);
     cageEmberclaw = onGround(-34, -50);
@@ -218,8 +418,7 @@ void World::build(const TextureBank& tex) {
 
     enemySpawns = {onGround(8, 12), onGround(-6, -8), onGround(12, -12), onGround(-10, -45), onGround(40, -45),
                    onGround(-46, 28)};
-
-    buildDecor(tex);
+    cageSpots = {{cageStonehorn, 1}, {cageEmberclaw, 2}, {cageTidefin, 3}, {cageThornroot, 4}, {cageGalecrest, 5}};
 }
 
 void World::buildDecor(const TextureBank&) {
@@ -251,10 +450,16 @@ void World::buildDecor(const TextureBank&) {
     treeSpots.clear();
     Rng rng(0xF0E57);
     int tries = 0;
-    while (treeSpots.size() < 46 && tries++ < 2000) {
+    size_t wantTrees = region == REGION_GLADE ? 46 : region == REGION_HUB ? 22 : 0;
+    while (treeSpots.size() < wantTrees && tries++ < 2000) {
         float x = rng.range(-56, 56), z = rng.range(-56, 56);
+        if (waterFactor(x, z) > 0) continue;
+        if (region == REGION_HUB) {
+            float rr = std::sqrt(x * x + z * z);
+            if (rr < 18 || rr > 29) continue;
+            if (std::fabs(x) < 5 || (std::fabs(z) < 5 && x > 0) || std::fabs(z) < 5) continue;  // keep gate approaches clear
+        } else {
         if (std::fabs(x - 2.f * std::sin(z * 0.08f)) < 7 && z > -32) continue;  // path
-        if (pondFactor(x, z) > 0) continue;
         if (x > 40 && z > -20 && z < 40) continue;
         if (std::fabs(z + 31.5f) < 4) continue;  // cliff
         if (x > 14 && x < 40 && z < -16 && z > -36) continue;  // stair
@@ -263,6 +468,8 @@ void World::buildDecor(const TextureBank&) {
         if (x > -48 && x < -20 && z < -40) continue;  // cave
         if (x > 22 && x < 42 && z > 22 && z < 48) continue;  // Sunspire pillar and sky ledge
         if (x > 2 && x < 14 && z < -46) continue;  // Thornroot cage
+        if (x < -2 && x > -18 && z > 48) continue;  // waygate
+        }
         Vec3 pos{x, terrainHeight(x, z), z};
         bool clash = false;
         for (auto& t : treeSpots)
@@ -278,9 +485,10 @@ void World::buildDecor(const TextureBank&) {
     }
     // Grass tufts
     grassTufts_.clear();
-    for (int i = 0; i < 140; ++i) {
+    for (int i = 0; i < (underground ? 0 : 140); ++i) {
         float x = rng.range(-56, 56), z = rng.range(-56, 56);
-        if (pondFactor(x, z) > 0) continue;
+        if (waterFactor(x, z) > 0) continue;
+        if (region == REGION_HUB && x * x + z * z < 49) continue;
         Prim p;
         p.xf = Mat4::translate({x, terrainHeight(x, z) - 0.05f, z}) * Mat4::rotateY(rng.range(0, kPi));
         Mesh m = gTuft;
@@ -295,7 +503,7 @@ void World::buildDecor(const TextureBank&) {
     water_.clear();
     {
         int div = 10;
-        float x0 = 20, x1 = 64, z0 = -14, z1 = 34;
+        float x0 = waterX0_, x1 = waterX1_, z0 = waterZ0_, z1 = waterZ1_;
         for (int j = 0; j <= div; ++j)
             for (int i = 0; i <= div; ++i) {
                 Vertex v;
@@ -401,7 +609,7 @@ float World::cameraRay(const Vec3& from, const Vec3& dir, float maxDist) const {
 void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
     DrawParams dp;
     // Skybox layer: distant mountains, then reset depth so they never occlude.
-    {
+    if (!underground) {
         DrawParams m;
         m.fog = false;
         m.depthWrite = false;
@@ -416,8 +624,10 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             r.billboard(cp, 60 + (i % 4) * 12.f, {1, 1, 1}, 0.85f, Blend::Alpha, tex.get(TEX_CLOUD));
         }
     }
-    dp.tex = tex.get(TEX_GRASS);
+    dp.tex = tex.get(underground ? TEX_STONE : TEX_GRASS);
+    if (underground) dp.tint = {0.75f, 0.7f, 0.85f};
     r.draw(terrainGrass_, dp);
+    dp.tint = {1, 1, 1};
     dp.tex = tex.get(TEX_PATH);
     r.draw(terrainPath_, dp);
     dp.tex = tex.get(TEX_PATH);
@@ -428,6 +638,24 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
     r.draw(rocks_, dp);
     dp.tex = tex.get(TEX_BARK);
     r.draw(ledges_, dp);
+    if (!bigTree_.verts.empty()) {
+        DrawParams t;
+        t.tex = tex.get(TEX_BARK);
+        r.draw(bigTree_, t);
+        t.tex = tex.get(TEX_LEAVES);
+        r.draw(bigCanopy_, t);
+    }
+    // Glowing crystal clusters (self-lit, gently pulsing)
+    for (size_t i = 0; i < crystals.size(); ++i) {
+        DrawParams c;
+        c.tex = tex.get(TEX_CRYSTAL);
+        float pulse = 1.1f + 0.25f * std::sin(time * 2.f + i);
+        c.tint = {pulse, pulse, pulse * 1.2f};
+        c.model = Mat4::translate(crystals[i]) * Mat4::rotateY(float(i) * 1.3f);
+        c.fog = true;
+        r.draw(crystalMesh_, c);
+        r.billboard(crystals[i] + Vec3{0, 1.6f, 0}, 4.f, {0.5f, 0.6f, 1.0f}, 0.25f, Blend::Additive, tex.get(TEX_SPARK));
+    }
     for (const Box& b : boxes) {
         if (!b.alive || b.meshIndex < 0) continue;
         DrawParams d;

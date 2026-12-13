@@ -104,7 +104,9 @@ const char* thornlingStageName(int stage);
 struct SaveData {
     bool unlocked[FORM_COUNT] = {true};
     std::array<CreatureProgress, FORM_COUNT> progress{};
-    std::vector<bool> motes;
+    std::array<std::vector<bool>, REGION_COUNT> motes;  // per region
+    int region = REGION_GLADE;
+    bool cavernWall = false;  // Crystal Caverns side gallery opened
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -131,6 +133,9 @@ public:
     std::vector<Companion>& companions() { return companions_; }
     SaveData& save() { return save_; }
     void startNewGame();
+    void enterRegion(int region, int arrival);  // arrival < 0: region spawn point
+    int region() const { return region_; }
+    int totalMotes() const;
     bool transformTo(Form f);
     std::string runCommand(const std::string& cmd);
     int motesCollected() const;
@@ -155,6 +160,9 @@ private:
     void updateProjectiles(float dt);
     void updateParticles(float dt);
     void updatePickups(float dt);
+    void updatePortals(float dt);
+    bool talkToNpc();
+    void renderRegionProps(Rasterizer& r);
     void updateBoss(float dt);
     void updateCompanions(float dt);
     void spawnCompanions();
@@ -215,6 +223,10 @@ private:
     float flameSfxT_ = 0;
     float autosaveT_ = 0;
     int builtPresentation_ = -1;
+    int region_ = REGION_GLADE;
+    float portalCd_ = 0;
+    float regionBannerT_ = 0;
+    int talkLine_ = 0;
     void applyPresentation();
 };
 

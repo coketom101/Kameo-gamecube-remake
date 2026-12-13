@@ -25,7 +25,6 @@ void Game::applyPresentation() {
 
 void Game::init() {
     applyPresentation();
-    world_.build(tex_);
     startNewGame();
     mode_ = Mode::Title;
     synth_.setMusic(0);
@@ -34,39 +33,81 @@ void Game::init() {
 }
 
 void Game::startNewGame() {
-    world_.build(tex_);
     save_ = SaveData{};
-    save_.motes.assign(world_.motes.size(), false);
     p_ = Player{};
-    p_.pos = world_.playerSpawn;
+    companions_.clear();
+    time_ = 0;
+    enterRegion(REGION_GLADE, -1);
+    showMessage("Whisperwood Glade. Free the creatures trapped in thorn cages!", 5.f);
+}
+
+// Build a region and populate it from the save state. Region layouts are original
+// reconstruction content (see WORLD_DESIGN.md).
+void Game::enterRegion(int region, int arrival) {
+    if (region < 0 || region >= REGION_COUNT) region = REGION_GLADE;
+    region_ = region;
+    save_.region = region;
+    world_.build(tex_, Region(region));
+    std::vector<bool>& mt = save_.motes[region];
+    mt.resize(world_.motes.size(), false);
+    if (arrival >= 0 && arrival < int(world_.arrivals.size())) {
+        p_.pos = world_.arrivals[arrival].first;
+        p_.yaw = world_.arrivals[arrival].second;
+    } else {
+        p_.pos = world_.playerSpawn;
+        p_.yaw = world_.arrivals.empty() ? 0.f : world_.arrivals[0].second;
+    }
+    p_.vel = {};
+    p_.state = PState::Ground;
     p_.lastSafe = p_.pos;
-    p_.yaw = 0;
-    camYaw_ = 0;
+    camYaw_ = p_.yaw;
     camPitch_ = 0.3f;
     camTarget_ = p_.pos + Vec3{0, 1.8f, 0};
-    camPos_ = camTarget_ + Vec3{0, 2, 7};
+    camPos_ = camTarget_ + Vec3{std::sin(camYaw_) * 7, 2, std::cos(camYaw_) * 7};
     enemies_.clear();
-    for (const Vec3& s : world_.enemySpawns) {
+    for (const Vec3& sp : world_.enemySpawns) {
         Enemy e;
-        e.pos = e.home = s;
+        e.pos = e.home = sp;
         enemies_.push_back(e);
     }
-    cages_ = {{world_.cageStonehorn, FORM_STONEHORN}, {world_.cageEmberclaw, FORM_EMBERCLAW},
-              {world_.cageTidefin, FORM_TIDEFIN}, {world_.cageThornroot, FORM_THORNROOT},
-              {world_.cageGalecrest, FORM_GALECREST}};
+    cages_.clear();
+    for (const auto& cs : world_.cageSpots) {
+        Cage c{cs.first, Form(cs.second)};
+        c.open = save_.unlocked[cs.second];
+        cages_.push_back(c);
+    }
+    for (Box& b : world_.boxes) {
+        bool broken = region == REGION_CAVERNS ? save_.cavernWall : save_.wallBroken;
+        if (b.kind == BoxKind::Cracked && broken) b.alive = false;
+        if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
+        if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
+    }
     projectiles_.clear();
     particles_.clear();
-    companions_.clear();
     boss_ = Boss{};
     boss_.pos = world_.bossPos;
+    boss_.defeated = !world_.hasBoss || save_.bossDefeated;
     lockTarget_ = -1;
-    time_ = 0;
-    showMessage("Whisperwood Glade. Free the creatures trapped in thorn cages!", 5.f);
+    portalCd_ = 0.f;  // arrivals sit 4 m from their gate, so no re-trigger
+    regionBannerT_ = 3.5f;
+    message_.clear();
+    messageT_ = 0;
+    companions_.clear();
+    spawnCompanions();
+    logf("entered region %s (%zu boxes, %zu motes, %zu portals)", regionName(region), world_.boxes.size(),
+         world_.motes.size(), world_.portals.size());
 }
 
 int Game::motesCollected() const {
     int n = 0;
-    for (bool b : save_.motes) n += b;
+    for (bool b : save_.motes[region_]) n += b;
+    return n;
+}
+
+int Game::totalMotes() const {
+    int n = 0;
+    for (const auto& v : save_.motes)
+        for (bool b : v) n += b;
     return n;
 }
 
@@ -169,7 +210,14 @@ void Game::updatePlaying(float dt, const InputState& in) {
             }
         }
     }
-    updatePlayer(dt, in);
+    if (in.pressed[BTN_ATTACK] && p_.form == FORM_HEROINE && talkToNpc()) {
+        InputState in2 = in;
+        in2.pressed[BTN_ATTACK] = false;
+        updatePlayer(dt, in2);
+    } else
+        updatePlayer(dt, in);
+    updatePortals(dt);
+    regionBannerT_ = std::max(0.f, regionBannerT_ - dt);
     updateCamera(dt, in);
     updateEnemies(dt);
     updateProjectiles(dt);
@@ -405,20 +453,21 @@ void Game::updatePickups(float) {
     const FormStats& fs = formStats(p_.form);
     Vec3 c = p_.pos + Vec3{0, fs.height * 0.5f, 0};
     for (size_t i = 0; i < world_.motes.size(); ++i) {
-        if (save_.motes[i]) continue;
+        if (save_.motes[region_][i]) continue;
         if (length(world_.motes[i] - c) < 1.0f + fs.radius) {
-            save_.motes[i] = true;
+            save_.motes[region_][i] = true;
             synth_.play(Sfx::Collect);
             burst(world_.motes[i], {1, 0.9f, 0.4f}, 10, 3.f, 0.3f, 0.5f);
             p_.magic = std::min(p_.maxMagic, p_.magic + 10);
-            if (motesCollected() == int(world_.motes.size())) showMessage("All glimmer motes found! Max health up!", 4.f);
+            if (motesCollected() == int(world_.motes.size()))
+                showMessage(std::string("All glimmer motes in ") + regionName(region_) + " found! Max health up!", 4.f);
             if (motesCollected() == int(world_.motes.size())) {
                 p_.maxHealth += 2;
                 p_.health = p_.maxHealth;
             }
         }
     }
-    if (!save_.heartbloom && length(world_.heartbloom - c) < 1.2f + fs.radius) {
+    if (world_.hasHeartbloom && !save_.heartbloom && length(world_.heartbloom - c) < 1.2f + fs.radius) {
         save_.heartbloom = true;
         p_.maxHealth += 2;
         p_.health = p_.maxHealth;
@@ -427,6 +476,7 @@ void Game::updatePickups(float) {
         showMessage("Heartbloom! Fenna's maximum health increased.", 4.f);
         autosave();
     }
+    if (!world_.hasHeartstone) return;
     if (!save_.heartstone && !save_.bossDefeated && length(world_.heartstone - c) < 3.5f + fs.radius) {
         if (messageT_ <= 0) showMessage("Thorns of the Bramble Matriarch seal the Heartstone. She waits on the plateau.");
     }
@@ -453,8 +503,11 @@ bool Game::saveToSlot(int slot) const {
     for (int i = 0; i < FORM_COUNT; ++i) f << save_.progress[i].xp << (i + 1 < FORM_COUNT ? "," : "");
     f << "\nthornlings=";
     for (size_t i = 0; i < save_.thornlings.size(); ++i) f << save_.thornlings[i].xp << (i + 1 < save_.thornlings.size() ? "," : "");
-    f << "\nmotes=";
-    for (bool b : save_.motes) f << (b ? '1' : '0');
+    for (int r = 0; r < REGION_COUNT; ++r) {
+        f << (r == 0 ? std::string("\nmotes=") : "\nmotes" + std::to_string(r) + "=");
+        for (bool b : save_.motes[r]) f << (b ? '1' : '0');
+    }
+    f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -466,6 +519,9 @@ bool Game::loadFromSlot(int slot) {
     std::ifstream f(savePath(slot));
     if (!f) return false;
     startNewGame();
+    int savedRegion = REGION_GLADE;
+    Vec3 savedPos;
+    bool havePos = false;
     std::string line;
     while (std::getline(f, line)) {
         auto eq = line.find('=');
@@ -484,8 +540,14 @@ bool Game::loadFromSlot(int slot) {
                 std::string tok;
                 while (std::getline(ss, tok, ',') && save_.thornlings.size() < size_t(kMaxThornlings))
                     if (!tok.empty()) save_.thornlings.push_back(CreatureProgress{std::stoi(tok)});
-            } else if (k == "motes")
-                for (size_t i = 0; i < save_.motes.size() && i < v.size(); ++i) save_.motes[i] = v[i] == '1';
+            } else if (k.rfind("motes", 0) == 0) {
+                int r = k.size() > 5 ? std::stoi(k.substr(5)) : 0;
+                if (r >= 0 && r < REGION_COUNT) {
+                    save_.motes[r].assign(v.size(), false);
+                    for (size_t i = 0; i < v.size(); ++i) save_.motes[r][i] = v[i] == '1';
+                }
+            } else if (k == "region") savedRegion = std::stoi(v);
+            else if (k == "cavernwall") save_.cavernWall = v == "1";
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
             else if (k == "heartstone") save_.heartstone = v == "1";
@@ -494,7 +556,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "heartbloom") save_.heartbloom = v == "1";
             else if (k == "pos") {
                 float x, y, z;
-                if (std::sscanf(v.c_str(), "%f,%f,%f", &x, &y, &z) == 3) p_.pos = p_.lastSafe = {x, y, z};
+                if (std::sscanf(v.c_str(), "%f,%f,%f", &x, &y, &z) == 3) { savedPos = {x, y, z}; havePos = true; }
             } else if (k == "health") p_.health = std::stof(v);
             else if (k == "maxhealth") p_.maxHealth = std::stof(v);
             else if (k == "playtime") save_.playTime = std::stof(v);
@@ -502,14 +564,11 @@ bool Game::loadFromSlot(int slot) {
         }
     }
     save_.unlocked[FORM_HEROINE] = true;
-    for (Cage& c : cages_) c.open = save_.unlocked[c.creature];
-    for (Box& b : world_.boxes) {
-        if (b.kind == BoxKind::Cracked && save_.wallBroken) b.alive = false;
-        if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
-        if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
-    }
-    boss_.defeated = save_.bossDefeated;
+    enterRegion(savedRegion, -1);
+    if (havePos) p_.pos = p_.lastSafe = savedPos;
+    companions_.clear();
     spawnCompanions();
+    message_.clear();
     camTarget_ = p_.pos;
     camPos_ = p_.pos + Vec3{0, 3, 7};
     logf("loaded slot %d", slot);

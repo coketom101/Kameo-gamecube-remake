@@ -175,6 +175,7 @@ void Game::updateBoss(float dt) {
 }
 
 void Game::renderBoss(Rasterizer& r) {
+    if (!world_.hasBoss) return;
     static Mesh body, crown, bulb, bark;
     if (body.verts.empty()) {
         addCylinder(body, 2.2f, 1.6f, 3.2f, 9, col({0.42f, 0.3f, 0.22f}));
