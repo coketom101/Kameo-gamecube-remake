@@ -39,6 +39,15 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Hammer Fist: heavy melee, 2.5 damage
   - Quake Slam: 30 energy; fists overhead, then a shockwave that damages everything nearby, shatters obsidian and topples the Prism Golem
   - Evolution: basalt shoulder slabs, then magma spires
+- **Clingtail** (Earth, 0.5): a low, flat cave gecko with mottled moss-green hide, amber toe pads, a curled tail and a leafy back frill.
+  - Tail Whip: a spin that hits all around, 1.2 damage
+  - Tongue Snap: 10 energy; snatches motes and glowgrubs in a 7 m cone, or flicks the nearest enemy
+  - Climbs mossy walls (only it can) and vines, 1.5× faster than Fenna
+  - Evolution: Stickling, Clingtail, Cragclinger (back frills, then amber neck fans)
+- **Springhop** (Storm, 0.5): a round slate-blue storm cricket with huge folded hind legs, a yellow zig-zag stripe and spark-tipped feelers.
+  - Hop Kick: a lunging double kick
+  - Coil Leap: 15 energy; hold to coil (it slows down), release to leap. A full coil reaches about 7 m and thumps on landing.
+  - Evolution: Hopling, Springhop, Thunderhop (wing cases, then a crest)
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)
@@ -49,6 +58,9 @@ All 12 creatures are **new designs** for this project. They are not recovered or
 - **Status card:** the Creatures screen shows the selected form's abilities, traversal and its next evolution stage and level.
 - **Morph shell:** creature forms are drawn see-through with a small glowing Fenna inside (can be switched off in settings).
 
+## Companion orders (0.5)
+- V (gamepad Back) cycles **Follow** (temperament decides when to fight), **Attack** (fight anything within 18 m of Fenna, or her lock-on target; overrides Timid) and **Hold** (guard the spot where the order was given, defend only within 3.5 m).
+
 ## Next
-- Companion commands (follow, attack, hold) and age/trust for wild creatures.
-- New forms from the research backlog: wall climber, high jumper, tiny critter.
+- Age and trust for wild creatures.
+- Tiny-critter form and the stealth puzzle; Lumisprite.

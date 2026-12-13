@@ -2,6 +2,7 @@
 
 Done in 0.3: settings menu, Great Tree Hollow hub, waygates, Crystal Caverns first chamber, Magmaback, model import pipeline.
 Done in 0.4: all seven P1 items below, and the Prism Golem (item 17).
+Done in 0.5: items 8, 9, 15 and 17b, plus companion orders (Follow, Attack, Hold).
 
 Thomas asked on 2026-12-13 for the feature research report to be built into development. Source: `/mnt/project-files/kameo64/research/feature-research-2026-12-13.md`. Its sourced rows are in `HISTORICAL_EVIDENCE.md`. Every name and design stays original.
 
@@ -15,21 +16,21 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 7. **Translucent morph shell:** the creature drawn see-through with a rim glow and Fenna visible inside. Can be switched off in settings.
 
 ## P2: next wave
-8. Wall-climbing form (original, e.g. "Clingtail") with climbable mossy walls.
-9. High-jumper form (original, e.g. "Springhop").
+8. ~~Wall-climbing form Clingtail with mossy walls~~ done in 0.5.
+9. ~~High-jumper form Springhop~~ done in 0.5.
 10. Tiny-critter form plus a stealth puzzle where companions distract guards.
 11. Bomb-laying move (could be a Magmaback stage-2 ability).
 12. Capture age and trust: Young, Adult, Elder wild creatures.
 13. "Clear the island" objective level with an original enemy faction.
 14. Lake hydra boss (original).
-15. Lock-on with circle-strafe (a basic lock-on exists; extend it).
+15. ~~Lock-on with circle-strafe~~ done in 0.5.
 16. A third ability per form, unlocked at evolution stage 2.
 
 ## Region and boss work
 17. ~~Caverns boss (Prism Golem)~~ done in 0.4.
-17b. Return the Crystal Heartstone to the hub: the Great Tree reacts as Heartstones come home (research idea from comparable games).
+17b. ~~The Great Tree reacts as Heartstones come home~~ done in 0.5.
 18. **Lumisprite** (Light) for dark rooms in the caverns.
-19. **Ruins region** behind the north waygate (ruins appear in the prototype-footage summary).
+19. **Ruins region** behind the north waygate (ruins appear in the prototype-footage summary). Plan: open it with the Crystal Heartstone; use moss walls (Clingtail) and high perches (Springhop) in its layout; give it an original boss and its own Heartstone.
 
 ## Keep limited
 - No free flight: Galecrest stays at glide plus gust jump.

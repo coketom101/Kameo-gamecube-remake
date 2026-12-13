@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0 (2026-12-13)
+Everything here is original reconstruction content. The research backlog (P2) only inspired the mechanics.
+- **Clingtail** (original, Earth): a flat moss-gecko climber.
+  - It scales **mossy walls** that nothing else can grip. Climbing now works on any wall face, not just vines facing one way.
+  - Tail Whip hits all around. Tongue Snap (K) grabs motes and glowgrubs from up to 7 m away, or flicks an enemy.
+  - It is caged in a new **ice-sealed grotto** in the Crystal Caverns; Emberclaw melts the way in.
+- **Springhop** (original, Storm): a storm cricket.
+  - Hold K to coil its legs, then release for a **Coil Leap** of about 7 m. A full coil thumps the ground on landing.
+  - It is caged on top of the hub's new **Mossback Spire**, which needs Clingtail to climb.
+  - The **Thunder Perch** holds a mote and a glowgrub that only a Coil Leap reaches.
+- **Companion orders:** V (gamepad Back) cycles Follow, Attack and Hold.
+  - Attack sends even timid companions after enemies up to 18 m away, or after your lock-on target.
+  - Hold keeps them guarding a spot. A HUD label shows the current order.
+- **Lock-on circle-strafe:** while locked on, left and right circle the target at a steady distance, and Fenna or the creature keeps facing it.
+- **The Great Tree reacts** when you bring Heartstones home: a celebration the first time, a greener canopy, blossoms that multiply, and a new line from Warden Olm.
+- Roster is now 14 creatures, 8 of them playable. The wheel has 9 slots; number keys 1–9.
+- 48 headless tests.
+
 ## 0.4.0 (2026-12-13)
 This build adds the research report's top-priority features. All of them are original designs based on sourced 2001 descriptions.
 - **Capture vortex minigame:** steer the lantern bubble into the vortex's heart while the creature tugs it away.

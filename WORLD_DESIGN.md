@@ -18,13 +18,18 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - Four waygates. South leads to the glade. East leads to the Crystal Caverns and stays dark until the Forest Heartstone is recovered. North and west are dormant for now.
 - **Warden Olm**, the keeper: a mossy, shell-backed elder with a lantern staff. Talk to him with the attack button. His hints change with progress.
 - 3 motes and 2 glowgrubs, plus a small pond.
+- **Mossback Spire** (0.5): a 10 m rock lookout west of the tree. Its east face is moss that only Clingtail can climb. Springhop's cage, a mote and a glowgrub are on top.
+- **Thunder Perch** (0.5): a sheer 6.3 m column north-west of the tree. It is too tall for any jump or a glide plus gust; only Springhop's Coil Leap reaches its mote and glowgrub.
+- **Great Tree reaction** (0.5): each newly returned Heartstone sets off a burst of light and a message. The canopy greens and blossoms multiply with the number of Heartstones home.
 
 ## Crystal Caverns, first chamber (implemented)
 - Arrive from the hub at the east end of a mining trench. Ledges climb the north side; there are two pillars, glowing crystal clusters and an underground lake to the west.
 - **South-east gallery:** sealed by cracked rock (Stonehorn). Magmaback's cage is inside.
 - **North-west chamber:** sealed by an obsidian barrier that only Magmaback's Quake Slam breaks. Inside, the **Prism Golem** guards the Crystal Heartstone.
 - **Prism Golem:** a crystal-armoured guardian. All damage bounces off until a Quake Slam topples it, exposing its molten core for a few seconds; fire does extra damage. It takes three topples. Attacks: a sweeping prism beam at waist height (jump it), crystal shards dropped on glowing markers, and a stomp up close.
-- 9 motes, 4 glowgrubs, 3 Brambleblights.
+- **Mossy pillar** (0.5): the east face of the second pillar is moss; Clingtail climbs to a mote on top.
+- **North-east grotto** (0.5): sealed by an ice wall (Emberclaw). Clingtail's cage is inside, with a mote.
+- 11 motes, 4 glowgrubs, 3 Brambleblights.
 
 ## Whisperwood Glade layout (implemented)
 - **South:** spawn and dirt path north, with the Stonehorn cage at (-12, 22).

@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-13. Prototype 0.4._
+_Updated 2026-12-13. Prototype 0.5._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 43/43 passing on Linux.
+Verified by `k64_tests`, 48/48 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -42,6 +42,13 @@ Verified by `k64_tests`, 43/43 passing on Linux.
   - temperaments: an Aggressive Thornling engages an enemy 8 m from Fenna; a Passive one does not
   - boss face-off: plays when the Matriarch wakes, freezes the world, renders, and ends by itself
   - Prism Golem: armour ignores fire; a Quake Slam topples it; one topple can't finish it; the full caverns chain now includes beating it
+- **0.5 additions (tested):**
+  - Great Tree: the hub celebrates each newly returned Heartstone once (not again on later visits), and the count survives save and load
+  - companion orders: on Attack, a Passive Thornling reaches an enemy 12 m away; on Hold it stays put while Fenna walks 15 m off; Follow brings it back
+  - Clingtail: Fenna can't grip moss (and gets a hint); Clingtail climbs the mossy pillar, clambers on top and collects the mote there; Tongue Snap pulls in a glowgrub from 5 m; the grotto ice melts under Emberclaw and is saved separately from the glade's ice
+  - Springhop: caged on the spire; Fenna's jump and Galecrest's glide plus gust both fall short of the Thunder Perch; a short coil gives a small hop; a full coil (peaks around 7.7 m) lands on the perch and collects its mote
+  - lock-on strafe: holding sideways sweeps about 2 rad round the target, stays within 5.7–6.0 m, and keeps facing it within 0.02 rad
+- Screenshots reviewed (0.5): hub after two Heartstones, companion order label, Clingtail on the mossy wall, grotto ice gate, 8-slot wheel, Springhop coiling and leaping at the perch.
 - Screenshots reviewed: capture vortex, Creatures screen with slots, slot HUD, morph shell (Stonehorn, Magmaback), golem intro, beam and toppled golem.
 - Screenshots reviewed: hub arrival, keeper, east gate, caverns (GameCube and N64 Retro looks), Magmaback, 7-slot wheel, model-checker preview of the sample
 
@@ -50,10 +57,9 @@ Verified by `k64_tests`, 43/43 passing on Linux.
 - Windows `kameo64.exe`: cross-compiled with MinGW, statically linked PE32+ GUI binary. **Not run**: Wine in the build container crashes on startup, so the Windows build is unverified at runtime.
 
 ## Not yet built
-- Companion commands (follow, attack, hold)
-- Creature collection menu and map
-- The remaining 6 creatures
-- The caverns boss, the ruins region and the other hub regions (north and west gates are dormant)
+- Map screen
+- The remaining 6 planned creatures (Lumisprite, tiny critter and others)
+- The ruins region and the other hub regions (north and west gates are dormant)
 - Real hand-made models: the pipeline is ready, but no final art exists yet
 - Story sequences and credits
 - GPU renderer backend

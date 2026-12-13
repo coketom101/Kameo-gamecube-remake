@@ -28,11 +28,13 @@ See PROJECT_STATUS.md for the full status.
 | Move / camera | WASD / mouse or arrow keys | Left / right stick |
 | Jump (hold in air to glide) | Space | A |
 | Attack | J / left click | X |
-| Special (Fenna: Spirit Lantern capture; creatures: Charge, Flame Breath, Dive, Vine Sprout, Gust Jump) | K / right click | B |
+| Special (Fenna: Spirit Lantern capture; creatures: Charge, Flame Breath, Dive, Vine Sprout, Gust Jump, Quake Slam, Tongue Snap, Coil Leap) | K / right click | B |
 | Dodge roll | L | LB |
-| Lock on | F / middle click | LT |
+| Lock on (left/right circle-strafes) | F / middle click | LT |
 | Transformation wheel (hold, point, release) | Q | RB |
-| Direct transform | 1 Fenna, 2 Stonehorn, 3 Emberclaw, 4 Tidefin, 5 Thornroot, 6 Galecrest | |
+| Quick-swap form slots | Z / X / C | D-pad left / Y / D-pad right |
+| Companion order (Follow, Attack, Hold) | V | Back |
+| Direct transform | 1 Fenna, 2 Stonehorn, 3 Emberclaw, 4 Tidefin, 5 Thornroot, 6 Galecrest, 7 Magmaback, 8 Clingtail, 9 Springhop | |
 | Pause | Esc | Start |
 | Presentation / CRT / dither / filter | F2 / F3 / F4 / F5 | |
 | Fullscreen / screenshot / console | F11 / F12 / F1 or ` | |
