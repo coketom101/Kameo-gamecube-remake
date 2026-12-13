@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 (2026-12-13)
+- **Mirefang** (original boss): a weed-choked, three-headed serpent in the Mossgate Ruins cistern.
+  - It wakes when Fenna comes near, with its own face-off intro.
+  - Its necks slide round the cistern to face her; raised heads are too slick to hurt and lob water globs.
+  - One head at a time rears back (its eyes glow and a marker shows where it will land), then slams down on that spot and lies dazed for 3 s.
+  - Strike a dazed head while you can. Fire does double damage, and each slam can only take so much, so every head needs two slams.
+  - Sink all three heads to break its curse on the sanctum seal. The seal now needs both the three braziers and Mirefang defeated, in either order.
+- Saves remember Mirefang's defeat.
+- 50 headless tests.
+
 ## 0.6.0 (2026-12-13)
 - **Mossgate Ruins** (original region) behind the hub's north waygate. The gate opens once the Crystal Heartstone is home.
   - An overgrown courtyard city under amber late-afternoon light, with a flagstone avenue, toppled columns, a broken arcade with a walkway on top, a raised dais and a flooded cistern.

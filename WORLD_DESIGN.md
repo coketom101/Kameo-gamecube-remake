@@ -36,7 +36,8 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Courtyard** (south): arrival from the hub, toppled columns, the first rune brazier, 4 motes.
 - **Long Wall** across the middle: a cracked breach (Stonehorn) and a moss face at its east end (Clingtail) up to a walkway with 2 motes, a glowgrub and the second brazier.
 - **Plaza:** a broken arcade whose lintel is a high walkway with 2 motes, a raised dais, and a flooded **cistern** to the east with a mote on the bottom (Tidefin).
-- **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn; the **Amber Heartstone** waits inside.
+- **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
+- **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
 
 ## Whisperwood Glade layout (implemented)
 - **South:** spawn and dirt path north, with the Stonehorn cage at (-12, 22).

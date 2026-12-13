@@ -45,7 +45,9 @@ void Game::lightBraziers(const Vec3& pt, float radius) {
         burst(world_.braziers[i] + Vec3{0, 1.2f, 0}, {1.0f, 0.7f, 0.3f}, 30, 4.f, 0.6f, 0.9f);
         int lit = 0;
         for (int k = 0; k < 3; ++k) lit += (save_.ruinsBraziers >> k) & 1;
-        if (save_.ruinsBraziers == kAllBraziers) {
+        if (save_.ruinsBraziers == kAllBraziers && !save_.hydraDefeated) {
+            showMessage("All three braziers blaze... but Mirefang's curse still binds the seal. Defeat it in the cistern!", 5.f);
+        } else if (save_.ruinsBraziers == kAllBraziers) {
             for (Box& b : world_.boxes)
                 if (b.kind == BoxKind::Rune) {
                     b.alive = false;
@@ -101,7 +103,7 @@ bool Game::talkToNpc() {
         else if (!save_.cavernHeartstone)
             lines.push_back("Warden Olm: The east gate hums again! Beyond it lie the Crystal Caverns. Mind the dark.");
         else if (!save_.ruinsHeartstone)
-            lines.push_back("Warden Olm: The north gate has woken! The Mossgate Ruins lie beyond. Light their three old braziers.");
+            lines.push_back("Warden Olm: The north gate has woken! The Mossgate Ruins lie beyond. Light their three old braziers... and beware the cistern.");
         else
             lines.push_back("Warden Olm: Three Heartstones home, and the old tree is waking! Listen... the leaves are humming.");
         if (!save_.thornlings.empty())

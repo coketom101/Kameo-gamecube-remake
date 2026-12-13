@@ -129,6 +129,7 @@ void Game::render(Rasterizer& r) {
     }
     renderBoss(r);
     renderGolem(r);
+    renderHydra(r);
     renderRegionProps(r);
     for (size_t i = 0; i < world_.food.size(); ++i) {  // glowgrubs
         if (i < foodTaken_.size() && foodTaken_[i]) continue;

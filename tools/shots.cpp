@@ -253,5 +253,29 @@ int main(int argc, char** argv) {
     g.runCommand("tp 0 8 -26");
     step(g, 40);
     shot("37_ruins_sanctum_seal", 640, 480, false);
+    // Mirefang in the cistern: raised heads, then one slammed on the shore.
+    g.runCommand("god");
+    g.enterRegion(REGION_RUINS, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 17 0 -1");
+    g.player().yaw = -kPi / 2;
+    g.setCameraYaw(-kPi / 2 + 0.35f);
+    step(g, 10);
+    g.runCommand("tp 20.5 0 -1");
+    g.player().yaw = -kPi / 2;
+    step(g, 150);
+    g.setMode(Mode::Playing);
+    shot("38_mirefang_heads", 640, 480, false);
+    for (int i = 0; i < 400; ++i) {
+        bool slam = false;
+        for (auto& h : g.hydra().heads) slam |= h.st == HydraHead::Slam && h.t > 0.3f;
+        if (slam) break;
+        step(g, 1);
+    }
+    g.runCommand("tp 16 0 -1");
+    g.player().yaw = -kPi / 2;
+    g.setCameraYaw(-kPi / 2 + 0.4f);
+    step(g, 3);
+    shot("39_mirefang_slammed_head", 640, 480, false);
     return 0;
 }

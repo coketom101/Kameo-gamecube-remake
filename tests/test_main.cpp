@@ -1252,6 +1252,66 @@ TEST(lock_on_circle_strafe) {
     return ok;
 }
 
+// Fight Mirefang the intended way: let a head slam down, then burn it with Emberclaw.
+static bool fightMirefang(Sim& s, int maxFrames) {
+    Hydra& hy = s.g.hydra();
+    int frames = 0;
+    while (!hy.defeated && frames < maxFrames) {
+        int slam = -1;
+        for (int i = 0; i < 3; ++i)
+            if (hy.heads[i].st == HydraHead::Slam && hy.heads[i].t < 0.5f) slam = i;
+        if (slam < 0) {
+            s.run(1);
+            ++frames;
+            continue;
+        }
+        Vec3 out = hy.heads[slam].slamAt - s.g.hydraHeadBase(slam);
+        out.y = 0;
+        out = out / std::max(0.01f, length(out));
+        Vec3 at = hy.heads[slam].slamAt + out * 2.4f;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(at.x, at.z, std::atan2(out.x, out.z));
+        s.g.transformTo(FORM_EMBERCLAW);
+        s.run(150, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+        frames += 150;
+        s.g.player().energy = 100;
+        // step back toward the shore so the next head has someone to lunge at
+        s.g.transformTo(FORM_HEROINE);
+        s.place(20.5f, -1.f, -kPi / 2);
+    }
+    return hy.defeated;
+}
+
+TEST(mirefang_hydra_slam_and_burn) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().cavernHeartstone = true;
+    s.g.enterRegion(REGION_RUINS, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    s.g.save().unlocked[FORM_EMBERCLAW] = true;
+    Hydra& hy = s.g.hydra();
+    CHECK(!hy.awake && !hy.defeated);
+    s.place(20.5f, -1.f, -kPi / 2);  // on the cistern's west shore, facing it
+    s.run(30);
+    CHECK(hy.awake);
+    // Raised heads shrug off fire.
+    float before = hy.heads[0].hp;
+    CHECK(s.g.hitHydra(s.g.hydraHeadPos(0), 1.f, Element::Fire, 5.f));
+    CHECK(hy.heads[0].hp == before);
+    // A head lunges where Fenna stands.
+    bool slammed = false;
+    s.run(300, [&](InputState&, int) { for (auto& h : hy.heads) slammed |= h.st == HydraHead::Slam; });
+    CHECK(slammed);
+    // One slam can't finish a head; two can.
+    CHECK(fightMirefang(s, 60 * 120));
+    CHECK(s.g.save().hydraDefeated);
+    bool sealed = false;
+    for (const Box& b : s.g.world().boxes) sealed |= b.kind == BoxKind::Rune && b.alive;
+    CHECK(sealed);  // the braziers still have to be lit
+    return ok;
+}
+
 TEST(mossgate_ruins_chain) {
     bool ok = true;
     Sim s;
@@ -1307,6 +1367,13 @@ TEST(mossgate_ruins_chain) {
     breathe(90);
     CHECK(s.g.save().ruinsBraziers == Game::kAllBraziers);
     bool sealed = false;
+    for (const Box& b : s.g.world().boxes) sealed |= b.kind == BoxKind::Rune && b.alive;
+    CHECK(sealed);  // Mirefang's curse still holds the seal
+    s.g.transformTo(FORM_HEROINE);
+    s.place(20.5f, -1.f, -kPi / 2);
+    s.run(30);
+    CHECK(fightMirefang(s, 60 * 120));
+    sealed = false;
     for (const Box& b : s.g.world().boxes) sealed |= b.kind == BoxKind::Rune && b.alive;
     CHECK(!sealed);
     // 4. Into the sanctum for the Amber Heartstone.

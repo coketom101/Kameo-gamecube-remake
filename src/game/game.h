@@ -108,6 +108,23 @@ struct Golem {
     static constexpr float kShardFall = 1.2f, kStunTime = 5.f, kStunDamageCap = 4.f;
 };
 
+// Mirefang, the ruins cistern hydra (original design).
+struct HydraHead {
+    enum State { Idle, Rear, Slam, Sunk };
+    State st = Idle;
+    float hp = 6, angle = 0, t = 0, flash = 0, hitCd = 0, slamDamage = 0;
+    Vec3 slamAt;
+};
+struct Hydra {
+    Vec3 pos;
+    bool awake = false, defeated = false;
+    HydraHead heads[3];
+    float spitCd = 3, animTime = 0;
+    int spitHead = 0;
+    static constexpr float kBaseR = 3.5f, kReach = 9.f, kRear = 1.1f, kStun = 3.0f, kWakeR = 15.f, kHeadHp = 6.f,
+                           kSlamCap = 3.f, kHitGap = 0.3f;  // each slam can take 3 damage: two slams per head
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -154,6 +171,7 @@ struct SaveData {
     bool ruinsWall = false;        // Mossgate Ruins: Long Wall breach smashed
     int ruinsBraziers = 0;         // bitmask of lit rune braziers (3 = all)
     bool ruinsHeartstone = false;
+    bool hydraDefeated = false;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -178,6 +196,10 @@ public:
     std::vector<Cage>& cages() { return cages_; }
     Boss& boss() { return boss_; }
     Golem& golem() { return golem_; }
+    Hydra& hydra() { return hydra_; }
+    Vec3 hydraHeadPos(int i) const;
+    Vec3 hydraHeadBase(int i) const;
+    bool hitHydra(const Vec3& pt, float radius, Element el, float dmg);  // true if it struck a head
     std::vector<Companion>& companions() { return companions_; }
     CompanionOrder companionOrder() const { return order_; }
     void setCompanionOrder(CompanionOrder o);
@@ -226,6 +248,8 @@ private:
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
+    void updateHydra(float dt);
+    void renderHydra(Rasterizer& r);
     bool& wallFlag(int region) {
         return region == REGION_CAVERNS ? save_.cavernWall : region == REGION_RUINS ? save_.ruinsWall : save_.wallBroken;
     }
@@ -244,6 +268,7 @@ private:
     Vec3 introPos_;
     void startBossIntro(const char* name, const char* title, const Vec3& at);
     Golem golem_;
+    Hydra hydra_;
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);

@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-13. Prototype 0.6._
+_Updated 2026-12-13. Prototype 0.7._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 49/49 passing on Linux.
+Verified by `k64_tests`, 50/50 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -55,6 +55,8 @@ Verified by `k64_tests`, 49/49 passing on Linux.
   - Springhop leaps the terrace wall and lands on the terrace, then Emberclaw lights the third brazier
   - the rune seal lifts, Fenna walks in and takes the Amber Heartstone
   - all of it survives save and load
+- **0.7 additions (tested):** Mirefang wakes near the cistern; raised heads ignore fire; a head slams where Fenna stands; burning dazed heads sinks all three; the seal holds until both the braziers and Mirefang are done; the full ruins chain still runs end to end, now including the fight.
+- Screenshots reviewed (0.7): Mirefang's raised heads, a slammed head on the shore.
 - Screenshots reviewed (0.6): ruins arrival, courtyard brazier and Long Wall breach, terrace wall, sanctum rune seal.
 - Screenshots reviewed (0.5): hub after two Heartstones, companion order label, Clingtail on the mossy wall, grotto ice gate, 8-slot wheel, Springhop coiling and leaping at the perch.
 - Screenshots reviewed: capture vortex, Creatures screen with slots, slot HUD, morph shell (Stonehorn, Magmaback), golem intro, beam and toppled golem.
@@ -67,7 +69,7 @@ Verified by `k64_tests`, 49/49 passing on Linux.
 ## Not yet built
 - Map screen
 - The remaining 6 planned creatures (Lumisprite, tiny critter and others)
-- A ruins boss, and the region behind the west gate (still dormant)
+- The region behind the west gate (still dormant)
 - Real hand-made models: the pipeline is ready, but no final art exists yet
 - Story sequences and credits
 - GPU renderer backend

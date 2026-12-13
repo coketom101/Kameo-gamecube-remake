@@ -82,7 +82,7 @@ void Game::enterRegion(int region, int arrival) {
     }
     for (Box& b : world_.boxes) {
         if (b.kind == BoxKind::Cracked && wallFlag(region)) b.alive = false;
-        if (b.kind == BoxKind::Rune && save_.ruinsBraziers == kAllBraziers) b.alive = false;
+        if (b.kind == BoxKind::Rune && save_.ruinsBraziers == kAllBraziers && save_.hydraDefeated) b.alive = false;
         if (b.kind == BoxKind::Ice && (region == REGION_CAVERNS ? save_.cavernIce : save_.iceMelted)) b.alive = false;
         if (b.kind == BoxKind::Obsidian && save_.obsidianBroken) b.alive = false;
         if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
@@ -95,6 +95,13 @@ void Game::enterRegion(int region, int arrival) {
     golem_ = Golem{};
     golem_.pos = world_.golemPos;
     golem_.defeated = region != REGION_CAVERNS || save_.golemDefeated;
+    hydra_ = Hydra{};
+    hydra_.pos = {32, 0, -1};
+    for (int i = 0; i < 3; ++i) {
+        hydra_.heads[i].angle = kPi * (0.85f + 0.65f * i);  // fanned toward the plaza
+        hydra_.heads[i].hp = Hydra::kHeadHp;
+    }
+    hydra_.defeated = region != REGION_RUINS || save_.hydraDefeated;
     lockTarget_ = -1;
     portalCd_ = 0.f;  // arrivals sit 4 m from their gate, so no re-trigger
     regionBannerT_ = 3.5f;
@@ -316,6 +323,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updatePickups(dt);
     updateBoss(dt);
     updateGolem(dt);
+    updateHydra(dt);
     updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
@@ -386,6 +394,7 @@ void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
 void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
     if (dmg > 0) hitBoss(pt, radius, el, dmg);
     if (dmg > 0) hitGolem(pt, radius, el, dmg);
+    if (dmg > 0) hitHydra(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -516,7 +525,8 @@ void Game::updateProjectiles(float dt) {
                 }
             continue;
         }
-        if ((hitBoss(pr.pos, pr.radius, pr.element, pr.damage) || hitGolem(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
+        if ((hitBoss(pr.pos, pr.radius, pr.element, pr.damage) || hitGolem(pr.pos, pr.radius, pr.element, pr.damage) ||
+             hitHydra(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
             pr.life = 0;
             continue;
         }
@@ -650,7 +660,7 @@ bool Game::saveToSlot(int slot) const {
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\ncavernice=" << save_.cavernIce << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome
-      << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone;
+      << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -695,6 +705,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "ruinswall") save_.ruinsWall = v == "1";
             else if (k == "braziers") save_.ruinsBraziers = std::clamp(std::stoi(v), 0, kAllBraziers);
             else if (k == "ruinsheart") save_.ruinsHeartstone = v == "1";
+            else if (k == "hydra") save_.hydraDefeated = v == "1";
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
             else if (k == "food") save_.food = std::clamp(std::stoi(v), 0, kMaxFood);
             else if (k == "tempers") {
