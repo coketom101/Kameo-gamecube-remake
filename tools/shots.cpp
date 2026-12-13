@@ -155,5 +155,29 @@ int main(int argc, char** argv) {
         step(g, 20);
         shot("23_capture_vortex", 640, 480, false);
     }
+    g.setMode(Mode::Playing);
+    g.runCommand("giveall");
+    g.save().obsidianBroken = true;
+    g.enterRegion(REGION_CAVERNS, 0);
+    g.transformTo(FORM_HEROINE);
+    g.runCommand("god");
+    g.runCommand("tp -38 0 -31");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 3);
+    step(g, 75);
+    shot("24_golem_intro", 640, 480, false);
+    step(g, 140);
+    g.runCommand("tp -36 0 -32");
+    g.player().yaw = 0.4f;
+    g.setCameraYaw(0.4f);
+    g.golem().beamCd = 0;
+    step(g, 100);
+    shot("25_golem_beam", 640, 480, false);
+    g.transformTo(FORM_MAGMABACK);
+    g.golem().stunT = 4.f;
+    g.golem().beamT = -1;
+    step(g, 20);
+    shot("26_golem_toppled", 640, 480, false);
     return 0;
 }

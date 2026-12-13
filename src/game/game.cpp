@@ -92,6 +92,9 @@ void Game::enterRegion(int region, int arrival) {
     boss_ = Boss{};
     boss_.pos = world_.bossPos;
     boss_.defeated = !world_.hasBoss || save_.bossDefeated;
+    golem_ = Golem{};
+    golem_.pos = world_.golemPos;
+    golem_.defeated = region != REGION_CAVERNS || save_.golemDefeated;
     lockTarget_ = -1;
     portalCd_ = 0.f;  // arrivals sit 4 m from their gate, so no re-trigger
     regionBannerT_ = 3.5f;
@@ -219,7 +222,7 @@ void Game::update(float dt, const InputState& in) {
             bool skip = bossIntroT_ > 0.5f && (in.pressed[BTN_CONFIRM] || in.pressed[BTN_JUMP] || in.pressed[BTN_ATTACK]);
             if (bossIntroT_ > 3.0f || skip) {
                 mode_ = Mode::Playing;
-                showMessage("The Bramble Matriarch awakens! Crack her bark, then burn the seed bulbs.", 5.f);
+                if (!introMsg_.empty()) showMessage(introMsg_, 5.f);
             }
             break;
         }
@@ -295,6 +298,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateParticles(dt);
     updatePickups(dt);
     updateBoss(dt);
+    updateGolem(dt);
     updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
@@ -364,6 +368,7 @@ void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
 
 void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
     if (dmg > 0) hitBoss(pt, radius, el, dmg);
+    if (dmg > 0) hitGolem(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -491,7 +496,7 @@ void Game::updateProjectiles(float dt) {
                 }
             continue;
         }
-        if (hitBoss(pr.pos, pr.radius, pr.element, pr.damage) && pr.kind != 1) {
+        if ((hitBoss(pr.pos, pr.radius, pr.element, pr.damage) || hitGolem(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
             pr.life = 0;
             continue;
         }
@@ -567,6 +572,10 @@ void Game::updatePickups(float) {
     }
     if (!world_.hasHeartstone) return;
     if (region_ == REGION_CAVERNS) {
+        if (!save_.cavernHeartstone && !save_.golemDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
+            if (messageT_ <= 0) showMessage("A crystal lattice seals the Heartstone. Its guardian must fall first.");
+            return;
+        }
         if (!save_.cavernHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
             save_.cavernHeartstone = true;
             synth_.play(Sfx::Heartstone);
@@ -610,7 +619,7 @@ bool Game::saveToSlot(int slot) const {
     for (size_t i = 0; i < save_.tempers.size(); ++i) f << save_.tempers[i] << (i + 1 < save_.tempers.size() ? "," : "");
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\nobsidian=" << save_.obsidianBroken
-      << "\ncavernheart=" << save_.cavernHeartstone;
+      << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -660,6 +669,7 @@ bool Game::loadFromSlot(int slot) {
                     if (!tok.empty()) save_.tempers.push_back(std::clamp(std::stoi(tok), 0, TEMPER_COUNT - 1));
             } else if (k == "slots") std::sscanf(v.c_str(), "%d,%d,%d", &save_.slots[0], &save_.slots[1], &save_.slots[2]);
             else if (k == "cavernheart") save_.cavernHeartstone = v == "1";
+            else if (k == "golem") save_.golemDefeated = v == "1";
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
             else if (k == "heartstone") save_.heartstone = v == "1";

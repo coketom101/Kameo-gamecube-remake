@@ -770,6 +770,22 @@ TEST(hub_keeper_talks) {
     return ok;
 }
 
+// Topple the golem with Quake Slam, then pound its core; repeat until it shatters.
+static void defeatGolem(Sim& s) {
+    Golem& g = s.g.golem();
+    for (int round = 0; round < 12 && !g.defeated; ++round) {
+        Vec3 gp = g.pos;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(gp.x, gp.z + 3.2f, 0);
+        s.g.transformTo(FORM_MAGMABACK);
+        s.g.player().energy = 100;
+        s.run(50, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 1 && i < 4; });
+        s.run(300, [&](InputState& in, int i) {
+            in.held[BTN_ATTACK] = (i / 8) % 2 == 0 && g.stunT > 0;
+        });
+    }
+}
+
 TEST(caverns_magmaback_chain) {
     bool ok = true;
     Sim s;
@@ -794,10 +810,16 @@ TEST(caverns_magmaback_chain) {
     CHECK(s.g.transformTo(FORM_MAGMABACK));
     s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 2 && i < 6; });
     CHECK(s.g.save().obsidianBroken);
-    // 4. Claim the Crystal Heartstone; it then shows on the hub pedestal
+    // 4. The Prism Golem wakes when Fenna enters; the Heartstone stays sealed until it falls.
+    s.g.runCommand("god");
+    s.place(-38, -33, 0);
+    s.run(5);
+    CHECK(s.g.golem().awake);
+    defeatGolem(s);
+    CHECK(s.g.golem().defeated && s.g.save().golemDefeated);
+    // 5. Claim the Crystal Heartstone
     s.g.transformTo(FORM_HEROINE);
-    s.run(30, [](InputState& in, int) { in.moveY = 1.f; });
-    s.place(-38, -37, 0);
+    s.place(-38, -42.5f, 0);
     s.run(90, [](InputState& in, int) { in.moveY = 0.6f; });
     CHECK(s.g.save().cavernHeartstone);
     return ok;
@@ -1008,6 +1030,37 @@ TEST(boss_face_off_intro) {
     s.run(200);
     CHECK(s.g.mode() == Mode::Playing);  // ends by itself
     CHECK(s.g.lastMessage().find("Matriarch") != std::string::npos);
+    return ok;
+}
+
+TEST(prism_golem_armour_and_stun) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.g.runCommand("god");
+    s.g.save().obsidianBroken = true;
+    s.g.enterRegion(REGION_CAVERNS, 0);
+    Golem& g = s.g.golem();
+    CHECK(!g.awake && !g.defeated);
+    s.place(-38, -33, 0);
+    s.run(5);
+    CHECK(g.awake);
+    // Fire breath on its armour does nothing.
+    float hp = g.hp;
+    s.g.transformTo(FORM_EMBERCLAW);
+    s.place(g.pos.x, g.pos.z + 2.6f, 0);
+    s.run(120, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(g.hp == hp);
+    // A Quake Slam topples it; then hits land.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(g.pos.x, g.pos.z + 3.2f, 0);
+    s.g.transformTo(FORM_MAGMABACK);
+    s.run(30, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 1 && i < 4; });
+    CHECK(g.stunT > 0);
+    s.run(120, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i / 8) % 2 == 0; });
+    CHECK(g.hp < hp);
+    CHECK(hp - g.hp <= Golem::kStunDamageCap + 1e-3f);  // one topple can't finish it
+    CHECK(!g.defeated);
     return ok;
 }
 

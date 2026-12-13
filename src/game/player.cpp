@@ -532,6 +532,7 @@ void Game::quakeSlam() {
     if (settings_.screenShake) shake_ = 0.5f;
     burst(at, {1.0f, 0.5f, 0.15f}, 36, 8.f, 0.6f, 0.8f);
     burst(at, {0.4f, 0.35f, 0.3f}, 20, 5.f, 0.8f, 1.0f);
+    stunGolem(at, radius);
     hitWorldAt(at + Vec3{0, 0.5f, 0}, radius, Element::Fire, 3.f * stageMul(save_, FORM_MAGMABACK, 0.25f));
     for (Box& b : world_.boxes) {
         if (b.kind != BoxKind::Obsidian || !b.alive) continue;

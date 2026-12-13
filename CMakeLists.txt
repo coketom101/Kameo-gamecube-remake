@@ -32,6 +32,7 @@ add_library(k64core STATIC
   src/game/companions.cpp
   src/game/menus.cpp
   src/game/regions.cpp
+  src/game/golem.cpp
 )
 target_include_directories(k64core PUBLIC src)
 # Vendored single-header libraries (cgltf: MIT, stb_image: MIT/public domain). See third_party/README.md.

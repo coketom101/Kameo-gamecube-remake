@@ -89,6 +89,23 @@ struct Boss {
     int alive() const { int n = 0; for (auto& b : bulbs) n += !b.destroyed; return n; }
 };
 
+// Prism Golem: Crystal Caverns boss (original design). Its crystal armour shrugs off
+// every attack until a Quake Slam topples it; then its molten core can be burned.
+struct Shard {
+    Vec3 pos;
+    float t = 0;  // falls when t reaches kShardFall
+};
+struct Golem {
+    Vec3 pos;
+    float yaw = 0, radius = 1.8f;
+    bool awake = false, defeated = false;
+    float hp = 12, stunT = 0, stunDamage = 0, flash = 0, animTime = 0;
+    float beamCd = 6, beamT = -1, beamAngle = 0;  // beamT: <0 idle, 0..1 wind-up, 1..3.5 sweep
+    float shardCd = 4, stompCd = 3, stompWind = -1;
+    std::vector<Shard> shards;
+    static constexpr float kShardFall = 1.2f, kStunTime = 5.f, kStunDamageCap = 4.f;
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -125,7 +142,7 @@ struct SaveData {
     std::vector<int> tempers;      // per thornling: Temper
     int region = REGION_GLADE;
     bool cavernWall = false;  // Crystal Caverns side gallery opened
-    bool obsidianBroken = false, cavernHeartstone = false;
+    bool obsidianBroken = false, cavernHeartstone = false, golemDefeated = false;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -149,6 +166,7 @@ public:
     std::vector<Enemy>& enemies() { return enemies_; }
     std::vector<Cage>& cages() { return cages_; }
     Boss& boss() { return boss_; }
+    Golem& golem() { return golem_; }
     std::vector<Companion>& companions() { return companions_; }
     const CaptureState& capture() const { return capture_; }
     SaveData& save() { return save_; }
@@ -201,6 +219,14 @@ private:
     void renderCapture(Rasterizer& r);
     CaptureState capture_;
     float bossIntroT_ = 0;
+    std::string introName_, introTitle_, introMsg_;
+    Vec3 introPos_;
+    void startBossIntro(const char* name, const char* title, const Vec3& at);
+    Golem golem_;
+    void updateGolem(float dt);
+    bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
+    void stunGolem(const Vec3& from, float radius);
+    void renderGolem(Rasterizer& r);
     void renderBossIntro(Rasterizer& r);
     void renderCollection(Rasterizer& r);
     void updateSettingsMenu(const InputState& in);

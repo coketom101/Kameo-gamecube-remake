@@ -341,7 +341,8 @@ void World::buildCaverns() {
     addRockBox({-30, -1, -48}, {-28, 9, -30});
     addRockBox({-48, -1, -48}, {-46, 9, -30});
     addRockBox({-48, -1, -50}, {-28, 9, -48});
-    heartstone = {-38, terrainHeight(-38, -40) + 1.2f, -40};
+    heartstone = {-38, terrainHeight(-38, -45) + 1.2f, -45};
+    golemPos = {-38, terrainHeight(-38, -38), -38};
     hasHeartstone = true;
     Rng rng(0xC4A7E);
     for (int i = 0; i < 14; ++i) {

@@ -78,12 +78,7 @@ void Game::updateBoss(float dt) {
         if (d < 15.f) {
             b.awake = true;
             showMessage("The Bramble Matriarch awakens! Crack her bark, then burn the seed bulbs.", 5.f);
-            if (settings_.bossIntros) {
-                mode_ = Mode::BossIntro;
-                bossIntroT_ = 0;
-                message_.clear();
-                messageT_ = 0;
-            }
+            startBossIntro("BRAMBLE MATRIARCH", "Thorn queen of the withered plateau", b.pos);
             synth_.play(Sfx::Break);
             if (settings_.screenShake) shake_ = 0.5f;
         }

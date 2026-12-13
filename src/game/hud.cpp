@@ -77,12 +77,18 @@ void Game::render(Rasterizer& r) {
     Vec3 eye = camPos_, target = camTarget_;
     if (mode_ == Mode::BossIntro) {
         // slow push-in on the boss from Fenna's side
-        Vec3 toP = p_.pos - boss_.pos;
+        Vec3 toP = p_.pos - introPos_;
         toP.y = 0;
         toP = length(toP) > 0.1f ? normalize(toP) : Vec3{0, 0, 1};
         float k = saturate(bossIntroT_ / 3.f);
-        target = boss_.pos + Vec3{0, 2.6f, 0};
-        eye = boss_.pos + toP * (11.f - 3.f * k) + Vec3{0, 1.6f + 0.8f * k, 0};
+        target = introPos_ + Vec3{0, 2.0f, 0};
+        // stay between the boss and Fenna so she never blocks the shot, even in tight arenas
+        float dist = std::min(lenXZ(p_.pos - introPos_) * 0.75f, 11.f) - 2.f * k;
+        dist = std::max(dist, 7.f);
+        Vec3 side{toP.z, 0, -toP.x};
+        eye = introPos_ + toP * dist + side * (1.5f - k) + Vec3{0, 2.4f + 0.6f * k, 0};
+        float floorY = world_.terrainHeight(eye.x, eye.z) + 0.5f;
+        if (eye.y < floorY) eye.y = floorY;
     }
     if (mode_ == Mode::Title) {
         target = {0, 2.5f, 10};
@@ -120,6 +126,7 @@ void Game::render(Rasterizer& r) {
         models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.motes[i]), a);
     }
     renderBoss(r);
+    renderGolem(r);
     renderRegionProps(r);
     for (size_t i = 0; i < world_.food.size(); ++i) {  // glowgrubs
         if (i < foodTaken_.size() && foodTaken_[i]) continue;
@@ -356,10 +363,11 @@ void Game::renderBossIntro(Rasterizer& r) {
     r.fillRect(0, 0, w, bar, {0, 0, 0});
     r.fillRect(0, h - bar, w, bar, {0, 0, 0});
     float slide = 1.f - saturate((t - 0.3f) * 3.f);
-    std::string name = "BRAMBLE MATRIARCH";
-    std::string title = "Thorn queen of the withered plateau";
-    int nx = w - textWidth(name, sc * 2) - 12 * sc + int(slide * w * 0.6f);
-    drawPanel(r, nx - 6 * sc, h / 2 - 30 * sc, textWidth(name, sc * 2) + 12 * sc, 30 * sc, 0.75f);
+    const std::string& name = introName_;
+    const std::string& title = introTitle_;
+    int tw = std::max(textWidth(name, sc * 2), textWidth(title, sc));
+    int nx = w - tw - 12 * sc + int(slide * w * 0.6f);
+    drawPanel(r, nx - 6 * sc, h / 2 - 30 * sc, tw + 12 * sc, 30 * sc, 0.75f);
     drawText(r, nx, h / 2 - 26 * sc, name, {1.0f, 0.45f, 0.55f}, sc * 2);
     drawText(r, nx, h / 2 - 9 * sc, title, kDim, sc);
     float slide2 = 1.f - saturate((t - 0.9f) * 3.f);
