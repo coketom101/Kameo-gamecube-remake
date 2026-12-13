@@ -172,6 +172,7 @@ struct SaveData {
     int ruinsBraziers = 0;         // bitmask of lit rune braziers (3 = all)
     bool ruinsHeartstone = false;
     bool hydraDefeated = false;
+    bool frostHeartstone = false;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -250,6 +251,7 @@ private:
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
+    void freezeWaterAt(const Vec3& p);
     void updateBombs(float dt);
     void renderBombs(Rasterizer& r);
     void updateHydra(float dt);

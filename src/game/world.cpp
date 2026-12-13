@@ -27,6 +27,7 @@ const char* regionName(int r) {
         case REGION_HUB: return "Great Tree Hollow";
         case REGION_CAVERNS: return "Crystal Caverns";
         case REGION_RUINS: return "Mossgate Ruins";
+        case REGION_FROSTFALL: return "Frostfall Shelf";
         default: return "???";
     }
 }
@@ -42,6 +43,13 @@ float World::waterFactor(float x, float z) const {
             float d = std::max(std::fabs(x + 30.f) / 18.f, std::fabs(z - 20.f) / 14.f);
             return smoothstep(1.0f, 0.7f, d);
         }
+        case REGION_FROSTFALL: {  // the freezing lake, with the shrine island and a small islet left dry
+            float d = std::max(std::fabs(x) / 22.f, std::fabs(z + 18.f) / 14.f);
+            float lake = smoothstep(1.0f, 0.85f, d);
+            float isl = smoothstep(4.5f, 3.0f, std::sqrt(x * x + (z + 22.f) * (z + 22.f)));
+            float islet = smoothstep(2.2f, 1.2f, std::sqrt((x - 13.f) * (x - 13.f) + (z + 10.f) * (z + 10.f)));
+            return lake * (1.f - std::max(isl, islet));
+        }
         case REGION_RUINS: {  // flooded east cistern
             float d = std::max(std::fabs(x - 32.f) / 12.f, std::fabs(z + 1.f) / 11.f);
             return smoothstep(1.0f, 0.75f, d);
@@ -56,6 +64,15 @@ float World::rawHeight(float x, float z) const {
         float h = 0.5f + 0.15f * std::sin(x * 0.3f) * std::cos(z * 0.25f);
         h = lerp(h, -2.5f, waterFactor(x, z));
         if (r > 30.f) h += std::pow(r - 30.f, 1.4f) * 1.6f;  // ring cliff around the hollow
+        return h;
+    }
+    if (region == REGION_FROSTFALL) {
+        float h = 0.6f + 0.5f * std::sin(x * 0.15f) * std::cos(z * 0.12f) + 0.2f * std::sin(x * 0.4f + z * 0.25f);
+        h = lerp(h, -3.f, waterFactor(x, z));
+        float isl = smoothstep(4.5f, 3.0f, std::sqrt(x * x + (z + 22.f) * (z + 22.f)));
+        h = lerp(h, 0.9f, isl * smoothstep(1.0f, 0.85f, std::max(std::fabs(x) / 22.f, std::fabs(z + 18.f) / 14.f)));
+        float r = std::max(std::fabs(x), std::fabs(z));
+        if (r > 50.f) h += std::pow(r - 50.f, 1.5f) * 1.6f;  // snowy ridges
         return h;
     }
     if (region == REGION_RUINS) {
@@ -215,6 +232,16 @@ void World::build(const TextureBank& tex, Region r) {
         fogFar = 60;
         underground = true;
         waterX0_ = -50; waterX1_ = -10; waterZ0_ = 4; waterZ1_ = 36;
+    } else if (r == REGION_FROSTFALL) {
+        // pale winter light on a snowy highland shelf
+        sun_ = normalize(Vec3{0.3f, 0.7f, -0.5f});
+        sunCol_ = {0.85f, 0.88f, 0.95f};
+        amb_ = {0.55f, 0.6f, 0.72f};
+        skyTop = {0.45f, 0.6f, 0.85f};
+        horizon = {0.88f, 0.92f, 0.98f};
+        fogNear = 30;
+        fogFar = 110;
+        waterX0_ = -24; waterX1_ = 24; waterZ0_ = -34; waterZ1_ = -2;
     } else if (r == REGION_RUINS) {
         // late-afternoon amber light over overgrown stone
         sun_ = normalize(Vec3{-0.6f, 0.55f, 0.3f});
@@ -240,6 +267,7 @@ void World::build(const TextureBank& tex, Region r) {
     if (r == REGION_HUB) buildHub();
     else if (r == REGION_CAVERNS) buildCaverns();
     else if (r == REGION_RUINS) buildRuins();
+    else if (r == REGION_FROSTFALL) buildFrostfall();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -332,10 +360,11 @@ void World::buildHub() {
     addGate({0, 0, 26}, 0.f, REGION_GLADE, 0, -1);
     addGate({26, 0, 0}, kPi / 2, REGION_CAVERNS, 0, REGION_GLADE);
     addGate({0, 0, -26}, 0.f, REGION_RUINS, 0, REGION_CAVERNS);
-    addGate({-26, 0, 0}, kPi / 2, REGION_COUNT, 0, -1);
+    addGate({-26, 0, 0}, kPi / 2, REGION_FROSTFALL, 0, REGION_RUINS);
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
     arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
+    arrivals.push_back({{-21, terrainHeight(-21, 0), 0}, -kPi / 2});       // from frostfall (face east)
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -468,6 +497,32 @@ void World::buildRuins() {
     enemySpawns = {onGround(8, 36), onGround(-12, 8), onGround(12, -8), onGround(-4, 14)};
 }
 
+void World::buildFrostfall() {
+    // Frostfall Shelf (original): a snowy highland around a freezing lake.
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 38);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 44}, 0.f, REGION_HUB, 3, -1);
+    // Wind-carved rocks and a frozen-over shrine on the island.
+    const float rocks[][3] = {{-14, 24, 3.5f}, {16, 28, 2.5f}, {-24, 6, 4.5f}, {26, 2, 3.f}, {-6, 14, 1.5f}};
+    for (const auto& k : rocks) {
+        float g = terrainHeight(k[0], k[1]);
+        addRockBox({k[0] - 1.5f, g - 1, k[1] - 1.5f}, {k[0] + 1.5f, g + k[2], k[1] + 1.5f});
+    }
+    float iy = terrainHeight(0, -22);
+    for (int s = -1; s <= 1; s += 2) addRockBox({s * 2.2f - 0.4f, iy - 1, -24.4f}, {s * 2.2f + 0.4f, iy + 3.2f, -23.6f});
+    addRockBox({-2.6f, iy + 3.2f, -24.4f}, {2.6f, iy + 3.8f, -23.6f});
+    heartstone = {0, iy + 1.2f, -22};
+    hasHeartstone = true;
+    cageSpots = {{onGround(-14, 20), 10 /* FORM_FROSTMAW */}};
+    motes = {onGround(0, 30, 0.8f), onGround(-8, 26, 0.8f), onGround(8, 22, 0.8f), onGround(20, 16, 0.8f),
+             onGround(-20, 12, 0.8f), onGround(-28, -10, 0.8f), onGround(28, -14, 0.8f),
+             onGround(13, -10, 0.8f),                       // the islet (floes)
+             onGround(-2.5f, -20, 0.8f), onGround(2.5f, -20, 0.8f)};  // shrine island
+    food = {onGround(10, 32, 0.3f), onGround(-24, 0, 0.3f), onGround(13, -10.5f, 0.3f)};
+    enemySpawns = {onGround(12, 18), onGround(-12, 8), onGround(22, -6)};
+}
+
 void World::buildBoxMeshes() {
     // Meshes for static boxes / destructibles
     rocks_.clear(); ledges_.clear(); vines_.clear(); moss_.clear();
@@ -481,6 +536,7 @@ void World::buildBoxMeshes() {
         Vec3 h = (b.mx - b.mn) * 0.5f;
         switch (b.kind) {
             case BoxKind::Solid: p.color = {0.95f, 0.9f, 0.85f}; addBox(rocks_, h, p); break;
+            case BoxKind::Floe: break;  // runtime ice floes are drawn by Game
             case BoxKind::Ledge: p.color = {0.75f, 0.6f, 0.45f}; addBox(ledges_, h, p); break;
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
             case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
@@ -754,8 +810,9 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             r.billboard(cp, 60 + (i % 4) * 12.f, {1, 1, 1}, 0.85f, Blend::Alpha, tex.get(TEX_CLOUD));
         }
     }
-    dp.tex = tex.get(underground ? TEX_STONE : TEX_GRASS);
+    dp.tex = tex.get(underground ? TEX_STONE : region == REGION_FROSTFALL ? TEX_ICE : TEX_GRASS);
     if (underground) dp.tint = {0.75f, 0.7f, 0.85f};
+    if (region == REGION_FROSTFALL) dp.tint = {1.08f, 1.12f, 1.18f};  // packed snow
     r.draw(terrainGrass_, dp);
     dp.tint = {1, 1, 1};
     dp.tex = tex.get(TEX_PATH);

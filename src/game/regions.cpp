@@ -20,6 +20,7 @@ bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_GLADE) return s.heartstone;
     if (region == REGION_CAVERNS) return s.cavernHeartstone;
     if (region == REGION_RUINS) return s.ruinsHeartstone;
+    if (region == REGION_FROSTFALL) return s.frostHeartstone;
     return false;
 }
 
@@ -104,12 +105,15 @@ bool Game::talkToNpc() {
             lines.push_back("Warden Olm: The east gate hums again! Beyond it lie the Crystal Caverns. Mind the dark.");
         else if (!save_.ruinsHeartstone)
             lines.push_back("Warden Olm: The north gate has woken! The Mossgate Ruins lie beyond. Light their three old braziers... and beware the cistern.");
+        else if (!save_.frostHeartstone)
+            lines.push_back("Warden Olm: Brr, feel that? The west gate opens on Frostfall Shelf. Its lake is far too cold to swim.");
         else
-            lines.push_back("Warden Olm: Three Heartstones home, and the old tree is waking! Listen... the leaves are humming.");
+            lines.push_back("Warden Olm: Four Heartstones home! Half the old tree is awake. Listen... the leaves are humming.");
         if (!save_.thornlings.empty())
             lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
-        lines.push_back(save_.cavernHeartstone ? "Warden Olm: The west gate is still dormant. Its realm is not yet within reach."
-                                               : "Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
+        if (!save_.ruinsHeartstone)
+            lines.push_back(save_.cavernHeartstone ? "Warden Olm: The west gate is still dormant. Its realm is not yet within reach."
+                                                   : "Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
         showMessage(lines[talkLine_ % lines.size()], 5.f);
         ++talkLine_;
         synth_.play(Sfx::MenuSelect);
@@ -161,6 +165,17 @@ void Game::renderRegionProps(Rasterizer& r) {
         d.model = Mat4::translate(at) * Mat4::rotateY(time_);
         r.draw(gem, d);
         r.billboard(at, 1.6f, {0.4f, 1, 0.6f}, 0.4f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Frostmaw's ice floes (runtime boxes).
+    static Mesh floe;
+    if (floe.verts.empty()) addBox(floe, {0.5f, 0.5f, 0.5f}, col({0.85f, 0.95f, 1.0f}));
+    for (const Box& b : world_.boxes) {
+        if (b.kind != BoxKind::Floe || !b.alive) continue;
+        DrawParams d;
+        d.dynamicLight = true;
+        d.tex = tex_.get(TEX_ICE);
+        d.model = Mat4::translate((b.mn + b.mx) * 0.5f) * Mat4::scale(b.mx - b.mn);
+        r.draw(floe, d);
     }
     // Ruins braziers: embers when cold, a tall flame once lit.
     for (size_t i = 0; i < world_.braziers.size(); ++i) {

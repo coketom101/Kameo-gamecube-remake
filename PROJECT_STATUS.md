@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-13. Prototype 0.8._
+_Updated 2026-12-13. Prototype 0.9._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 52/52 passing on Linux.
+Verified by `k64_tests`, 53/53 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -60,6 +60,12 @@ Verified by `k64_tests`, 52/52 passing on Linux.
   - as Fenna, the phantom steps have no collision
   - Lumisprite climbs all six steps jump by jump onto the 10 m Lumen Alcove and collects a mote there
   - switching back to Fenna on a step drops her through it
+- **0.9 additions (tested):**
+  - the hub's west gate stays shut until the Amber Heartstone is home
+  - in Frostfall, Fenna can't swim the lake and is sent back with a "too cold" message
+  - Frostmaw breathes a walkway of floes from the shore to the island
+  - Fenna walks it and collects the Frost Heartstone, which makes four
+- Screenshots reviewed (0.9): Frostfall arrival, Frostmaw's floe walkway towards the island shrine.
 - **After 0.8 (tested):** at stage 2, Magmaback's Dodge lays a Magma Bomb; below stage 2 it still rolls. The bomb blasts the caverns' cracked gallery wall after its fuse.
 - Screenshots reviewed (0.8): phantom steps lit by Lumisprite.
 - Screenshots reviewed (0.7): Mirefang's raised heads, a slammed head on the shore.
@@ -75,7 +81,7 @@ Verified by `k64_tests`, 52/52 passing on Linux.
 ## Not yet built
 - Map screen
 - The remaining 6 planned creatures (Lumisprite, tiny critter and others)
-- The region behind the west gate (still dormant)
+- Regions 5 to 8 (the hub has only four waygates so far) and a Frostfall boss
 - Real hand-made models: the pipeline is ready, but no final art exists yet
 - Story sequences and credits
 - GPU renderer backend

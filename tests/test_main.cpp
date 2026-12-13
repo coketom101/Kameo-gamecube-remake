@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 14 && implemented == 9);
+    CHECK(roster().size() == 14 && implemented == 10);
     return ok;
 }
 
@@ -1464,6 +1464,46 @@ TEST(magmaback_stage2_magma_bomb) {
     s.run(150);
     CHECK(s.g.bombCount() == 0);
     CHECK(s.g.save().cavernWall);
+    return ok;
+}
+
+TEST(frostfall_frostmaw_freezes_a_path) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    // The hub's west gate stays dark until the Amber Heartstone is home.
+    s.g.enterRegion(REGION_HUB, 0);
+    s.place(-21.5f, 0, kPi / 2);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    s.g.save().heartstone = s.g.save().cavernHeartstone = s.g.save().ruinsHeartstone = true;
+    s.place(-21.5f, 0, kPi / 2);
+    s.run(130);
+    walk(s, 90);
+    CHECK(s.g.region() == REGION_FROSTFALL);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    // The lake is too cold for anyone to swim.
+    s.place(0, -2.f, 0);
+    walk(s, 120);
+    CHECK(s.g.player().state != PState::Swim);
+    CHECK(s.g.lastMessage().find("cold") != std::string::npos);
+    // Frostmaw breathes a walkway of floes out to the shrine island.
+    s.g.save().unlocked[FORM_FROSTMAW] = true;
+    s.place(0, -2.5f, 0);
+    CHECK(s.g.transformTo(FORM_FROSTMAW));
+    for (int k = 0; k < 30 && s.g.player().pos.z > -18.8f; ++k) {
+        s.run(40, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+        s.run(24, [](InputState& in, int) { in.moveY = 0.5f; });
+    }
+    int floes = 0;
+    for (const Box& b : s.g.world().boxes) floes += b.kind == BoxKind::Floe;
+    std::printf("    frostmaw reached z %.2f with %d floes\n", s.g.player().pos.z, floes);
+    CHECK(floes >= 4);
+    CHECK(s.g.player().pos.z < -18.f);
+    s.g.transformTo(FORM_HEROINE);
+    walk(s, 90);
+    CHECK(s.g.save().frostHeartstone);
+    CHECK(s.g.heartstoneCount() == 4);
     return ok;
 }
 

@@ -41,6 +41,11 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
 
+## Frostfall Shelf (implemented in 0.9)
+- Reached through the hub's west waygate once the Amber Heartstone is home. A snowy highland with pale light, wind-carved rocks and a freezing lake in the north half.
+- The lake is too cold for anyone to swim. Frostmaw (caged near the arrival) freezes floes onto it.
+- The shrine island holds the **Frost Heartstone** and 2 motes; a small islet to the east has a mote and a glowgrub.
+
 ## Whisperwood Glade layout (implemented)
 - **South:** spawn and dirt path north, with the Stonehorn cage at (-12, 22).
 - **North:** a 6-unit cliff. The heroine can climb the vine at x=0, or anyone can use the four-step wooden ledge stair on the east side.

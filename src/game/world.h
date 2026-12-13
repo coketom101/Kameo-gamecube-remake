@@ -8,8 +8,9 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe };
 // Moss: a thin climbable face that only Clingtail can grip. Rune: a sealed barrier lifted by a puzzle.
+// Floe: an ice platform Frostmaw freezes onto water (added at runtime).
 // Phantom: a crystal step that is only solid (and clearly visible) while Lumisprite glows nearby.
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
@@ -23,7 +24,7 @@ struct Box {
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_COUNT };
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_COUNT };
 const char* regionName(int r);
 
 // A waygate: walking into it moves Fenna to another region.
@@ -93,6 +94,7 @@ private:
     void buildHub();
     void buildCaverns();
     void buildRuins();
+    void buildFrostfall();
     void buildBoxMeshes();
     void gladeSpots();
     void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);

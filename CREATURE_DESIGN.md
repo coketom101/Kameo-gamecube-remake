@@ -54,6 +54,10 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Passive glow: phantom crystal steps are solid only while Lumisprite is out
   - It glides, and can't swim
   - Evolution: Glimmer, Lumisprite, Radiance (a halo ring, then a second wing pair)
+- **Frostmaw** (Ice, 0.9): a low, broad snow badger with a white-and-slate striped coat, icicle tusks and a frost-crystal mane.
+  - Frost Swipe: melee
+  - Freeze Breath: hold; freezes water into 2.2 m ice floes on a 2 m grid
+  - Evolution: Frostcub, Frostmaw, Glaciermaw (mane crystals, then larger spires)
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)

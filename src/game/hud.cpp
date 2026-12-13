@@ -18,6 +18,7 @@ ModelId modelFor(Form f) {
         case FORM_CLINGTAIL: return MDL_CLINGTAIL;
         case FORM_SPRINGHOP: return MDL_SPRINGHOP;
         case FORM_LUMISPRITE: return MDL_LUMISPRITE;
+        case FORM_FROSTMAW: return MDL_FROSTMAW;
         default: return MDL_FENNA;
     }
 }

@@ -25,6 +25,8 @@ const FormStats& formStats(Form f) {
          "Hop Kick", "Coil Leap"},
         {"Lumisprite", Element::Light, 3.5f, 6.5f, 30.f, 9.6f, 22.f, 0.4f, 0.9f, true, false, false, false, 0.f,
          "Flare", "Radiant Pulse"},
+        {"Frostmaw", Element::Ice, 3.2f, 6.0f, 25.f, 8.5f, 30.f, 0.7f, 1.3f, false, false, false, false, 0.f,
+         "Frost Swipe", "Freeze Breath"},
     };
     return kStats[f];
 }
@@ -64,7 +66,7 @@ const std::array<RosterEntry, 14>& roster() {
         {"Tidefin", Element::Water, "Aquatic skirmisher, water projectiles", "Fast swim, deep dive", "Submerged tunnels, fills basins",
          {"Tidepup", "Tidefin", "Tidelord"}, true},
         {"Frostmaw", Element::Ice, "Crowd control, freezing breath", "Freezes water into platforms", "Freezes enemies and fans",
-         {"Frostcub", "Frostmaw", "Glaciermaw"}, false},
+         {"Frostcub", "Frostmaw", "Glaciermaw"}, true},
         {"Abysshell", Element::Water, "Armoured underwater guardian", "Walks on lake beds", "Heavy switches underwater",
          {"Shellet", "Abysshell", "Leviashell"}, false},
         {"Stonehorn", Element::Earth, "Charging bruiser", "Bulldozes through rubble", "Breaks cracked walls",

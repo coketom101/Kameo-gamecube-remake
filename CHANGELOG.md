@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-13)
+- **Frostfall Shelf** (original region) behind the hub's west waygate. The gate opens once the Amber Heartstone is home.
+  - A snowy highland under pale winter light, with wind-carved rocks and a freezing lake that is far too cold for anyone to swim.
+  - The **Frost Heartstone** sits in a shrine on the lake's island. There are 10 motes, one of them on a small islet, plus 3 glowgrubs and 3 enemies.
+- **Frostmaw** (original, Ice): a low, broad snow badger with a striped coat, icicle tusks and a frost-crystal mane.
+  - Frost Swipe is a melee hit.
+  - **Freeze Breath** (hold K) turns the water it touches into **ice floes** on a 2 m grid, so you can breathe a walkway across the lake.
+  - It is caged near Frostfall's arrival point. Select it with the - key.
+- 10 of 14 creatures playable, and four Heartstones to bring home. Warden Olm has new lines.
 - **Magma Bomb:** Magmaback's third ability, unlocked at evolution stage 2. Dodge lays a bomb (up to two at once) that bursts after 2 s, hurting everything nearby and blasting cracked walls and obsidian.
 - 52 headless tests.
 

@@ -419,6 +419,47 @@ void buildLumisprite(Model& m) {
     addFin(m.parts[L_WING2].mesh, {0.1f, 0, 0}, {0.95f, 0.5f, 0.05f}, {0.55f, 0.3f, 0.3f}, col(core));
 }
 
+// ---------------- Frostmaw (snow badger, original design) ----------------
+// A low, broad snow badger: white-and-slate striped coat, a short blunt snout,
+// two icicle tusks and a mane of frost crystals that grows with each stage.
+enum { W_BODY, W_HEAD, W_LEG_FL, W_LEG_FR, W_LEG_BL, W_LEG_BR, W_MANE1, W_MANE2 };
+void buildFrostmaw(Model& m) {
+    const Vec3 fur{0.92f, 0.94f, 0.98f}, slate{0.38f, 0.42f, 0.52f}, ice{0.65f, 0.85f, 1.0f}, nose{0.2f, 0.2f, 0.28f};
+    addPart(m, {0, 0.62f, 0}, -1);
+    addPart(m, {0, 0.1f, -0.75f}, W_BODY);
+    addPart(m, {-0.38f, -0.22f, -0.4f}, W_BODY);
+    addPart(m, {0.38f, -0.22f, -0.4f}, W_BODY);
+    addPart(m, {-0.38f, -0.22f, 0.4f}, W_BODY);
+    addPart(m, {0.38f, -0.22f, 0.4f}, W_BODY);
+    addPart(m, {0, 0.35f, -0.2f}, W_BODY, 1);
+    addPart(m, {0, 0.45f, 0.1f}, W_BODY, 2);
+    Mesh& b = m.parts[W_BODY].mesh;
+    addSphere(b, 0.6f, 8, 6, col(fur, S(0.95f, 0.65f, 1.25f)));
+    addBox(b, {0.12f, 0.04f, 0.6f}, col(slate, T(0, 0.38f, 0)));  // slate back stripe
+    addSphere(b, 0.2f, 5, 4, col(fur * 0.9f, T(0, 0.05f, 0.75f)));  // stubby tail
+    Mesh& h = m.parts[W_HEAD].mesh;
+    addSphere(h, 0.34f, 7, 5, col(fur, S(1.05f, 0.85f, 1.0f)));
+    addBox(h, {0.06f, 0.2f, 0.3f}, col(slate, T(-0.17f, 0.12f, -0.05f)));  // face stripes
+    addBox(h, {0.06f, 0.2f, 0.3f}, col(slate, T(0.17f, 0.12f, -0.05f)));
+    addSphere(h, 0.16f, 5, 4, col(fur * 0.95f, T(0, -0.06f, -0.32f)));  // snout
+    addSphere(h, 0.06f, 4, 3, col(nose, T(0, -0.02f, -0.47f)));
+    addSphere(h, 0.05f, 4, 3, col(nose, T(-0.13f, 0.1f, -0.3f)));
+    addSphere(h, 0.05f, 4, 3, col(nose, T(0.13f, 0.1f, -0.3f)));
+    for (int s = 0; s < 2; ++s) {
+        float sx = s ? 1.f : -1.f;
+        addCylinder(h, 0.05f, 0.0f, 0.3f, 4, col(ice, T(sx * 0.1f, -0.15f, -0.4f) * Mat4::rotateX(kPi)));  // icicle tusks
+    }
+    for (int i = 0; i < 4; ++i) {
+        addCylinder(m.parts[W_LEG_FL + i].mesh, 0.13f, 0.12f, 0.32f, 5, col(slate, Mat4::rotateX(kPi)));
+        addBox(m.parts[W_LEG_FL + i].mesh, {0.14f, 0.05f, 0.17f}, col(fur * 0.85f, T(0, -0.34f, -0.04f)));
+    }
+    for (int i = 0; i < 5; ++i)  // frost crystal mane
+        addCylinder(m.parts[W_MANE1].mesh, 0.09f, 0.0f, 0.35f + 0.08f * (i % 2), 4,
+                    col(ice, T(-0.3f + 0.15f * i, 0, 0) * Mat4::rotateZ(0.5f - 0.25f * i)));
+    for (int i = 0; i < 4; ++i)
+        addCylinder(m.parts[W_MANE2].mesh, 0.12f, 0.0f, 0.55f, 4, col(ice * 1.05f, T(-0.25f + 0.17f * i, 0, 0.2f * (i % 2)) * Mat4::rotateX(0.4f)));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -439,11 +480,12 @@ void ModelBank::build() {
     buildClingtail(models_[MDL_CLINGTAIL]);
     buildSpringhop(models_[MDL_SPRINGHOP]);
     buildLumisprite(models_[MDL_LUMISPRITE]);
+    buildFrostmaw(models_[MDL_FROSTMAW]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw"};
     return kNames[id];
 }
 
@@ -713,6 +755,18 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             rootOffset.y = 0.35f * hop - 0.22f * coil + std::sin(t * 2.f) * 0.02f;
             rootPitch = air ? 0.25f : -0.15f * coil;
             if (a.attackT >= 0) local[H_HIND_L] = local[H_HIND_R] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_FROSTMAW: {
+            // waddling trot; the head dips forward while breathing frost
+            float amt = a.mode == AnimMode::Ground ? 0.6f * sp : 0.f;
+            local[W_LEG_FL] = local[W_LEG_BR] = Mat4::rotateX(std::sin(cyc * 0.8f) * amt);
+            local[W_LEG_FR] = local[W_LEG_BL] = Mat4::rotateX(-std::sin(cyc * 0.8f) * amt);
+            rootRoll = std::sin(cyc * 0.8f) * 0.08f * sp;
+            rootOffset.y = std::fabs(std::sin(cyc * 0.8f)) * 0.05f * sp;
+            local[W_HEAD] = Mat4::rotateY(std::sin(t * 1.1f) * 0.12f);
+            if (a.specialT >= 0) local[W_HEAD] = Mat4::rotateX(0.25f);
+            if (a.attackT >= 0) local[W_LEG_FR] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
             break;
         }
         case MDL_LUMISPRITE: {

@@ -290,5 +290,32 @@ int main(int argc, char** argv) {
     g.transformTo(FORM_LUMISPRITE);
     step(g, 30);
     shot("41_lumisprite_reveals_steps", 640, 480, false);
+    // Frostfall Shelf: arrival, then Frostmaw freezing a walkway across the lake.
+    g.save().ruinsHeartstone = true;
+    g.save().unlocked[FORM_FROSTMAW] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_FROSTFALL, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    step(g, 40);
+    shot("42_frostfall_arrival", 640, 480, false);
+    g.runCommand("tp 0 0 -2.5");
+    g.player().yaw = 0;
+    g.setCameraYaw(0.5f);
+    step(g, 10);
+    g.transformTo(FORM_FROSTMAW);
+    for (int k = 0; k < 3; ++k) {
+        step(g, 40, 0.f, false, true);
+        for (int i = 0; i < 24; ++i) {
+            InputState in;
+            in.moveY = 0.5f;
+            g.update(1.f / 60.f, in);
+        }
+    }
+    for (int i = 0; i < 20; ++i) {
+        InputState in;
+        in.held[BTN_SPECIAL] = true;
+        g.update(1.f / 60.f, in);
+    }
+    shot("43_frostmaw_freeze_breath", 640, 480, false);
     return 0;
 }

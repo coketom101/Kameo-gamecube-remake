@@ -58,6 +58,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_CLINGTAIL ? Vec3{0.55f, 0.85f, 0.35f}
              : f == FORM_SPRINGHOP ? Vec3{0.75f, 0.85f, 1.0f}
              : f == FORM_LUMISPRITE ? Vec3{1.0f, 0.95f, 0.6f}
+             : f == FORM_FROSTMAW ? Vec3{0.75f, 0.9f, 1.0f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -389,13 +390,14 @@ void Game::updatePlayer(float dt, const InputState& in) {
     if (nowDeep && p_.pos.y < wl - fs.height * 0.5f &&
         (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide ||
          p_.state == PState::Dodge || p_.state == PState::Charge)) {
-        if (fs.canSwim) {
+        if (fs.canSwim && region_ != REGION_FROSTFALL) {
             setState(PState::Swim);
             synth_.play(Sfx::Splash);
             burst(Vec3{p_.pos.x, wl, p_.pos.z}, {0.7f, 0.85f, 1}, 12, 3.f, 0.4f, 0.6f);
         } else {
             synth_.play(Sfx::Splash);
-            showMessage(std::string(fs.name) + (p_.form == FORM_EMBERCLAW ? " hates water!" : p_.form == FORM_CLINGTAIL ? " can't swim!" : " is too heavy to swim!"));
+            if (region_ == REGION_FROSTFALL) showMessage("Brr! The lake is far too cold to swim. Freeze it first.");
+            else showMessage(std::string(fs.name) + (p_.form == FORM_EMBERCLAW ? " hates water!" : p_.form == FORM_CLINGTAIL ? " can't swim!" : " is too heavy to swim!"));
             hurtPlayer(1, p_.pos);
             p_.pos = p_.lastSafe;
             p_.vel = {0, 0, 0};
@@ -464,6 +466,12 @@ void Game::playerAttack() {
                        2.5f * (1.f + 0.25f * save_.progress[FORM_MAGMABACK].stage()));
             synth_.play(Sfx::Hit);
             if (settings_.screenShake) shake_ = std::max(shake_, 0.12f);
+            break;
+        case FORM_FROSTMAW:  // Frost Swipe
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.7f, 1.6f, Element::Ice, 1.8f * stageMul(save_, FORM_FROSTMAW, 0.25f));
+            burst(origin + forwardOf(p_.yaw) * 0.7f, {0.8f, 0.95f, 1}, 5, 3.f, 0.3f, 0.3f);
+            synth_.play(Sfx::Hit);
             break;
         case FORM_LUMISPRITE:  // Flare: a quick bolt of light
             p_.attackT = 0;
@@ -596,6 +604,27 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 p_.vel.x = p_.vel.z = 0;
             }
             break;
+        case FORM_FROSTMAW: {
+            // Freeze Breath: a cone of frost aimed slightly down; it freezes water it touches.
+            p_.specialT = -1;
+            if (!held || p_.energy <= 0) break;
+            p_.specialT = 0.5f;
+            p_.energy -= 25.f * dt;
+            flameSfxT_ -= dt;
+            if (flameSfxT_ <= 0) {
+                synth_.play(Sfx::Melt);
+                flameSfxT_ = 0.12f;
+            }
+            float range = 0.6f + 0.15f * save_.progress[FORM_FROSTMAW].stage();
+            Vec3 f = forwardOf(p_.yaw);
+            Vec3 origin = p_.pos + Vec3{0, 0.8f, 0} + f * 0.9f;
+            static Rng frng(777);
+            for (int i = 0; i < 2; ++i) {
+                Vec3 d = normalize(f + Vec3{frng.range(-0.2f, 0.2f), -0.28f + frng.range(-0.05f, 0.05f), frng.range(-0.2f, 0.2f)});
+                projectiles_.push_back({origin, d * 10.f, range, 0.4f, 0.6f, Element::Ice, true, 5});
+            }
+            break;
+        }
         case FORM_LUMISPRITE:
             // Radiant Pulse: heals Fenna a little and dazzles everything nearby.
             if (pressed) {
@@ -746,6 +775,23 @@ void Game::renderBombs(Rasterizer& r) {
         r.draw(ball, d);
         r.billboard(b.pos + Vec3{0, 1.0f, 0}, blink ? 1.2f : 0.6f, {1.0f, 0.6f, 0.2f}, 0.8f, Blend::Additive, tex_.get(TEX_SPARK));
     }
+}
+
+// Freeze a 2.2 m floe onto the water at p (snapped to a 2 m grid so breath builds a walkway).
+void Game::freezeWaterAt(const Vec3& p) {
+    float gx = std::round(p.x / 2.f) * 2.f, gz = std::round(p.z / 2.f) * 2.f;
+    if (world_.terrainHeight(gx, gz) > world_.waterLevel() - 0.05f) return;  // dry ground (shallows freeze too)
+    for (const Box& b : world_.boxes)
+        if (b.kind == BoxKind::Floe && b.alive && std::fabs((b.mn.x + b.mx.x) * 0.5f - gx) < 0.1f &&
+            std::fabs((b.mn.z + b.mx.z) * 0.5f - gz) < 0.1f)
+            return;
+    float wl = world_.waterLevel();
+    Box b;
+    b.mn = {gx - 1.1f, wl - 0.6f, gz - 1.1f};
+    b.mx = {gx + 1.1f, wl + 0.25f, gz + 1.1f};
+    b.kind = BoxKind::Floe;
+    world_.boxes.push_back(b);
+    burst({gx, wl + 0.3f, gz}, {0.85f, 0.95f, 1.0f}, 8, 2.f, 0.4f, 0.5f);
 }
 
 void Game::quakeSlam() {
