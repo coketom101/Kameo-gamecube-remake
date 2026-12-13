@@ -88,13 +88,24 @@ struct Boss {
     int alive() const { int n = 0; for (auto& b : bulbs) n += !b.destroyed; return n; }
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection };
+
+// A captured, tamed creature fighting alongside Fenna (GameCube-era companion concept).
+struct Companion {
+    Vec3 pos, vel;
+    float yaw = 0, animTime = 0, attackCd = 0;
+    int index = 0;  // into SaveData::thornlings
+};
+constexpr int kMaxCompanions = 2;
+constexpr int kMaxThornlings = 6;
+const char* thornlingStageName(int stage);
 
 struct SaveData {
     bool unlocked[FORM_COUNT] = {true, false, false, false};
     std::array<CreatureProgress, FORM_COUNT> progress{};
     std::vector<bool> motes;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false;
+    std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
     float playTime = 0;
 };
@@ -116,6 +127,7 @@ public:
     std::vector<Enemy>& enemies() { return enemies_; }
     std::vector<Cage>& cages() { return cages_; }
     Boss& boss() { return boss_; }
+    std::vector<Companion>& companions() { return companions_; }
     SaveData& save() { return save_; }
     void startNewGame();
     bool transformTo(Form f);
@@ -140,6 +152,10 @@ private:
     void updateParticles(float dt);
     void updatePickups(float dt);
     void updateBoss(float dt);
+    void updateCompanions(float dt);
+    void spawnCompanions();
+    bool tryCapture(Enemy& e);
+    void renderCollection(Rasterizer& r);
     bool hitBoss(const Vec3& p, float radius, Element el, float dmg);
     void renderBoss(Rasterizer& r);
     void playerAttack();
@@ -170,6 +186,7 @@ private:
     std::vector<Particle> particles_;
     std::vector<Cage> cages_;
     Boss boss_;
+    std::vector<Companion> companions_;
     SaveData save_;
     Mode mode_ = Mode::Title;
     int menuIndex_ = 0;

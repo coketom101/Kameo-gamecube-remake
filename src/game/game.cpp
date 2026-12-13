@@ -55,6 +55,7 @@ void Game::startNewGame() {
               {world_.cageTidefin, FORM_TIDEFIN}};
     projectiles_.clear();
     particles_.clear();
+    companions_.clear();
     boss_ = Boss{};
     boss_.pos = world_.bossPos;
     lockTarget_ = -1;
@@ -101,6 +102,7 @@ void Game::update(float dt, const InputState& in) {
         case Mode::Title:
         case Mode::Paused:
         case Mode::Complete:
+        case Mode::Collection:
             updateMenus(in);
             if (mode_ == Mode::Title) {
                 camYaw_ += dt * 0.08f;
@@ -166,6 +168,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateParticles(dt);
     updatePickups(dt);
     updateBoss(dt);
+    updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
         showMessage("Fenna fainted... the forest spirits carry her back.", 4.f);
@@ -351,6 +354,14 @@ void Game::updateProjectiles(float dt) {
             }
             continue;
         }
+        if (pr.kind == 4) {  // Spirit Lantern capture bubble
+            for (Enemy& e : enemies_)
+                if (e.alive && pr.life > 0 && length(e.pos + Vec3{0, 0.7f, 0} - pr.pos) < pr.radius + 0.7f) {
+                    tryCapture(e);
+                    pr.life = 0;
+                }
+            continue;
+        }
         if (hitBoss(pr.pos, pr.radius, pr.element, pr.damage) && pr.kind != 1) {
             pr.life = 0;
             continue;
@@ -423,6 +434,8 @@ bool Game::saveToSlot(int slot) const {
     for (int i = 0; i < FORM_COUNT; ++i) f << (save_.unlocked[i] ? '1' : '0');
     f << "\nxp=";
     for (int i = 0; i < FORM_COUNT; ++i) f << save_.progress[i].xp << (i + 1 < FORM_COUNT ? "," : "");
+    f << "\nthornlings=";
+    for (size_t i = 0; i < save_.thornlings.size(); ++i) f << save_.thornlings[i].xp << (i + 1 < save_.thornlings.size() ? "," : "");
     f << "\nmotes=";
     for (bool b : save_.motes) f << (b ? '1' : '0');
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated;
@@ -448,6 +461,11 @@ bool Game::loadFromSlot(int slot) {
                 std::string tok;
                 int i = 0;
                 while (std::getline(ss, tok, ',') && i < FORM_COUNT) save_.progress[i++].xp = std::stoi(tok);
+            } else if (k == "thornlings") {
+                std::stringstream ss(v);
+                std::string tok;
+                while (std::getline(ss, tok, ',') && save_.thornlings.size() < size_t(kMaxThornlings))
+                    if (!tok.empty()) save_.thornlings.push_back(CreatureProgress{std::stoi(tok)});
             } else if (k == "motes")
                 for (size_t i = 0; i < save_.motes.size() && i < v.size(); ++i) save_.motes[i] = v[i] == '1';
             else if (k == "wall") save_.wallBroken = v == "1";
@@ -470,6 +488,7 @@ bool Game::loadFromSlot(int slot) {
         if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
     }
     boss_.defeated = save_.bossDefeated;
+    spawnCompanions();
     camTarget_ = p_.pos;
     camPos_ = p_.pos + Vec3{0, 3, 7};
     logf("loaded slot %d", slot);
@@ -485,12 +504,14 @@ void Game::autosave() {
 void Game::updateMenus(const InputState& in) {
     std::vector<std::string> items;
     if (mode_ == Mode::Title) items = {"new", "continue", "presentation", "crt", "quit"};
-    else if (mode_ == Mode::Paused) items = {"resume", "save", "presentation", "crt", "title"};
+    else if (mode_ == Mode::Paused) items = {"resume", "creatures", "save", "presentation", "crt", "title"};
+    else if (mode_ == Mode::Collection) items = {"back"};
     else items = {"explore", "title"};
     int n = int(items.size());
     if (in.pressed[BTN_UP]) { menuIndex_ = (menuIndex_ + n - 1) % n; synth_.play(Sfx::MenuMove); }
     if (in.pressed[BTN_DOWN]) { menuIndex_ = (menuIndex_ + 1) % n; synth_.play(Sfx::MenuMove); }
     if (mode_ == Mode::Paused && in.pressed[BTN_PAUSE]) { mode_ = Mode::Playing; return; }
+    if (mode_ == Mode::Collection && (in.pressed[BTN_PAUSE] || in.pressed[BTN_BACK])) { mode_ = Mode::Paused; return; }
     if (!in.pressed[BTN_CONFIRM] && !in.pressed[BTN_JUMP]) return;
     synth_.play(Sfx::MenuSelect);
     const std::string& it = items[menuIndex_];
@@ -502,6 +523,8 @@ void Game::updateMenus(const InputState& in) {
     else if (it == "crt") settings_.crt = !settings_.crt;
     else if (it == "quit") quit_ = true;
     else if (it == "resume" || it == "explore") mode_ = Mode::Playing;
+    else if (it == "creatures") { mode_ = Mode::Collection; menuIndex_ = 0; }
+    else if (it == "back") { mode_ = Mode::Paused; menuIndex_ = 1; }
     else if (it == "save") showMessage(saveToSlot(1) ? "Game saved to slot 1." : "Could not write save file!", 2.f);
     else if (it == "title") { mode_ = Mode::Title; menuIndex_ = 0; synth_.setMusic(0); }
 }
@@ -523,7 +546,8 @@ std::string Game::runCommand(const std::string& cmd) {
     std::stringstream ss(cmd);
     std::string c;
     ss >> c;
-    if (c == "help") return "help god giveall form N tp X Y Z heal xp N kill pos save load";
+    if (c == "help") return "help god giveall form N tp X Y Z heal xp N kill pos save load tame";
+    if (c == "tame") { save_.thornlings.push_back({}); spawnCompanions(); return "thornling added"; }
     if (c == "god") { god_ = !god_; return god_ ? "god mode on" : "god mode off"; }
     if (c == "giveall") {
         for (int i = 0; i < FORM_COUNT; ++i) save_.unlocked[i] = true;

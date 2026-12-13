@@ -36,7 +36,8 @@ struct Model {
 class ModelBank {
 public:
     void build();
-    void draw(Rasterizer& r, const TextureBank& tex, ModelId id, const Mat4& root, const AnimState& a) const;
+    void draw(Rasterizer& r, const TextureBank& tex, ModelId id, const Mat4& root, const AnimState& a,
+              const Vec3& tint = {1, 1, 1}) const;
 
 private:
     Model models_[MDL_COUNT];

@@ -210,7 +210,8 @@ void ModelBank::build() {
     buildHeartstone(models_[MDL_HEARTSTONE]);
 }
 
-void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& root, const AnimState& a) const {
+void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& root, const AnimState& a,
+                     const Vec3& tint) const {
     const Model& m = models_[id];
     std::vector<Mat4> local(m.parts.size(), Mat4::identity());
     const float t = a.time;
@@ -333,7 +334,8 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
     std::vector<Mat4> world(m.parts.size());
     DrawParams dp;
     dp.dynamicLight = true;
-    if (a.flash > 0) dp.tint = lerp(Vec3{1, 1, 1}, Vec3{3, 3, 3}, a.flash);
+    dp.tint = tint;
+    if (a.flash > 0) dp.tint = lerp(tint, Vec3{3, 3, 3}, a.flash);
     for (size_t i = 0; i < m.parts.size(); ++i) {
         const Part& p = m.parts[i];
         Mat4 parent = p.parent < 0 ? base : world[p.parent];

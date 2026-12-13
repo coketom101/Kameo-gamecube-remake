@@ -85,6 +85,16 @@ int main(int argc, char** argv) {
     shot("12_boss", 640, 480, false);
     g.setMode(Mode::Paused);
     shot("10_pause", 640, 480, false);
+    g.runCommand("tame");
+    g.runCommand("tame");
+    g.setMode(Mode::Collection);
+    shot("13_collection", 640, 480, false);
+    g.setMode(Mode::Playing);
+    g.transformTo(FORM_HEROINE);
+    g.runCommand("tp 0 1 30");
+    g.setCameraYaw(0.8f);
+    step(g, 90, 0.5f);
+    shot("14_companions", 640, 480, false);
     g.setMode(Mode::Wheel);
     shot("11_wheel", 640, 480, false);
     return 0;

@@ -392,7 +392,23 @@ void Game::playerAttack() {
 void Game::playerSpecial(float dt, bool pressed, bool held) {
     switch (p_.form) {
         case FORM_HEROINE:
-            if (pressed) showMessage("Rescue creatures, then hold Q to transform.", 2.f);
+            // Spirit Lantern: fire a capture bubble at a weakened wild creature.
+            if (pressed && p_.attackT < 0) {
+                if (p_.magic < 15) {
+                    showMessage("Not enough magic for the Spirit Lantern.", 1.5f);
+                    break;
+                }
+                p_.magic -= 15;
+                p_.attackT = 0;
+                Vec3 aim = forwardOf(p_.yaw);
+                if (lockTarget_ >= 0 && lockTarget_ < int(enemies_.size()) && enemies_[lockTarget_].alive) {
+                    aim = normalize(enemies_[lockTarget_].pos + Vec3{0, 0.7f, 0} - (p_.pos + Vec3{0, 1.0f, 0}));
+                    p_.yaw = yawOf(Vec3{aim.x, 0, aim.z});
+                }
+                projectiles_.push_back({p_.pos + Vec3{0, 1.0f, 0} + forwardOf(p_.yaw) * 0.6f, aim * 12.f, 1.4f, 0.f, 0.6f,
+                                        Element::Magic, true, 4});
+                synth_.play(Sfx::Spit);
+            }
             break;
         case FORM_STONEHORN:
             if (pressed && p_.state == PState::Ground) {

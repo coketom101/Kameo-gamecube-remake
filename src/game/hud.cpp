@@ -128,6 +128,17 @@ void Game::render(Rasterizer& r) {
         a.flash = e.hurtT > 0 ? 0.7f : 0;
         models_.draw(r, tex_, MDL_BRAMBLE, Mat4::translate(e.pos) * Mat4::rotateY(e.yaw), a);
     }
+    // Companions (tamed Thornlings: green-tinted, grow with evolution)
+    for (const Companion& c : companions_) {
+        AnimState a;
+        a.time = c.animTime;
+        a.speed01 = saturate(lenXZ(c.vel) / 4.f);
+        int st = c.index < int(save_.thornlings.size()) ? save_.thornlings[c.index].stage() : 0;
+        float s = 0.6f + 0.15f * st;
+        Mat4 root = Mat4::translate(c.pos) * Mat4::rotateY(c.yaw) * Mat4::scale({s, s, s});
+        a.flash = 0;
+        models_.draw(r, tex_, MDL_BRAMBLE, root, a, Vec3{0.55f, 1.3f, 0.6f});
+    }
     // Player
     if (mode_ != Mode::Title) {
         bool blink = p_.invuln > 0 && p_.state != PState::Dodge && int(time_ * 20) % 2 == 0;
@@ -172,6 +183,10 @@ void Game::render(Rasterizer& r) {
     }
     // Projectiles and particles
     for (const Projectile& pr : projectiles_) {
+        if (pr.kind == 4) {
+            r.billboard(pr.pos, 1.1f + 0.15f * std::sin(time_ * 20), {0.8f, 0.6f, 1.0f}, 0.8f, Blend::Additive, tex_.get(TEX_SPARK));
+            continue;
+        }
         Vec3 c = pr.kind == 0 ? Vec3{0.7f, 1, 0.9f} : pr.kind == 1 ? Vec3{1, 0.5f, 0.12f}
                : pr.kind == 3 ? Vec3{0.9f, 0.3f, 0.6f} : Vec3{0.5f, 0.75f, 1};
         float sz = pr.kind == 1 ? 0.6f + (0.6f - pr.life) * 2.5f : 0.7f;
@@ -189,6 +204,7 @@ void Game::render(Rasterizer& r) {
         case Mode::Paused: renderHud(r); renderPause(r); break;
         case Mode::Wheel: renderHud(r); renderWheel(r); break;
         case Mode::Complete: renderHud(r); renderPause(r); break;
+        case Mode::Collection: renderHud(r); renderCollection(r); break;
         default: renderHud(r); break;
     }
     if (consoleOpen) renderConsole(r);
@@ -269,7 +285,7 @@ void Game::renderTitle(Rasterizer& r) {
 void Game::renderPause(Rasterizer& r) {
     int sc = uiScale(r, settings_.largeText);
     bool complete = mode_ == Mode::Complete;
-    int w = 200 * sc, h = complete ? 110 * sc : 100 * sc;
+    int w = 200 * sc, h = complete ? 110 * sc : 110 * sc;
     int x = (r.width() - w) / 2, y = (r.height() - h) / 2;
     drawPanel(r, x, y, w, h, 0.85f);
     std::vector<std::string> items;
@@ -284,7 +300,7 @@ void Game::renderPause(Rasterizer& r) {
     } else {
         centerText(r, y + 8 * sc, "PAUSED", kGold, sc * 2);
         std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
-        items = {"Resume", "Save game (slot 1)", presentationLabel.c_str(),
+        items = {"Resume", "Creatures", "Save game (slot 1)", presentationLabel.c_str(),
                  settings_.crt ? "CRT Filter: On" : "CRT Filter: Off", "Quit to title"};
     }
     int iy = y + (complete ? 50 : 30) * sc;

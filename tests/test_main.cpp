@@ -474,6 +474,51 @@ TEST(heartstone_sealed_until_boss) {
     return ok;
 }
 
+TEST(capture_requires_weakening) {
+    bool ok = true;
+    Sim s;
+    Enemy& e = s.g.enemies()[0];
+    s.place(e.pos.x, e.pos.z + 4.f, 0);
+    // Healthy: the lantern bubble fails.
+    s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.save().thornlings.empty());
+    // Weakened: captured, and a companion appears.
+    Enemy& e2 = s.g.enemies()[0];
+    e2.hp = 1.f;
+    s.place(e2.pos.x, e2.pos.z + 4.f, 0);
+    s.g.player().magic = 100;
+    s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.save().thornlings.size() == 1);
+    CHECK(!s.g.enemies()[0].alive);
+    CHECK(s.g.companions().size() == 1);
+    return ok;
+}
+
+TEST(companions_fight_and_level) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.runCommand("tame");
+    s.g.runCommand("tame");
+    s.g.runCommand("tame");
+    CHECK(s.g.companions().size() == 2);  // party limit
+    Enemy& e = s.g.enemies()[0];
+    s.place(e.pos.x, e.pos.z + 3.f, 0);
+    s.run(600);
+    CHECK(!s.g.enemies()[0].alive);
+    int xp = 0;
+    for (auto& t : s.g.save().thornlings) xp += t.xp;
+    CHECK(xp > 0);
+    // companions persist through save/load
+    CHECK(s.g.saveToSlot(4));
+    Sim t;
+    t.g.saveDir = s.g.saveDir;
+    CHECK(t.g.loadFromSlot(4));
+    CHECK(t.g.save().thornlings.size() == 3 && t.g.companions().size() == 2);
+    std::filesystem::remove(s.g.savePath(4));
+    return ok;
+}
+
 TEST(full_puzzle_chain) {
     // Scripted progression through the whole test level using real mechanics.
     bool ok = true;
