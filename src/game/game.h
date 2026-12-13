@@ -289,6 +289,7 @@ private:
     float camYaw_ = 0, camPitch_ = 0.35f, camDist_ = 7.f;
     Vec3 camPos_, camTarget_;
     int lockTarget_ = -1;
+    float strafeR_ = 0;  // orbit radius held while circle-strafing a locked target
     float shake_ = 0;
     float idleCamT_ = 0;
     bool quit_ = false;

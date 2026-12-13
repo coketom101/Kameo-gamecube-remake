@@ -78,12 +78,31 @@ void Game::updatePlayer(float dt, const InputState& in) {
     // Camera-relative movement
     Vec3 camF = forwardOf(camYaw_), camR{std::cos(camYaw_), 0, -std::sin(camYaw_)};
     Vec3 wish = camR * in.moveX + camF * in.moveY;
+    // Lock-on: move relative to the target instead (left/right circle-strafes it) and keep facing it.
+    Vec3 lockDir{0, 0, 0};
+    if (lockTarget_ >= 0 && lockTarget_ < int(enemies_.size()) && enemies_[lockTarget_].alive &&
+        (p_.state == PState::Ground || p_.state == PState::Air)) {
+        Vec3 f = enemies_[lockTarget_].pos - p_.pos;
+        f.y = 0;
+        float l = length(f);
+        if (l > 0.3f) {
+            f = f / l;
+            lockDir = f;
+            Vec3 right{-f.z, 0, f.x};
+            // Pure sideways input orbits at the radius Fenna had when she started circling.
+            if (std::fabs(in.moveY) > 0.2f || std::fabs(in.moveX) < 0.2f || strafeR_ <= 0) strafeR_ = l;
+            float hold = std::fabs(in.moveY) > 0.2f ? 0.f : clampf((l - strafeR_) * 1.5f, -0.6f, 0.6f);
+            wish = right * in.moveX + f * (in.moveY + hold);
+        }
+    }
+    const bool strafing = lenXZ(lockDir) > 0.5f;
+    if (!strafing) strafeR_ = 0;
     float mag = std::min(1.f, length(wish));
     if (mag > 0.001f) wish = wish / length(wish);
     bool walk = in.held[BTN_WALK];
     float topSpeed = walk ? fs.walkSpeed : lerp(fs.walkSpeed, fs.runSpeed, saturate((mag - 0.5f) * 2.f));
     if (p_.form == FORM_EMBERCLAW) topSpeed *= stageMul(save_, FORM_EMBERCLAW, 0.08f);
-    float targetSpeed = mag * topSpeed;
+    float targetSpeed = mag * topSpeed * (strafing ? 0.85f : 1.f);
 
     auto setState = [&](PState s) {
         if (p_.state != s) {
@@ -102,6 +121,11 @@ void Game::updatePlayer(float dt, const InputState& in) {
         p_.vel.z += diff.z;
     };
     auto faceWish = [&](float rate) {
+        if (strafing) {
+            float d = wrapAngle(yawOf(lockDir) - p_.yaw);
+            p_.yaw = wrapAngle(p_.yaw + clampf(d, -rate * 1.5f * dt, rate * 1.5f * dt));
+            return;
+        }
         if (mag < 0.1f) return;
         float d = wrapAngle(yawOf(wish) - p_.yaw);
         p_.yaw = wrapAngle(p_.yaw + clampf(d, -rate * dt, rate * dt));

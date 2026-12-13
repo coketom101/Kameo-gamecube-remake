@@ -1217,6 +1217,41 @@ TEST(springhop_coil_leap_reaches_thunder_perch) {
     return ok;
 }
 
+TEST(lock_on_circle_strafe) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    for (size_t i = 1; i < s.g.enemies().size(); ++i) s.g.enemies()[i].alive = false;
+    Enemy& e = s.g.enemies()[0];
+    e.hp = 1000;
+    s.place(e.pos.x, e.pos.z + 6.f, 0);
+    auto hold = [&]() { s.g.enemies()[0].pos = s.g.enemies()[0].home; s.g.enemies()[0].vel = {}; };
+    s.run(4, [&](InputState& in, int i) { in.held[BTN_LOCK] = i < 2; hold(); });
+    Vec3 c = s.g.enemies()[0].pos;
+    Vec3 start = s.g.player().pos - c;
+    float startAng = std::atan2(start.x, start.z);
+    float minR = 100, maxR = 0, worstFacing = 0;
+    s.run(150, [&](InputState& in, int i) {
+        in.moveX = 1;
+        hold();
+        Vec3 d = s.g.player().pos - c;
+        float r = std::sqrt(d.x * d.x + d.z * d.z);
+        minR = std::min(minR, r);
+        maxR = std::max(maxR, r);
+        if (i > 20) {
+            Vec3 toE = c - s.g.player().pos;
+            worstFacing = std::max(worstFacing, std::fabs(wrapAngle(std::atan2(-toE.x, -toE.z) - s.g.player().yaw)));
+        }
+    });
+    Vec3 end = s.g.player().pos - c;
+    float swept = std::fabs(wrapAngle(std::atan2(end.x, end.z) - startAng));
+    std::printf("    strafe: swept %.2f rad, radius %.2f..%.2f, worst facing %.2f\n", swept, minR, maxR, worstFacing);
+    CHECK(swept > 1.0f);              // travelled a good arc round the target
+    CHECK(minR > 4.f && maxR < 8.f);  // without spiralling in or out
+    CHECK(worstFacing < 0.35f);       // and kept facing it
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {
