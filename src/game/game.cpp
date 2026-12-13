@@ -272,6 +272,10 @@ void Game::update(float dt, const InputState& in) {
             for (int k = 0; k < 3; ++k)
                 if (in.pressed[BTN_SLOT1 + k] && save_.slots[k] > 0)
                     transformTo(p_.form == save_.slots[k] ? FORM_HEROINE : Form(save_.slots[k]));
+            if (in.pressed[BTN_COMMAND]) {
+                if (companions_.empty()) showMessage("No companions yet. Capture a weakened creature with the Spirit Lantern.", 3.f);
+                else setCompanionOrder(CompanionOrder((order_ + 1) % ORDER_COUNT));
+            }
             updatePlaying(dt, in);
             break;
     }

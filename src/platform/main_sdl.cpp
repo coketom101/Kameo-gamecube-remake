@@ -192,6 +192,7 @@ int main(int argc, char** argv) {
             held[BTN_SLOT1] = key("slot1") || (!menu && pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT));
             held[BTN_SLOT2] = key("slot2") || pb(SDL_GAMEPAD_BUTTON_NORTH);
             held[BTN_SLOT3] = key("slot3") || (!menu && pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
+            held[BTN_COMMAND] = key("command") || pb(SDL_GAMEPAD_BUTTON_BACK);
         }
         held[BTN_PAUSE] = key("pause") || pb(SDL_GAMEPAD_BUTTON_START);
         held[BTN_CONFIRM] = ks[SDL_SCANCODE_RETURN] || ks[SDL_SCANCODE_KP_ENTER] || pb(SDL_GAMEPAD_BUTTON_SOUTH);

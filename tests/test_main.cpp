@@ -1088,6 +1088,44 @@ TEST(hub_celebrates_returned_heartstones) {
     return ok;
 }
 
+TEST(companion_orders_follow_attack_hold) {
+    bool ok = true;
+    // Attack: even a Passive Thornling charges an enemy 12 m away.
+    {
+        Sim s;
+        s.g.runCommand("god");
+        s.g.runCommand("tame " + std::to_string(int(TEMPER_PASSIVE)));
+        CHECK(s.g.companionOrder() == ORDER_FOLLOW);
+        for (size_t i = 1; i < s.g.enemies().size(); ++i) s.g.enemies()[i].alive = false;
+        Enemy& e = s.g.enemies()[0];
+        s.place(e.pos.x, e.pos.z + 12.f, 0);
+        s.g.companions()[0].pos = s.g.player().pos + Vec3{1, 0, 1};
+        s.run(4, [](InputState& in, int i) { in.held[BTN_COMMAND] = i < 2; });
+        CHECK(s.g.companionOrder() == ORDER_ATTACK);
+        s.run(300, [&](InputState&, int) { s.g.enemies()[0].pos = s.g.enemies()[0].home; s.g.enemies()[0].vel = {}; });
+        float d = length(s.g.companions()[0].pos - s.g.enemies()[0].pos);
+        CHECK(d < 3.f || !s.g.enemies()[0].alive);
+    }
+    // Hold: the Thornling stays put while Fenna walks away, then Follow brings it back.
+    {
+        Sim s;
+        s.g.runCommand("god");
+        s.g.runCommand("tame " + std::to_string(int(TEMPER_BRAVE)));
+        for (Enemy& e : s.g.enemies()) e.alive = false;
+        Vec3 start = s.g.player().pos;
+        s.g.companions()[0].pos = start + Vec3{1, 0, 1};
+        s.g.setCompanionOrder(ORDER_HOLD);
+        CHECK(s.g.lastMessage().find("Hold") != std::string::npos);
+        s.place(start.x + 15.f, start.z, 0);
+        s.run(180);
+        CHECK(length(s.g.companions()[0].pos - start) < 4.f);
+        s.g.setCompanionOrder(ORDER_FOLLOW);
+        s.run(240);
+        CHECK(length(s.g.companions()[0].pos - s.g.player().pos) < 4.f);
+    }
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {

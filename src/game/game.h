@@ -125,6 +125,10 @@ struct Companion {
     int index = 0;  // into SaveData::thornlings
 };
 constexpr int kMaxCompanions = 2;
+// Orders Fenna can give her companions (original reconstruction; 2001 previews describe
+// creatures that "fight alongside" her but no command details are documented).
+enum CompanionOrder { ORDER_FOLLOW = 0, ORDER_ATTACK, ORDER_HOLD, ORDER_COUNT };
+const char* orderName(int o);
 constexpr int kMaxThornlings = 6;
 const char* thornlingStageName(int stage);
 // Companion temperament (documented Aug 2001 concept; original tuning).
@@ -169,6 +173,8 @@ public:
     Boss& boss() { return boss_; }
     Golem& golem() { return golem_; }
     std::vector<Companion>& companions() { return companions_; }
+    CompanionOrder companionOrder() const { return order_; }
+    void setCompanionOrder(CompanionOrder o);
     const CaptureState& capture() const { return capture_; }
     SaveData& save() { return save_; }
     void startNewGame();
@@ -266,6 +272,8 @@ private:
     std::vector<Cage> cages_;
     Boss boss_;
     std::vector<Companion> companions_;
+    CompanionOrder order_ = ORDER_FOLLOW;
+    Vec3 holdPos_{};
     SaveData save_;
     Mode mode_ = Mode::Title;
     int menuIndex_ = 0;

@@ -311,6 +311,15 @@ void Game::renderHud(Rasterizer& r) {
             drawPanel(r, sx, sy, lw, 11 * sc, active ? 0.95f : 0.55f);
             drawText(r, sx + 3 * sc, sy + 2 * sc, label, active ? kGold : (f > 0 ? kWhite : kDim), sc);
         }
+        // companion order, just above the slots
+        if (!companions_.empty()) {
+            auto it = settings_.keys.find("command");
+            std::string label = (it != settings_.keys.end() ? it->second : "?") + " ALLIES: " + orderName(order_);
+            int lw = textWidth(label, sc) + 6 * sc;
+            int ox = r.width() - 8 * sc - lw;
+            drawPanel(r, ox, sy - 13 * sc, lw, 11 * sc, 0.55f);
+            drawText(r, ox + 3 * sc, sy - 11 * sc, label, order_ == ORDER_FOLLOW ? kWhite : kGold, sc);
+        }
     }
     // mote counter
     std::string mc = "* " + std::to_string(motesCollected()) + "/" + std::to_string(world_.motes.size());

@@ -10,7 +10,8 @@ void Settings::setDefaultKeys() {
             {"jump", "Space"},     {"attack", "J"},      {"special", "K"},       {"dodge", "L"},
             {"lock_on", "F"},      {"wheel", "Q"},       {"walk", "Left Ctrl"},  {"pause", "Escape"},
             {"console", "F1"},     {"cam_left", "Left"}, {"cam_right", "Right"}, {"cam_up", "Up"},
-            {"cam_down", "Down"},  {"slot1", "Z"},      {"slot2", "X"},         {"slot3", "C"}};
+            {"cam_down", "Down"},  {"slot1", "Z"},      {"slot2", "X"},         {"slot3", "C"},
+            {"command", "V"}};
 }
 
 bool Settings::load(const std::string& path) {

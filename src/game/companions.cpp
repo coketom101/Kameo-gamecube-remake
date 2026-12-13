@@ -150,6 +150,22 @@ void Game::renderCapture(Rasterizer& r) {
     r.fillRect(w / 4, h - 13 * sc, int(w / 2 * c.hold / CaptureState::kHoldNeeded), 3 * sc, {1, 0.9f, 0.4f});
 }
 
+const char* orderName(int o) {
+    static const char* names[ORDER_COUNT] = {"Follow", "Attack", "Hold"};
+    return o >= 0 && o < ORDER_COUNT ? names[o] : "?";
+}
+
+void Game::setCompanionOrder(CompanionOrder o) {
+    order_ = o;
+    holdPos_ = p_.pos;
+    static const char* lines[ORDER_COUNT] = {"Companions: Follow me!", "Companions: Attack!",
+                                             "Companions: Hold this spot!"};
+    showMessage(lines[o], 2.f);
+    synth_.play(Sfx::MenuSelect);
+    for (Companion& c : companions_) burst(c.pos + Vec3{0, 1.2f, 0}, {1, 0.9f, 0.4f}, 8, 2.f, 0.3f, 0.5f);
+    logf("companion order -> %s", orderName(o));
+}
+
 void Game::spawnCompanions() {
     std::vector<Companion> next;
     for (int i = 0; i < int(save_.thornlings.size()) && i < kMaxCompanions; ++i) {
@@ -174,21 +190,34 @@ void Game::updateCompanions(float dt) {
         CreatureProgress& prog = save_.thornlings[c.index];
         int temper = c.index < int(save_.tempers.size()) ? save_.tempers[c.index] : TEMPER_BRAVE;
         // Temperament sets how far from Fenna it will pick a fight (Passive only defends her).
+        // The order changes where it looks for a fight: Attack widens the range (and follows
+        // Fenna's lock-on), Hold only defends its own patch.
         const float engage[TEMPER_COUNT] = {10.f, 14.f, 6.f, 3.f};
         Enemy* target = nullptr;
+        Vec3 centre = p_.pos;
         float best = engage[temper];
+        if (order_ == ORDER_ATTACK) best = std::max(18.f, best * 1.8f);
+        if (order_ == ORDER_HOLD) { centre = c.pos; best = 3.5f; }
+        if (order_ == ORDER_ATTACK && lockTarget_ >= 0 && lockTarget_ < int(enemies_.size()) &&
+            enemies_[lockTarget_].alive && length(enemies_[lockTarget_].pos - p_.pos) < 25.f)
+            target = &enemies_[lockTarget_];
         for (Enemy& e : enemies_) {
-            if (!e.alive) continue;
-            float d = length(e.pos - p_.pos);
+            if (target || !e.alive) continue;
+            float d = length(e.pos - centre);
             if (d < best) { best = d; target = &e; }
         }
-        // Timid companions back off to Fenna once hurt enemies get close to them.
-        if (target && temper == TEMPER_TIMID && target->hp > 2.f && length(target->pos - c.pos) < 2.f) target = nullptr;
+        // Timid companions back off once healthy enemies get close (unless ordered to attack).
+        if (target && order_ != ORDER_ATTACK && temper == TEMPER_TIMID && target->hp > 2.f &&
+            length(target->pos - c.pos) < 2.f)
+            target = nullptr;
         Vec3 goal;
         float speed;
         if (target) {
             goal = target->pos;
             speed = 5.5f + 0.5f * prog.stage();
+        } else if (order_ == ORDER_HOLD) {
+            goal = holdPos_ + Vec3{ci == 0 ? -1.2f : 1.2f, 0, 0};
+            speed = 5.f;
         } else {
             Vec3 back{std::sin(p_.yaw), 0, std::cos(p_.yaw)};
             Vec3 side{std::cos(p_.yaw), 0, -std::sin(p_.yaw)};
@@ -208,7 +237,7 @@ void Game::updateCompanions(float dt) {
         if (world_.inWater(c.pos.x, c.pos.z)) g = std::max(g, world_.waterLevel() - 0.4f);  // paddle on the surface
         if (c.pos.y <= g) { c.pos.y = g; c.vel.y = 0; }
         if (lenXZ(c.vel) > 0.3f) c.yaw = std::atan2(-c.vel.x, -c.vel.z);
-        if (length(c.pos - p_.pos) > 25.f) {  // fell behind: hop back
+        if (length(c.pos - p_.pos) > (order_ == ORDER_HOLD ? 60.f : 25.f)) {  // fell behind: hop back
             c.pos = p_.pos + Vec3{0, 0.5f, 0};
             c.vel = {};
         }
