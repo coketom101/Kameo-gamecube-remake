@@ -20,6 +20,9 @@ void Game::applyPresentation() {
     models_ = ModelBank{};
     models_.build();
     gMeshDetail = 1;
+    int imported = models_.loadOverrides(assetDir + "/models");
+    for (const auto& l : models_.overrideLog) logf("models: %s", l.c_str());
+    if (imported) logf("models: %d imported model(s) replace built-in art", imported);
     logf("presentation: %s", settings_.presentationName());
 }
 
@@ -164,7 +167,7 @@ void Game::update(float dt, const InputState& in) {
                 // six sectors clockwise from "up"
                 float a = std::atan2(in.moveX, in.moveY);
                 if (a < 0) a += 2 * kPi;
-                const float sw = 2 * kPi / FORM_COUNT;
+                const float sw = 2 * kPi / float(FORM_COUNT);
                 int sector = int((a + sw / 2) / sw) % FORM_COUNT;
                 wheelChoice_ = sector;  // sector order matches Form order
             }
@@ -643,7 +646,12 @@ std::string Game::runCommand(const std::string& cmd) {
     std::stringstream ss(cmd);
     std::string c;
     ss >> c;
-    if (c == "help") return "help god giveall form N tp X Y Z heal xp N kill pos save load tame";
+    if (c == "help") return "help god giveall form N tp X Y Z heal xp N kill pos save load tame reloadmodels";
+    if (c == "reloadmodels") {
+        int n = models_.loadOverrides(assetDir + "/models");
+        for (const auto& l : models_.overrideLog) logf("models: %s", l.c_str());
+        return std::to_string(n) + " imported model(s) loaded";
+    }
     if (c == "tame") { save_.thornlings.push_back({}); spawnCompanions(); return "thornling added"; }
     if (c == "god") { god_ = !god_; return god_ ? "god mode on" : "god mode off"; }
     if (c == "giveall") {

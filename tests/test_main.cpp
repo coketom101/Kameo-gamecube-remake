@@ -1,12 +1,14 @@
 // Headless unit and gameplay tests. Run via `ctest` or directly.
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <vector>
 
 #include "audio/synth.h"
 #include "game/game.h"
+#include "render/modelimport.h"
 #include "render/raster.h"
 
 using namespace k64;
@@ -766,6 +768,112 @@ TEST(caverns_magmaback_chain) {
     s.place(-38, -37, 0);
     s.run(90, [](InputState& in, int) { in.moveY = 0.6f; });
     CHECK(s.g.save().cavernHeartstone);
+    return ok;
+}
+
+// ---------------- Model import pipeline ----------------
+static std::string samplePath(const char* f) { return std::string(K64_SOURCE_DIR) + "/assets/models/samples/" + f; }
+
+static float maxAbsX(const std::vector<Mesh>& ms, float minY) {
+    float best = 0;
+    for (const Mesh& m : ms)
+        for (const Vertex& v : m.verts)
+            if (v.p.y > minY) best = std::max(best, std::fabs(v.p.x));
+    return best;
+}
+
+TEST(gltf_import_skinned_sample) {
+    bool ok = true;
+    ImportedModel m;
+    std::string err;
+    CHECK(loadModel(samplePath("sprout_sample.gltf"), m, &err));
+    CHECK(m.triangleCount() == 32);
+    CHECK(m.joints.size() == 2);
+    CHECK(m.textures.size() == 1 && m.textures[0].w == 64 && m.textures[0].h == 64);
+    CHECK(m.findClip("IDLE") == 0 && m.findClip("run") == 1 && m.findClip("swim") == -1);
+    CHECK(std::fabs(m.clips[0].duration - 2.f) < 1e-4f);
+    CHECK(m.boundsMax.y > 1.7f && m.boundsMin.y > -0.01f);
+    // Bind pose: bulb sits straight above the root.
+    std::vector<Mat4> g;
+    std::vector<Mesh> meshes;
+    m.pose(-1, 0, g);
+    m.buildMeshes(g, 0, meshes);
+    CHECK(maxAbsX(meshes, 1.6f) < 0.05f);
+    // "idle" at t = 0.5 s sways the top joint 0.35 rad around Z: the bulb moves sideways,
+    // the base ring (joint 0 only) stays put.
+    m.pose(0, 0.5f, g);
+    m.buildMeshes(g, 0, meshes);
+    CHECK(maxAbsX(meshes, 1.6f) > 0.35f);  // expected sin(0.35) * 1.15 = 0.39
+    bool baseStill = true;
+    for (const Vertex& v : meshes[0].verts)
+        if (v.p.y < 0.01f && std::fabs(std::sqrt(v.p.x * v.p.x + v.p.z * v.p.z) - 0.18f) > 1e-3f) baseStill = false;
+    CHECK(baseStill);
+    // Looping: t = 2.5 s matches t = 0.5 s.
+    std::vector<Mesh> again;
+    m.pose(0, 2.5f, g);
+    m.buildMeshes(g, 0, again);
+    CHECK(std::fabs(maxAbsX(again, 1.6f) - maxAbsX(meshes, 1.6f)) < 1e-3f);
+    // Renders without error and draws its triangles.
+    Rasterizer r;
+    r.resize(64, 64);
+    r.proj = Mat4::perspective(1.f, 1.f, 0.1f, 50.f);
+    r.view = Mat4::lookAt({0, 1, 4}, {0, 1, 0}, {0, 1, 0});
+    r.clearSky({0, 0, 0}, {0, 0, 0}, {0, 0, 0});
+    DrawParams dp;
+    dp.dynamicLight = true;
+    m.draw(r, Mat4::identity(), 0, 0.3f, 0, dp);
+    CHECK(r.trianglesDrawn > 10);
+    CHECK(checkBudget(m, budgetFor("creature")).empty());
+    return ok;
+}
+
+TEST(obj_import_and_budget_check) {
+    bool ok = true;
+    ImportedModel m;
+    std::string err;
+    CHECK(loadModel(samplePath("crate_sample.obj"), m, &err));
+    CHECK(m.triangleCount() == 12);
+    CHECK(m.prims.size() == 1 && std::fabs(m.prims[0].baseColor.x - 0.8f) < 1e-4f);
+    CHECK(std::fabs(m.boundsMax.y - 1.f) < 1e-4f);
+    ModelBudget tiny;
+    tiny.maxTriangles = 10;
+    auto w = checkBudget(m, tiny);
+    CHECK(w.size() == 1 && w[0].find("triangles") != std::string::npos);
+    CHECK(!loadModel(samplePath("missing.glb"), m, &err));
+    CHECK(!loadModel(samplePath("crate_sample.mtl"), m, &err) && err.find("unsupported") != std::string::npos);
+    return ok;
+}
+
+TEST(imported_model_overrides_builtin) {
+    bool ok = true;
+    namespace fs = std::filesystem;
+    fs::path dir = fs::temp_directory_path() / "k64_assets_test";
+    fs::create_directories(dir / "models");
+    fs::copy_file(samplePath("sprout_sample.gltf"), dir / "models" / "mote.gltf", fs::copy_options::overwrite_existing);
+    std::ofstream(dir / "models" / "cage.obj") << "this is not a valid model\n";
+    Settings st;
+    st.setDefaultKeys();
+    Game g(st);
+    g.saveDir = fs::temp_directory_path().string();
+    g.assetDir = dir.string();
+    g.init();
+    CHECK(g.models().hasOverride(MDL_MOTE));
+    CHECK(!g.models().hasOverride(MDL_CAGE));   // bad file: built-in art stays
+    CHECK(!g.models().hasOverride(MDL_FENNA));
+    bool logged = false;
+    for (const auto& l : g.models().overrideLog) logged |= l.rfind("FAILED", 0) == 0;
+    CHECK(logged);
+    // the scene still renders with the imported model in it
+    g.startNewGame();
+    g.setMode(Mode::Playing);
+    Rasterizer r;
+    r.resize(160, 120);
+    g.render(r);
+    CHECK(r.trianglesDrawn > 100);
+    fs::remove(dir / "models" / "mote.gltf");
+    CHECK(g.runCommand("reloadmodels").rfind("0 imported", 0) == 0);
+    CHECK(!g.models().hasOverride(MDL_MOTE));
+    fs::remove_all(dir);
     return ok;
 }
 

@@ -1,9 +1,12 @@
 // Hierarchical low-poly character models built from primitives, with procedural
 // animation. All designs are original placeholder art for the reconstruction.
 #pragma once
+#include <memory>
+#include <string>
 #include <vector>
 
 #include "render/raster.h"
+#include "render/modelimport.h"
 #include "render/textures.h"
 
 namespace k64 {
@@ -39,8 +42,17 @@ public:
     void draw(Rasterizer& r, const TextureBank& tex, ModelId id, const Mat4& root, const AnimState& a,
               const Vec3& tint = {1, 1, 1}) const;
 
+    // Imported art: assets/models/<name>.glb|.gltf|.obj replaces the built-in model
+    // with that name (see MODELING_GUIDE.md). Returns the number of models loaded.
+    int loadOverrides(const std::string& dir);
+    bool hasOverride(ModelId id) const { return bool(overrides_[id]); }
+    static const char* fileName(ModelId id);
+    std::vector<std::string> overrideLog;  // one line per file tried
+
 private:
     Model models_[MDL_COUNT];
+    std::shared_ptr<ImportedModel> overrides_[MDL_COUNT];
+    void drawImported(Rasterizer& r, ModelId id, const Mat4& root, const AnimState& a, const Vec3& tint) const;
 };
 
 }  // namespace k64

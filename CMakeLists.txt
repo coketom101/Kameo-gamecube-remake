@@ -19,6 +19,7 @@ add_library(k64core STATIC
   src/render/textures.cpp
   src/render/meshbuild.cpp
   src/render/font.cpp
+  src/render/modelimport.cpp
   src/audio/synth.cpp
   src/game/creatures.cpp
   src/game/settings.cpp
@@ -30,9 +31,14 @@ add_library(k64core STATIC
   src/game/boss.cpp
   src/game/companions.cpp
   src/game/menus.cpp
-    src/game/regions.cpp
+  src/game/regions.cpp
 )
 target_include_directories(k64core PUBLIC src)
+# Vendored single-header libraries (cgltf: MIT, stb_image: MIT/public domain). See third_party/README.md.
+target_include_directories(k64core PRIVATE third_party)
+if(NOT MSVC)
+  set_source_files_properties(src/render/modelimport.cpp PROPERTIES COMPILE_OPTIONS "-Wno-missing-field-initializers;-Wno-unused-function;-Wno-sign-compare")
+endif()
 if(MSVC)
   target_compile_options(k64core PRIVATE /W3 /fp:fast)
 else()
@@ -78,12 +84,16 @@ if(K64_BUILD_TESTS)
   enable_testing()
   add_executable(k64_tests tests/test_main.cpp)
   target_link_libraries(k64_tests PRIVATE k64core)
+  target_compile_definitions(k64_tests PRIVATE K64_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
   add_test(NAME k64_tests COMMAND k64_tests)
 
   add_executable(k64_shots tools/shots.cpp)
   target_link_libraries(k64_shots PRIVATE k64core)
+  add_executable(k64_modelcheck tools/modelcheck.cpp)
+  target_link_libraries(k64_modelcheck PRIVATE k64core)
   if(MINGW)
     target_link_options(k64_tests PRIVATE -static -static-libgcc -static-libstdc++)
     target_link_options(k64_shots PRIVATE -static -static-libgcc -static-libstdc++)
+    target_link_options(k64_modelcheck PRIVATE -static -static-libgcc -static-libstdc++)
   endif()
 endif()

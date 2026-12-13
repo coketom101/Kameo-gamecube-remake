@@ -350,7 +350,7 @@ void Game::renderWheel(Rasterizer& r) {
     r.fillRect(0, 0, r.width(), r.height(), {0.05f, 0.0f, 0.15f}, 0.35f);
     for (int i = 0; i < FORM_COUNT; ++i) {
         Form f = Form(i);
-        float ang = i * 2 * kPi / FORM_COUNT;
+        float ang = i * 2 * kPi / float(FORM_COUNT);
         int px = cx + int(std::sin(ang) * 70 * sc), py = cy - int(std::cos(ang) * 50 * sc);
         bool sel = wheelChoice_ == f;
         bool ok = save_.unlocked[f];

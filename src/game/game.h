@@ -144,6 +144,8 @@ public:
     bool loadFromSlot(int slot);
     std::string savePath(int slot) const;
     std::string saveDir = ".";
+    std::string assetDir = "assets";  // imported models live in <assetDir>/models
+    ModelBank& models() { return models_; }
     bool consoleOpen = false;
     bool settingsDirty = false;  // frontend saves settings.ini when set
     std::vector<std::pair<std::string, std::string>> settingsRows() const;

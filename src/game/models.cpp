@@ -1,5 +1,7 @@
 #include "game/models.h"
 
+#include <cstdio>
+
 #include "render/meshbuild.h"
 
 namespace k64 {
@@ -313,8 +315,91 @@ void ModelBank::build() {
     buildMagmaback(models_[MDL_MAGMABACK]);
 }
 
+const char* ModelBank::fileName(ModelId id) {
+    static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback"};
+    return kNames[id];
+}
+
+int ModelBank::loadOverrides(const std::string& dir) {
+    int n = 0;
+    overrideLog.clear();
+    for (int i = 0; i < MDL_COUNT; ++i) {
+        overrides_[i].reset();
+        for (const char* ext : {".glb", ".gltf", ".obj"}) {
+            std::string path = dir + "/" + fileName(ModelId(i)) + ext;
+            if (FILE* f = std::fopen(path.c_str(), "rb")) std::fclose(f);
+            else continue;
+            auto m = std::make_shared<ImportedModel>();
+            std::string err;
+            if (loadModel(path, *m, &err)) {
+                overrideLog.push_back("loaded " + path + " (" + std::to_string(m->triangleCount()) + " tris, " +
+                                      std::to_string(m->clips.size()) + " clips)");
+                overrides_[i] = m;
+                ++n;
+            } else {
+                overrideLog.push_back("FAILED " + path + ": " + err);
+            }
+            break;
+        }
+    }
+    return n;
+}
+
+// Clip names an imported model can provide (first match wins).
+static int pickClip(const ImportedModel& m, const AnimState& a, float& t) {
+    auto first = [&](std::initializer_list<const char*> names) {
+        for (const char* n : names) {
+            int c = m.findClip(n);
+            if (c >= 0) return c;
+        }
+        return -1;
+    };
+    t = a.time;
+    if (a.specialT >= 0) {
+        int c = first({"special"});
+        if (c >= 0) { t = std::min(a.specialT, 0.999f) * m.clips[c].duration; return c; }
+    }
+    if (a.attackT >= 0) {
+        int c = first({"attack"});
+        if (c >= 0) { t = std::min(a.attackT, 0.999f) * m.clips[c].duration; return c; }
+    }
+    int c = -1;
+    switch (a.mode) {
+        case AnimMode::Air: c = first({"jump", "fall"}); break;
+        case AnimMode::Glide: c = first({"glide", "jump"}); break;
+        case AnimMode::Swim: c = first({"swim"}); break;
+        case AnimMode::Climb: c = first({"climb"}); break;
+        case AnimMode::Dodge: c = first({"dodge", "roll"}); break;
+        case AnimMode::Charge: c = first({"charge", "run"}); break;
+        case AnimMode::Hurt: c = first({"hurt"}); break;
+        default: break;
+    }
+    if (c < 0 && a.speed01 > 0.6f) c = first({"run", "walk"});
+    if (c < 0 && a.speed01 > 0.1f) c = first({"walk", "run"});
+    if (c < 0) c = first({"idle"});
+    return c;  // -1 = bind pose
+}
+
+void ModelBank::drawImported(Rasterizer& r, ModelId id, const Mat4& root, const AnimState& a, const Vec3& tint) const {
+    const ImportedModel& m = *overrides_[id];
+    float t;
+    int clip = pickClip(m, a, t);
+    bool creature = id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN || id == MDL_THORNROOT ||
+                    id == MDL_GALECREST || id == MDL_MAGMABACK;
+    float s = creature ? 0.8f + 0.2f * a.stage : 1.f;
+    DrawParams dp;
+    dp.dynamicLight = true;
+    dp.tint = a.flash > 0 ? lerp(tint, Vec3{3, 3, 3}, a.flash) : tint;
+    m.draw(r, root * Mat4::scale({s, s, s}), clip, t, a.stage, dp);
+}
+
 void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& root, const AnimState& a,
                      const Vec3& tint) const {
+    if (overrides_[id]) {
+        drawImported(r, id, root, a, tint);
+        return;
+    }
     const Model& m = models_[id];
     std::vector<Mat4> local(m.parts.size(), Mat4::identity());
     const float t = a.time;

@@ -93,6 +93,7 @@ int main(int argc, char** argv) {
 
     Game game(settings);
     game.saveDir = app.prefPath.substr(0, app.prefPath.size() - 1);
+    if (const char* base = SDL_GetBasePath()) game.assetDir = std::string(base) + "assets";
     game.init();
 
     SDL_AudioSpec spec{SDL_AUDIO_F32, 2, 44100};
