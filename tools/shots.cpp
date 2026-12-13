@@ -140,5 +140,20 @@ int main(int argc, char** argv) {
     g.setMode(Mode::Wheel);
     shot("22_wheel7", 640, 480, false);
     g.setMode(Mode::Playing);
+    g.enterRegion(REGION_GLADE, -1);
+    g.transformTo(FORM_HEROINE);
+    {
+        Enemy& e = g.enemies()[0];
+        e.hp = 1.f;
+        Player& p = g.player();
+        p.pos = {e.pos.x, e.pos.y, e.pos.z + 4.f};
+        p.yaw = 0;
+        g.setCameraYaw(0);
+        p.magic = 100;
+        step(g, 2);
+        step(g, 40, 0, false, true);
+        step(g, 20);
+        shot("23_capture_vortex", 640, 480, false);
+    }
     return 0;
 }

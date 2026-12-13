@@ -160,6 +160,9 @@ void Game::update(float dt, const InputState& in) {
             }
             if (mode_ == Mode::Complete) updateParticles(dt);
             break;
+        case Mode::Capture:
+            updateCapture(dt, in);
+            break;
         case Mode::Wheel: {
             // Transformation wheel: time slows to a crawl while choosing.
             float slow = dt * 0.15f;

@@ -476,6 +476,34 @@ TEST(heartstone_sealed_until_boss) {
     return ok;
 }
 
+// Push the bubble toward the vortex heart until the capture resolves.
+static void steerCapture(Sim& s, int maxFrames = 600) {
+    for (int i = 0; i < maxFrames && s.g.mode() == Mode::Capture; ++i)
+        s.run(1, [&](InputState& in, int) {
+            const CaptureState& c = s.g.capture();
+            float d = std::sqrt(c.bx * c.bx + c.by * c.by);
+            if (d > 0.02f) { in.moveX = -c.bx / d; in.moveY = -c.by / d; }
+        });
+}
+
+TEST(capture_vortex_fails_without_steering) {
+    bool ok = true;
+    Sim s;
+    Enemy& e = s.g.enemies()[0];
+    e.hp = 1.f;
+    s.place(e.pos.x, e.pos.z + 4.f, 0);
+    s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.mode() == Mode::Capture);
+    float w = s.g.enemies()[0].pos.x;
+    s.run(int(CaptureState::kTimeLimit * 60) + 30);  // hands off: the creature breaks free
+    CHECK(s.g.mode() == Mode::Playing);
+    CHECK(s.g.save().thornlings.empty());
+    CHECK(s.g.enemies()[0].alive);
+    CHECK(std::fabs(s.g.enemies()[0].pos.x - w) < 3.f);  // world was frozen during the vortex
+    CHECK(s.g.lastMessage().find("broke free") != std::string::npos);
+    return ok;
+}
+
 TEST(capture_requires_weakening) {
     bool ok = true;
     Sim s;
@@ -490,6 +518,9 @@ TEST(capture_requires_weakening) {
     s.place(e2.pos.x, e2.pos.z + 4.f, 0);
     s.g.player().magic = 100;
     s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.mode() == Mode::Capture);  // the vortex minigame opens
+    steerCapture(s);
+    CHECK(s.g.mode() == Mode::Playing);
     CHECK(s.g.save().thornlings.size() == 1);
     CHECK(!s.g.enemies()[0].alive);
     CHECK(s.g.companions().size() == 1);

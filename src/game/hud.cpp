@@ -216,6 +216,7 @@ void Game::render(Rasterizer& r) {
         case Mode::Title: renderTitle(r); break;
         case Mode::Paused: renderHud(r); renderPause(r); break;
         case Mode::Wheel: renderHud(r); renderWheel(r); break;
+        case Mode::Capture: renderCapture(r); break;
         case Mode::Complete: renderHud(r); renderPause(r); break;
         case Mode::Collection: renderHud(r); renderCollection(r); break;
         case Mode::Settings:

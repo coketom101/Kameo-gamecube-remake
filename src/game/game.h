@@ -89,7 +89,17 @@ struct Boss {
     int alive() const { int n = 0; for (auto& b : bulbs) n += !b.destroyed; return n; }
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture };
+
+// Capture vortex minigame (documented E3 2001 mechanic, original presentation):
+// steer the lantern bubble into the vortex's heart while the creature tugs it away.
+struct CaptureState {
+    int enemy = -1;
+    float bx = 0, by = 0;      // bubble position, vortex radius = 1
+    float tugAngle = 0, tugT = 0, strength = 0.5f;
+    float time = 0, hold = 0;
+    static constexpr float kTimeLimit = 7.f, kHoldNeeded = 0.6f, kHeart = 0.16f, kEscape = 1.15f;
+};
 
 // A captured, tamed creature fighting alongside Fenna (GameCube-era companion concept).
 struct Companion {
@@ -132,6 +142,7 @@ public:
     std::vector<Cage>& cages() { return cages_; }
     Boss& boss() { return boss_; }
     std::vector<Companion>& companions() { return companions_; }
+    const CaptureState& capture() const { return capture_; }
     SaveData& save() { return save_; }
     void startNewGame();
     void enterRegion(int region, int arrival);  // arrival < 0: region spawn point
@@ -171,6 +182,10 @@ private:
     void updateCompanions(float dt);
     void spawnCompanions();
     bool tryCapture(Enemy& e);
+    void updateCapture(float dt, const InputState& in);
+    void finishCapture(bool success);
+    void renderCapture(Rasterizer& r);
+    CaptureState capture_;
     void renderCollection(Rasterizer& r);
     void updateSettingsMenu(const InputState& in);
     void renderSettings(Rasterizer& r);
