@@ -1,0 +1,352 @@
+#include "game/models.h"
+
+#include "render/meshbuild.h"
+
+namespace k64 {
+namespace {
+
+// Helpers producing parts in local space.
+Prim col(const Vec3& c, const Mat4& xf = Mat4::identity()) {
+    Prim p;
+    p.color = c;
+    p.xf = xf;
+    p.uvScale = 0;
+    return p;
+}
+Mat4 T(float x, float y, float z) { return Mat4::translate({x, y, z}); }
+Mat4 S(float x, float y, float z) { return Mat4::scale({x, y, z}); }
+
+int addPart(Model& m, const Vec3& pivot, int parent, int minStage = 0) {
+    Part p;
+    p.pivot = pivot;
+    p.parent = parent;
+    p.minStage = minStage;
+    m.parts.push_back(std::move(p));
+    return int(m.parts.size()) - 1;
+}
+
+// ---------------- Fenna (heroine) ----------------
+enum { F_HIPS, F_TORSO, F_HEAD, F_ARM_L, F_ARM_R, F_LEG_L, F_LEG_R, F_WING_L, F_WING_R, F_SKIRT };
+void buildFenna(Model& m) {
+    const Vec3 skin{1.0f, 0.82f, 0.68f}, tunic{0.30f, 0.62f, 0.92f}, trim{0.98f, 0.70f, 0.25f};
+    const Vec3 hair{0.85f, 0.38f, 0.16f}, boots{0.45f, 0.28f, 0.18f}, wing{0.75f, 0.95f, 0.9f};
+    addPart(m, {0, 0.72f, 0}, -1);         // hips
+    addPart(m, {0, 0.08f, 0}, F_HIPS);     // torso
+    addPart(m, {0, 0.52f, 0}, F_TORSO);    // head
+    addPart(m, {-0.22f, 0.42f, 0}, F_TORSO);
+    addPart(m, {0.22f, 0.42f, 0}, F_TORSO);
+    addPart(m, {-0.1f, 0, 0}, F_HIPS);
+    addPart(m, {0.1f, 0, 0}, F_HIPS);
+    addPart(m, {-0.06f, 0.36f, 0.12f}, F_TORSO);
+    addPart(m, {0.06f, 0.36f, 0.12f}, F_TORSO);
+    addPart(m, {0, 0.05f, 0}, F_HIPS);
+    addCylinder(m.parts[F_TORSO].mesh, 0.17f, 0.21f, 0.46f, 6, col(tunic));
+    addBox(m.parts[F_TORSO].mesh, {0.22f, 0.03f, 0.13f}, col(trim, T(0, 0.02f, 0)));
+    addSphere(m.parts[F_HEAD].mesh, 0.25f, 7, 5, col(skin, T(0, 0.2f, 0)));
+    // copper bob haircut + leaf sprig
+    addSphere(m.parts[F_HEAD].mesh, 0.28f, 7, 4, col(hair, T(0, 0.27f, 0.04f) * S(1.05f, 0.85f, 1.05f)));
+    addCylinder(m.parts[F_HEAD].mesh, 0.05f, 0.0f, 0.35f, 4, col({0.3f, 0.8f, 0.3f}, T(0.08f, 0.48f, 0.05f) * Mat4::rotateZ(-0.5f)));
+    // eyes (front is -Z)
+    addSphere(m.parts[F_HEAD].mesh, 0.045f, 4, 3, col({0.1f, 0.15f, 0.35f}, T(-0.09f, 0.2f, -0.22f)));
+    addSphere(m.parts[F_HEAD].mesh, 0.045f, 4, 3, col({0.1f, 0.15f, 0.35f}, T(0.09f, 0.2f, -0.22f)));
+    for (int side = 0; side < 2; ++side) {
+        Mesh& arm = m.parts[F_ARM_L + side].mesh;
+        addCylinder(arm, 0.06f, 0.07f, 0.42f, 5, col(skin, Mat4::rotateX(kPi)));
+        addSphere(arm, 0.08f, 4, 3, col(trim, T(0, -0.44f, 0)));
+        Mesh& leg = m.parts[F_LEG_L + side].mesh;
+        addCylinder(leg, 0.075f, 0.08f, 0.5f, 5, col(skin, Mat4::rotateX(kPi)));
+        addBox(leg, {0.09f, 0.1f, 0.14f}, col(boots, T(0, -0.62f, -0.03f)));
+        // dragonfly-style twin wings (original design)
+        Mesh& w = m.parts[F_WING_L + side].mesh;
+        float sx = side == 0 ? -1.f : 1.f;
+        Prim wp = col(wing);
+        wp.alpha = 0.7f;
+        addFin(w, {0, 0, 0}, {sx * 0.9f, 0.35f, 0.05f}, {sx * 0.75f, 0.12f, 0.08f}, wp);
+        addFin(w, {0, -0.05f, 0}, {sx * 0.7f, -0.3f, 0.05f}, {sx * 0.55f, -0.12f, 0.08f}, wp);
+    }
+    addCylinder(m.parts[F_SKIRT].mesh, 0.32f, 0.18f, 0.26f, 7, col(tunic * 0.85f, T(0, -0.22f, 0)), false);
+}
+
+// ---------------- Stonehorn ----------------
+enum { S_BODY, S_HEAD, S_LEG0, S_LEG1, S_LEG2, S_LEG3, S_TAIL, S_PLATES1, S_PLATES2 };
+void buildStonehorn(Model& m) {
+    const Vec3 hide{0.55f, 0.50f, 0.45f}, belly{0.75f, 0.68f, 0.55f}, horn{0.95f, 0.9f, 0.75f}, moss{0.35f, 0.6f, 0.25f};
+    addPart(m, {0, 0.95f, 0}, -1);
+    addPart(m, {0, 0.15f, -0.85f}, S_BODY);
+    const float lx[4] = {-0.45f, 0.45f, -0.45f, 0.45f}, lz[4] = {-0.55f, -0.55f, 0.55f, 0.55f};
+    for (int i = 0; i < 4; ++i) addPart(m, {lx[i], -0.2f, lz[i]}, S_BODY);
+    addPart(m, {0, 0.1f, 0.85f}, S_BODY);
+    addPart(m, {0, 0.45f, 0}, S_BODY, 1);
+    addPart(m, {0, 0.55f, 0}, S_BODY, 2);
+    addBox(m.parts[S_BODY].mesh, {0.6f, 0.45f, 0.85f}, col(hide));
+    addBox(m.parts[S_BODY].mesh, {0.5f, 0.1f, 0.7f}, col(belly, T(0, -0.42f, 0)));
+    addBox(m.parts[S_HEAD].mesh, {0.38f, 0.33f, 0.4f}, col(hide, T(0, 0, -0.2f)));
+    addCylinder(m.parts[S_HEAD].mesh, 0.16f, 0.0f, 0.65f, 5, col(horn, T(0, 0.1f, -0.55f) * Mat4::rotateX(-1.2f)));
+    addSphere(m.parts[S_HEAD].mesh, 0.06f, 4, 3, col({0.95f, 0.75f, 0.2f}, T(-0.25f, 0.12f, -0.45f)));
+    addSphere(m.parts[S_HEAD].mesh, 0.06f, 4, 3, col({0.95f, 0.75f, 0.2f}, T(0.25f, 0.12f, -0.45f)));
+    for (int i = 0; i < 4; ++i) {
+        addBox(m.parts[S_LEG0 + i].mesh, {0.17f, 0.4f, 0.17f}, col(hide * 0.85f, T(0, -0.3f, 0)));
+        addBox(m.parts[S_LEG0 + i].mesh, {0.2f, 0.08f, 0.22f}, col(horn * 0.7f, T(0, -0.68f, -0.03f)));
+    }
+    addCylinder(m.parts[S_TAIL].mesh, 0.1f, 0.03f, 0.6f, 4, col(hide, Mat4::rotateX(1.9f)));
+    // evolution: mossy rock plates, then crystal ridge
+    for (int i = 0; i < 3; ++i)
+        addBox(m.parts[S_PLATES1].mesh, {0.32f, 0.12f, 0.2f}, col(moss, T(0, 0, -0.5f + i * 0.5f) * Mat4::rotateX(0.2f)));
+    for (int i = 0; i < 3; ++i)
+        addCylinder(m.parts[S_PLATES2].mesh, 0.16f, 0.0f, 0.55f, 4, col({0.6f, 0.75f, 1.0f}, T(0, 0, -0.5f + i * 0.5f)));
+}
+
+// ---------------- Emberclaw ----------------
+enum { E_BODY, E_HEAD, E_LEG0, E_LEG1, E_LEG2, E_LEG3, E_TAIL, E_MANE1, E_MANE2 };
+void buildEmberclaw(Model& m) {
+    const Vec3 fur{0.92f, 0.35f, 0.12f}, dark{0.45f, 0.12f, 0.08f}, bright{1.0f, 0.82f, 0.3f};
+    addPart(m, {0, 0.7f, 0}, -1);
+    addPart(m, {0, 0.2f, -0.6f}, E_BODY);
+    const float lx[4] = {-0.25f, 0.25f, -0.25f, 0.25f}, lz[4] = {-0.4f, -0.4f, 0.4f, 0.4f};
+    for (int i = 0; i < 4; ++i) addPart(m, {lx[i], -0.1f, lz[i]}, E_BODY);
+    addPart(m, {0, 0.1f, 0.55f}, E_BODY);
+    addPart(m, {0, 0.22f, -0.3f}, E_BODY, 1);
+    addPart(m, {0, 0.25f, 0.1f}, E_BODY, 2);
+    addBox(m.parts[E_BODY].mesh, {0.3f, 0.25f, 0.6f}, col(fur));
+    addBox(m.parts[E_BODY].mesh, {0.22f, 0.06f, 0.5f}, col(bright, T(0, -0.24f, 0)));
+    Mesh& h = m.parts[E_HEAD].mesh;
+    addBox(h, {0.25f, 0.22f, 0.26f}, col(fur));
+    addBox(h, {0.15f, 0.1f, 0.18f}, col(bright, T(0, -0.08f, -0.3f)));
+    addCylinder(h, 0.1f, 0.0f, 0.3f, 4, col(dark, T(-0.15f, 0.18f, 0) * Mat4::rotateZ(0.3f)));
+    addCylinder(h, 0.1f, 0.0f, 0.3f, 4, col(dark, T(0.15f, 0.18f, 0) * Mat4::rotateZ(-0.3f)));
+    addSphere(h, 0.05f, 4, 3, col({1.0f, 0.95f, 0.3f}, T(-0.13f, 0.06f, -0.25f)));
+    addSphere(h, 0.05f, 4, 3, col({1.0f, 0.95f, 0.3f}, T(0.13f, 0.06f, -0.25f)));
+    for (int i = 0; i < 4; ++i) {
+        addBox(m.parts[E_LEG0 + i].mesh, {0.09f, 0.28f, 0.09f}, col(fur * 0.85f, T(0, -0.25f, 0)));
+        addBox(m.parts[E_LEG0 + i].mesh, {0.11f, 0.05f, 0.14f}, col(dark, T(0, -0.53f, -0.04f)));
+    }
+    addCylinder(m.parts[E_TAIL].mesh, 0.09f, 0.04f, 0.8f, 4, col(fur, Mat4::rotateX(1.3f)));
+    for (int i = 0; i < 4; ++i)
+        addCylinder(m.parts[E_MANE1].mesh, 0.09f, 0.0f, 0.3f, 4,
+                    col(bright, T(0, 0, i * 0.18f) * Mat4::rotateX(0.5f)));
+    for (int i = 0; i < 2; ++i)
+        addFin(m.parts[E_MANE2].mesh, {0, 0, 0}, {i ? 0.7f : -0.7f, 0.25f, 0.3f}, {0, 0.05f, 0.5f}, col({1, 0.55f, 0.15f}));
+}
+
+// ---------------- Tidefin ----------------
+enum { T_BODY, T_HEAD, T_FLIP_L, T_FLIP_R, T_TAIL, T_CREST1, T_CREST2 };
+void buildTidefin(Model& m) {
+    const Vec3 skin{0.25f, 0.62f, 0.85f}, belly{0.85f, 0.95f, 1.0f}, fin{0.2f, 0.85f, 0.75f};
+    addPart(m, {0, 0.5f, 0}, -1);
+    addPart(m, {0, 0.15f, -0.55f}, T_BODY);
+    addPart(m, {-0.4f, -0.15f, -0.15f}, T_BODY);
+    addPart(m, {0.4f, -0.15f, -0.15f}, T_BODY);
+    addPart(m, {0, 0, 0.6f}, T_BODY);
+    addPart(m, {0, 0.4f, -0.1f}, T_BODY, 1);
+    addPart(m, {0, 0.42f, 0.3f}, T_BODY, 2);
+    addSphere(m.parts[T_BODY].mesh, 0.5f, 7, 5, col(skin, S(0.8f, 0.75f, 1.25f)));
+    addSphere(m.parts[T_BODY].mesh, 0.4f, 6, 4, col(belly, T(0, -0.12f, -0.05f) * S(0.75f, 0.6f, 1.1f)));
+    Mesh& h = m.parts[T_HEAD].mesh;
+    addSphere(h, 0.32f, 6, 5, col(skin, S(1, 0.9f, 1.1f)));
+    addSphere(h, 0.07f, 4, 3, col({0.05f, 0.05f, 0.1f}, T(-0.16f, 0.08f, -0.25f)));
+    addSphere(h, 0.07f, 4, 3, col({0.05f, 0.05f, 0.1f}, T(0.16f, 0.08f, -0.25f)));
+    addSphere(h, 0.1f, 4, 3, col(belly, T(0, -0.08f, -0.3f)));
+    addFin(m.parts[T_FLIP_L].mesh, {0, 0, 0}, {-0.55f, -0.1f, 0.15f}, {-0.2f, -0.05f, 0.35f}, col(fin));
+    addFin(m.parts[T_FLIP_R].mesh, {0, 0, 0}, {0.55f, -0.1f, 0.15f}, {0.2f, -0.05f, 0.35f}, col(fin));
+    addFin(m.parts[T_TAIL].mesh, {0, 0, 0}, {-0.5f, 0.15f, 0.5f}, {0, 0, 0.3f}, col(fin));
+    addFin(m.parts[T_TAIL].mesh, {0, 0, 0}, {0.5f, 0.15f, 0.5f}, {0, 0, 0.3f}, col(fin));
+    addFin(m.parts[T_CREST1].mesh, {0, 0, -0.2f}, {0, 0.35f, 0.15f}, {0, 0, 0.3f}, col(fin));
+    addFin(m.parts[T_CREST2].mesh, {0, 0, -0.2f}, {0, 0.5f, 0.3f}, {0, 0, 0.45f}, col({0.4f, 1.0f, 0.9f}));
+}
+
+// ---------------- Brambleblight (enemy) ----------------
+void buildBramble(Model& m) {
+    addPart(m, {0, 0.75f, 0}, -1);
+    addPart(m, {-0.25f, -0.4f, 0}, 0);
+    addPart(m, {0.25f, -0.4f, 0}, 0);
+    Mesh& b = m.parts[0].mesh;
+    addSphere(b, 0.55f, 6, 4, col({0.45f, 0.25f, 0.35f}));
+    Rng r(9);
+    for (int i = 0; i < 10; ++i) {
+        float a = r.range(0, 2 * kPi), e = r.range(-0.6f, 1.2f);
+        Mat4 rot = Mat4::rotateY(a) * Mat4::rotateZ(-(kPi / 2 - e));
+        addCylinder(b, 0.1f, 0.0f, 0.45f, 3, col({0.9f, 0.85f, 0.6f}, rot * T(0, 0.45f, 0)));
+    }
+    addSphere(b, 0.09f, 4, 3, col({1.0f, 0.9f, 0.2f}, T(-0.18f, 0.12f, -0.48f)));
+    addSphere(b, 0.09f, 4, 3, col({1.0f, 0.9f, 0.2f}, T(0.18f, 0.12f, -0.48f)));
+    for (int i = 1; i <= 2; ++i) addBox(m.parts[i].mesh, {0.1f, 0.2f, 0.12f}, col({0.3f, 0.2f, 0.15f}, T(0, -0.1f, 0)));
+}
+
+void buildCage(Model& m) {
+    addPart(m, {0, 0, 0}, -1);
+    Mesh& c = m.parts[0].mesh;
+    for (int i = 0; i < 8; ++i) {
+        float a = i * kPi / 4;
+        addCylinder(c, 0.1f, 0.06f, 2.4f, 4, col({0.5f, 0.3f, 0.4f}, T(std::cos(a) * 1.2f, 0, std::sin(a) * 1.2f) * Mat4::rotateZ(0.08f * ((i % 2) ? 1 : -1))));
+    }
+    addCylinder(c, 1.4f, 0.1f, 0.9f, 8, col({0.45f, 0.25f, 0.35f}, T(0, 2.3f, 0)));
+    addCylinder(c, 1.4f, 1.4f, 0.2f, 8, col({0.35f, 0.25f, 0.2f}));
+}
+
+void buildMote(Model& m) {
+    addPart(m, {0, 0, 0}, -1);
+    addSphere(m.parts[0].mesh, 0.22f, 4, 2, col({1.0f, 0.9f, 0.35f}));
+}
+
+void buildHeartstone(Model& m) {
+    addPart(m, {0, 0, 0}, -1);
+    addCylinder(m.parts[0].mesh, 0.5f, 0.0f, 0.8f, 6, col({0.4f, 1.0f, 0.6f}));
+    addCylinder(m.parts[0].mesh, 0.5f, 0.0f, 0.8f, 6, col({0.3f, 0.85f, 0.5f}, Mat4::rotateX(kPi)));
+}
+
+// Gait helper: leg swing for quadrupeds.
+float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
+
+}  // namespace
+
+void ModelBank::build() {
+    buildFenna(models_[MDL_FENNA]);
+    buildStonehorn(models_[MDL_STONEHORN]);
+    buildEmberclaw(models_[MDL_EMBERCLAW]);
+    buildTidefin(models_[MDL_TIDEFIN]);
+    buildBramble(models_[MDL_BRAMBLE]);
+    buildCage(models_[MDL_CAGE]);
+    buildMote(models_[MDL_MOTE]);
+    buildHeartstone(models_[MDL_HEARTSTONE]);
+}
+
+void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& root, const AnimState& a) const {
+    const Model& m = models_[id];
+    std::vector<Mat4> local(m.parts.size(), Mat4::identity());
+    const float t = a.time;
+    const float sp = a.speed01;
+    const float cyc = t * (6.f + 8.f * sp);
+    Vec3 rootOffset{0, 0, 0};
+    float rootPitch = 0, rootRoll = 0;
+
+    switch (id) {
+        case MDL_FENNA: {
+            float swing = (a.mode == AnimMode::Ground) ? 0.9f * sp : 0.f;
+            float bob = (a.mode == AnimMode::Ground) ? std::fabs(std::sin(cyc)) * 0.06f * sp : 0.f;
+            float breath = std::sin(t * 2.2f) * 0.02f;
+            rootOffset.y = bob + breath;
+            local[F_LEG_L] = Mat4::rotateX(std::sin(cyc) * swing);
+            local[F_LEG_R] = Mat4::rotateX(-std::sin(cyc) * swing);
+            local[F_ARM_L] = Mat4::rotateX(-std::sin(cyc) * swing * 0.8f) * Mat4::rotateZ(-0.15f);
+            local[F_ARM_R] = Mat4::rotateX(std::sin(cyc) * swing * 0.8f) * Mat4::rotateZ(0.15f);
+            local[F_TORSO] = Mat4::rotateX(-0.15f * sp);
+            float flap = 0.25f + 0.2f * std::sin(t * 9.f);
+            switch (a.mode) {
+                case AnimMode::Air:
+                    local[F_LEG_L] = Mat4::rotateX(-0.6f);
+                    local[F_LEG_R] = Mat4::rotateX(0.3f);
+                    local[F_ARM_L] = Mat4::rotateZ(-1.2f);
+                    local[F_ARM_R] = Mat4::rotateZ(1.2f);
+                    flap = 0.4f + 0.5f * std::sin(t * 20.f);
+                    break;
+                case AnimMode::Glide:
+                    local[F_ARM_L] = Mat4::rotateZ(-1.4f);
+                    local[F_ARM_R] = Mat4::rotateZ(1.4f);
+                    local[F_TORSO] = Mat4::rotateX(-0.5f);
+                    flap = 0.15f + 0.15f * std::sin(t * 30.f);
+                    break;
+                case AnimMode::Swim:
+                    rootPitch = -0.9f;
+                    local[F_LEG_L] = Mat4::rotateX(std::sin(t * 8) * 0.5f);
+                    local[F_LEG_R] = Mat4::rotateX(-std::sin(t * 8) * 0.5f);
+                    local[F_ARM_L] = Mat4::rotateX(-1.5f + std::sin(t * 4) * 0.8f);
+                    local[F_ARM_R] = Mat4::rotateX(-1.5f + std::sin(t * 4 + kPi) * 0.8f);
+                    flap = 0.05f;
+                    break;
+                case AnimMode::Climb: {
+                    float c = std::sin(t * 7.f) * sp;
+                    local[F_ARM_L] = Mat4::rotateX(-2.6f + c * 0.5f);
+                    local[F_ARM_R] = Mat4::rotateX(-2.6f - c * 0.5f);
+                    local[F_LEG_L] = Mat4::rotateX(-0.6f - c * 0.4f);
+                    local[F_LEG_R] = Mat4::rotateX(-0.6f + c * 0.4f);
+                    flap = 0.05f;
+                    break;
+                }
+                case AnimMode::Dodge:
+                    rootPitch = -t * 0;  // set by caller via root matrix
+                    local[F_LEG_L] = local[F_LEG_R] = Mat4::rotateX(-1.2f);
+                    local[F_ARM_L] = local[F_ARM_R] = Mat4::rotateX(-1.0f);
+                    break;
+                case AnimMode::Hurt:
+                    local[F_TORSO] = Mat4::rotateX(0.4f);
+                    break;
+                default: break;
+            }
+            if (a.attackT >= 0) {
+                float k = std::sin(a.attackT * kPi);
+                local[F_ARM_R] = Mat4::rotateX(-1.6f * k) * Mat4::rotateZ(0.2f);
+            }
+            local[F_WING_L] = Mat4::rotateY(flap);
+            local[F_WING_R] = Mat4::rotateY(-flap);
+            break;
+        }
+        case MDL_STONEHORN:
+        case MDL_EMBERCLAW: {
+            float amt = (a.mode == AnimMode::Ground || a.mode == AnimMode::Charge) ? 0.8f * sp : 0.f;
+            if (a.mode == AnimMode::Air) {
+                for (int i = 0; i < 4; ++i) local[2 + i] = Mat4::rotateX(i < 2 ? -0.7f : 0.7f);
+            } else {
+                local[2] = Mat4::rotateX(gait(cyc, 0, amt));
+                local[3] = Mat4::rotateX(gait(cyc, kPi, amt));
+                local[4] = Mat4::rotateX(gait(cyc, kPi, amt));
+                local[5] = Mat4::rotateX(gait(cyc, 0, amt));
+            }
+            rootOffset.y = std::fabs(std::sin(cyc)) * 0.05f * sp + std::sin(t * 2) * 0.015f;
+            local[6] = Mat4::rotateY(std::sin(t * 3.f) * 0.3f);
+            if (a.mode == AnimMode::Charge) {
+                rootPitch = 0.15f;
+                local[1] = Mat4::rotateX(0.35f);
+            }
+            if (a.attackT >= 0) local[1] = Mat4::rotateX(-0.6f * std::sin(a.attackT * kPi)) * Mat4::rotateY(0.4f * std::sin(a.attackT * 2 * kPi));
+            if (id == MDL_EMBERCLAW && a.specialT >= 0) local[1] = Mat4::rotateX(-0.35f);
+            break;
+        }
+        case MDL_TIDEFIN: {
+            bool swim = a.mode == AnimMode::Swim;
+            float w = swim ? 10.f : 5.f;
+            local[T_TAIL] = Mat4::rotateY(std::sin(t * w) * (swim ? 0.6f : 0.25f));
+            local[T_FLIP_L] = Mat4::rotateZ(std::sin(t * w * 0.7f) * 0.5f);
+            local[T_FLIP_R] = Mat4::rotateZ(-std::sin(t * w * 0.7f) * 0.5f);
+            if (!swim) rootOffset.y = std::fabs(std::sin(cyc * 0.8f)) * 0.25f * sp;  // land hop
+            rootRoll = swim ? std::sin(t * 3.f) * 0.15f : 0.f;
+            if (a.attackT >= 0) local[T_HEAD] = Mat4::rotateX(-0.4f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_BRAMBLE: {
+            local[1] = Mat4::rotateX(std::sin(cyc) * 0.7f * sp);
+            local[2] = Mat4::rotateX(-std::sin(cyc) * 0.7f * sp);
+            rootOffset.y = std::fabs(std::sin(cyc)) * 0.12f * sp + std::sin(t * 3) * 0.04f;
+            rootRoll = std::sin(cyc * 0.5f) * 0.12f * sp;
+            break;
+        }
+        case MDL_MOTE: case MDL_HEARTSTONE:
+            local[0] = Mat4::rotateY(t * 2.5f);
+            rootOffset.y = std::sin(t * 3.f) * 0.12f;
+            break;
+        default: break;
+    }
+
+    // Evolution stage visibly scales the creature.
+    float stageScale = (id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN) ? 0.8f + 0.2f * a.stage : 1.f;
+    Mat4 base = root * Mat4::translate(rootOffset) * Mat4::scale({stageScale, stageScale, stageScale}) *
+                Mat4::rotateX(rootPitch) * Mat4::rotateZ(rootRoll);
+    std::vector<Mat4> world(m.parts.size());
+    DrawParams dp;
+    dp.dynamicLight = true;
+    if (a.flash > 0) dp.tint = lerp(Vec3{1, 1, 1}, Vec3{3, 3, 3}, a.flash);
+    for (size_t i = 0; i < m.parts.size(); ++i) {
+        const Part& p = m.parts[i];
+        Mat4 parent = p.parent < 0 ? base : world[p.parent];
+        world[i] = parent * Mat4::translate(p.pivot) * local[i];
+        if (p.minStage > a.stage) continue;
+        dp.model = world[i];
+        bool thin = (id == MDL_FENNA && (i == F_WING_L || i == F_WING_R)) ||
+                    (id == MDL_TIDEFIN && i != T_BODY && i != T_HEAD) || (id == MDL_EMBERCLAW && i == E_MANE2);
+        dp.cull = !thin;
+        dp.blend = (id == MDL_FENNA && thin) ? Blend::Alpha : Blend::Opaque;
+        dp.depthWrite = dp.blend == Blend::Opaque;
+        r.draw(p.mesh, dp);
+    }
+}
+
+}  // namespace k64

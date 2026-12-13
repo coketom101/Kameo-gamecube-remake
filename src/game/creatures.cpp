@@ -1,0 +1,87 @@
+#include "game/creatures.h"
+
+namespace k64 {
+
+const FormStats& formStats(Form f) {
+    static const FormStats kStats[FORM_COUNT] = {
+        // name, element, walk, run, accel, jump, gravity, radius, height, glide, swim, dive, climb, swimSpd
+        {"Fenna", Element::Magic, 4.0f, 8.0f, 40.f, 10.5f, 28.f, 0.45f, 1.6f, true, true, false, true, 4.5f,
+         "Wisp Bolt", "-"},
+        {"Stonehorn", Element::Earth, 3.5f, 6.5f, 18.f, 7.0f, 34.f, 0.9f, 1.8f, false, false, false, false, 0.f,
+         "Horn Swipe", "Boulder Charge"},
+        {"Emberclaw", Element::Fire, 5.0f, 11.0f, 50.f, 12.5f, 30.f, 0.6f, 1.2f, false, false, false, false, 0.f,
+         "Claw Flurry", "Flame Breath"},
+        {"Tidefin", Element::Water, 2.5f, 4.0f, 20.f, 7.5f, 28.f, 0.6f, 1.1f, false, true, true, false, 11.f,
+         "Bubble Spit", "Deep Dive"},
+    };
+    return kStats[f];
+}
+
+float elementMultiplier(Element a, Element d) {
+    if (a == Element::Fire && (d == Element::Plant || d == Element::Ice)) return 2.0f;
+    if (a == Element::Water && d == Element::Fire) return 2.0f;
+    if (a == Element::Earth && d == Element::Storm) return 2.0f;
+    if (a == Element::Water && d == Element::Plant) return 0.5f;
+    if (a == Element::Fire && d == Element::Water) return 0.5f;
+    return 1.0f;
+}
+
+const char* elementName(Element e) {
+    switch (e) {
+        case Element::Magic: return "Magic";
+        case Element::Fire: return "Fire";
+        case Element::Water: return "Water";
+        case Element::Earth: return "Earth";
+        case Element::Plant: return "Plant";
+        case Element::Air: return "Air";
+        case Element::Light: return "Light";
+        case Element::Ice: return "Ice";
+        case Element::Storm: return "Storm";
+    }
+    return "?";
+}
+
+const std::array<RosterEntry, 12>& roster() {
+    static const std::array<RosterEntry, 12> r = {{
+        {"Emberclaw", Element::Fire, "Fast melee predator, flame breath", "Pounce jump, sprint", "Melts ice, burns brambles",
+         {"Emberkit", "Emberclaw", "Infernoclaw"}, true},
+        {"Magmaback", Element::Fire, "Armoured volcanic tank", "Walks on cooled lava crust", "Shatters obsidian barriers",
+         {"Cinderback", "Magmaback", "Calderaback"}, false},
+        {"Pyrowing", Element::Fire, "Aerial fire striker", "Short flight, updraft riding", "Lights distant braziers",
+         {"Sparkwing", "Pyrowing", "Phoenixwing"}, false},
+        {"Tidefin", Element::Water, "Aquatic skirmisher, water projectiles", "Fast swim, deep dive", "Submerged tunnels, fills basins",
+         {"Tidepup", "Tidefin", "Tidelord"}, true},
+        {"Frostmaw", Element::Ice, "Crowd control, freezing breath", "Freezes water into platforms", "Freezes enemies and fans",
+         {"Frostcub", "Frostmaw", "Glaciermaw"}, false},
+        {"Abysshell", Element::Water, "Armoured underwater guardian", "Walks on lake beds", "Heavy switches underwater",
+         {"Shellet", "Abysshell", "Leviashell"}, false},
+        {"Stonehorn", Element::Earth, "Charging bruiser", "Bulldozes through rubble", "Breaks cracked walls",
+         {"Pebblehorn", "Stonehorn", "Mountainhorn"}, true},
+        {"Thornroot", Element::Plant, "Snaring support", "Grows climbable vines", "Seed sockets, vine bridges",
+         {"Sproutling", "Thornroot", "Elderroot"}, false},
+        {"Burrowfang", Element::Earth, "Ambush digger", "Tunnels under walls", "Dig spots, buried switches",
+         {"Diglet", "Burrowfang", "Quakefang"}, false},
+        {"Stormtail", Element::Storm, "Lightning dasher", "Chain-dash between rods", "Powers machinery",
+         {"Zapkit", "Stormtail", "Tempesttail"}, false},
+        {"Galecrest", Element::Air, "Wind manipulator", "Long glide, gust jump", "Turns windmills, clears fog",
+         {"Breezling", "Galecrest", "Cyclonecrest"}, false},
+        {"Lumisprite", Element::Light, "Light support, healing", "Lights dark rooms", "Reveals hidden platforms",
+         {"Glimmer", "Lumisprite", "Radiance"}, false},
+    }};
+    return r;
+}
+
+int CreatureProgress::xpForLevel(int level) { return (level - 1) * (level - 1) * 10; }
+
+int CreatureProgress::level() const {
+    int l = 1;
+    while (l < 10 && xp >= xpForLevel(l + 1)) ++l;
+    return l;
+}
+
+int CreatureProgress::stage() const {
+    int l = level();
+    return l >= 6 ? 2 : (l >= 3 ? 1 : 0);
+}
+
+}  // namespace k64

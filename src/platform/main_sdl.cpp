@@ -1,0 +1,277 @@
+// SDL3 desktop frontend: window, input, audio, frame pacing, presentation modes.
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+
+#include <cstring>
+#include <string>
+
+#include "core/log.h"
+#include "game/game.h"
+
+using namespace k64;
+
+namespace {
+
+struct App {
+    SDL_Window* window = nullptr;
+    SDL_Renderer* renderer = nullptr;
+    SDL_Texture* texture = nullptr;
+    int texW = 0, texH = 0;
+    SDL_AudioStream* audio = nullptr;
+    SDL_Gamepad* pad = nullptr;
+    std::string prefPath;
+};
+
+void SDLCALL audioCallback(void* user, SDL_AudioStream* stream, int additional, int) {
+    auto* game = static_cast<Game*>(user);
+    static float buf[4096 * 2];
+    while (additional > 0) {
+        int frames = std::min(additional / int(sizeof(float) * 2), 4096);
+        if (frames <= 0) break;
+        game->synth().mix(buf, frames, 44100);
+        SDL_PutAudioStreamData(stream, buf, frames * int(sizeof(float)) * 2);
+        additional -= frames * int(sizeof(float)) * 2;
+    }
+}
+
+SDL_Scancode sc(const Settings& s, const char* action) {
+    auto it = s.keys.find(action);
+    if (it == s.keys.end()) return SDL_SCANCODE_UNKNOWN;
+    return SDL_GetScancodeFromName(it->second.c_str());
+}
+
+void ensureTexture(App& a, int w, int h) {
+    if (a.texture && a.texW == w && a.texH == h) return;
+    if (a.texture) SDL_DestroyTexture(a.texture);
+    a.texture = SDL_CreateTexture(a.renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+    SDL_SetTextureScaleMode(a.texture, SDL_SCALEMODE_NEAREST);
+    a.texW = w;
+    a.texH = h;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    App app;
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Kameo 64", SDL_GetError(), nullptr);
+        return 1;
+    }
+    char* pref = SDL_GetPrefPath("KameoReconstruction", "Kameo64");
+    app.prefPath = pref ? pref : "./";
+    SDL_free(pref);
+    logInit(app.prefPath + "kameo64.log", app.prefPath + "crash.log");
+    installCrashHandler();
+    logf("Kameo 64: Recompiled & Restored (fan reconstruction) starting");
+    logf("data folder: %s", app.prefPath.c_str());
+
+    Settings settings;
+    settings.setDefaultKeys();
+    std::string settingsPath = app.prefPath + "settings.ini";
+    if (!settings.load(settingsPath)) settings.save(settingsPath);
+    for (int i = 1; i < argc; ++i) {
+        if (!std::strcmp(argv[i], "--gamecube")) settings.presentation = 0;
+        if (!std::strcmp(argv[i], "--n64")) settings.presentation = 1;
+        if (!std::strcmp(argv[i], "--enhanced")) settings.presentation = 2;
+        if (!std::strcmp(argv[i], "--crt")) settings.crt = true;
+        if (!std::strcmp(argv[i], "--fullscreen")) settings.fullscreen = true;
+    }
+
+    app.window = SDL_CreateWindow("Kameo 64: Recompiled & Restored (fan reconstruction)", settings.windowWidth,
+                                  settings.windowHeight, SDL_WINDOW_RESIZABLE | (settings.fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
+    if (!app.window) {
+        logf("window failed: %s", SDL_GetError());
+        return 1;
+    }
+    app.renderer = SDL_CreateRenderer(app.window, nullptr);
+    if (!app.renderer) {
+        logf("renderer failed: %s", SDL_GetError());
+        return 1;
+    }
+    SDL_SetRenderVSync(app.renderer, settings.vsync ? 1 : 0);
+    logf("SDL renderer: %s", SDL_GetRendererName(app.renderer));
+
+    Game game(settings);
+    game.saveDir = app.prefPath.substr(0, app.prefPath.size() - 1);
+    game.init();
+
+    SDL_AudioSpec spec{SDL_AUDIO_F32, 2, 44100};
+    app.audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audioCallback, &game);
+    if (app.audio) SDL_ResumeAudioStreamDevice(app.audio);
+    else logf("audio unavailable: %s", SDL_GetError());
+
+    Rasterizer raster;
+    std::vector<uint32_t> pixels;
+    InputState in;
+    bool prevHeld[BTN_COUNT] = {};
+    bool running = true;
+    const double simDt = 1.0 / 60.0;
+    double acc = 0;
+    Uint64 last = SDL_GetTicksNS();
+    Uint64 lastPresent = 0;
+    float mouseDX = 0, mouseDY = 0;
+    int shotCounter = 0;
+
+    while (running && !game.quitRequested()) {
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            switch (ev.type) {
+                case SDL_EVENT_QUIT: running = false; break;
+                case SDL_EVENT_MOUSE_MOTION:
+                    if (SDL_GetWindowRelativeMouseMode(app.window)) {
+                        mouseDX += ev.motion.xrel;
+                        mouseDY += ev.motion.yrel;
+                    }
+                    break;
+                case SDL_EVENT_GAMEPAD_ADDED:
+                    if (!app.pad) {
+                        app.pad = SDL_OpenGamepad(ev.gdevice.which);
+                        logf("gamepad connected: %s", SDL_GetGamepadName(app.pad));
+                    }
+                    break;
+                case SDL_EVENT_GAMEPAD_REMOVED:
+                    if (app.pad && SDL_GetGamepadID(app.pad) == ev.gdevice.which) {
+                        SDL_CloseGamepad(app.pad);
+                        app.pad = nullptr;
+                    }
+                    break;
+                case SDL_EVENT_TEXT_INPUT:
+                    if (game.consoleOpen) in.text += ev.text.text;
+                    break;
+                case SDL_EVENT_KEY_DOWN:
+                    if (ev.key.repeat && ev.key.scancode != SDL_SCANCODE_BACKSPACE) break;
+                    if (ev.key.scancode == SDL_SCANCODE_BACKSPACE) in.backspace = true;
+                    if (ev.key.scancode >= SDL_SCANCODE_1 && ev.key.scancode <= SDL_SCANCODE_4 && !game.consoleOpen)
+                        in.formSelect = ev.key.scancode - SDL_SCANCODE_1;
+                    if (ev.key.scancode == SDL_SCANCODE_F2) settings.cyclePresentation();
+                    if (ev.key.scancode == SDL_SCANCODE_F3) settings.crt = !settings.crt;
+                    if (ev.key.scancode == SDL_SCANCODE_F4) settings.dither = !settings.dither;
+                    if (ev.key.scancode == SDL_SCANCODE_F5) settings.threePointFilter = !settings.threePointFilter;
+                    if (ev.key.scancode == SDL_SCANCODE_F11) {
+                        settings.fullscreen = !settings.fullscreen;
+                        SDL_SetWindowFullscreen(app.window, settings.fullscreen);
+                    }
+                    if (ev.key.scancode == SDL_SCANCODE_F12) {
+                        std::string p = app.prefPath + "screenshot" + std::to_string(shotCounter++) + ".bmp";
+                        raster.saveBMP(p, settings.useDither());
+                        logf("screenshot saved: %s", p.c_str());
+                    }
+                    break;
+                default: break;
+            }
+        }
+
+        // Build held button state from keyboard, mouse and gamepad.
+        const bool* ks = SDL_GetKeyboardState(nullptr);
+        auto key = [&](const char* a) { SDL_Scancode s = sc(settings, a); return s != SDL_SCANCODE_UNKNOWN && ks[s]; };
+        auto pb = [&](SDL_GamepadButton b) { return app.pad && SDL_GetGamepadButton(app.pad, b); };
+        auto axis = [&](SDL_GamepadAxis ax) {
+            if (!app.pad) return 0.f;
+            float v = SDL_GetGamepadAxis(app.pad, ax) / 32767.f;
+            return std::fabs(v) < 0.2f ? 0.f : (v - (v > 0 ? 0.2f : -0.2f)) / 0.8f;
+        };
+        SDL_MouseButtonFlags mb = SDL_GetMouseState(nullptr, nullptr);
+        bool rel = SDL_GetWindowRelativeMouseMode(app.window);
+        bool held[BTN_COUNT] = {};
+        if (!game.consoleOpen) {
+            held[BTN_JUMP] = key("jump") || pb(SDL_GAMEPAD_BUTTON_SOUTH);
+            held[BTN_ATTACK] = key("attack") || (rel && (mb & SDL_BUTTON_LMASK)) || pb(SDL_GAMEPAD_BUTTON_WEST);
+            held[BTN_SPECIAL] = key("special") || (rel && (mb & SDL_BUTTON_RMASK)) || pb(SDL_GAMEPAD_BUTTON_EAST);
+            held[BTN_DODGE] = key("dodge") || pb(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+            held[BTN_LOCK] = key("lock_on") || (rel && (mb & SDL_BUTTON_MMASK)) || axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
+            held[BTN_WHEEL] = key("wheel") || pb(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+            held[BTN_WALK] = key("walk");
+            held[BTN_UP] = ks[SDL_SCANCODE_UP] || key("move_forward") || pb(SDL_GAMEPAD_BUTTON_DPAD_UP);
+            held[BTN_DOWN] = ks[SDL_SCANCODE_DOWN] || key("move_back") || pb(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+            held[BTN_LEFT] = pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+            held[BTN_RIGHT] = pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+        }
+        held[BTN_PAUSE] = key("pause") || pb(SDL_GAMEPAD_BUTTON_START);
+        held[BTN_CONFIRM] = ks[SDL_SCANCODE_RETURN] || ks[SDL_SCANCODE_KP_ENTER] || pb(SDL_GAMEPAD_BUTTON_SOUTH);
+        held[BTN_BACK] = ks[SDL_SCANCODE_ESCAPE] || pb(SDL_GAMEPAD_BUTTON_EAST);
+        held[BTN_CONSOLE] = key("console") || ks[SDL_SCANCODE_GRAVE];
+        for (int b = 0; b < BTN_COUNT; ++b) {
+            if (held[b] && !prevHeld[b]) in.pressed[b] = true;
+            in.held[b] = held[b];
+            prevHeld[b] = held[b];
+        }
+        float mx = 0, my = 0;
+        if (!game.consoleOpen) {
+            mx = (key("move_right") ? 1.f : 0.f) - (key("move_left") ? 1.f : 0.f) + axis(SDL_GAMEPAD_AXIS_LEFTX);
+            my = (key("move_forward") ? 1.f : 0.f) - (key("move_back") ? 1.f : 0.f) - axis(SDL_GAMEPAD_AXIS_LEFTY);
+        }
+        float ml = std::sqrt(mx * mx + my * my);
+        if (ml > 1) { mx /= ml; my /= ml; }
+        in.moveX = mx;
+        in.moveY = my;
+
+        // Relative mouse only while actually playing.
+        bool wantRel = game.mode() == Mode::Playing && !game.consoleOpen;
+        if (wantRel != rel) SDL_SetWindowRelativeMouseMode(app.window, wantRel);
+        if (game.consoleOpen) SDL_StartTextInput(app.window); else SDL_StopTextInput(app.window);
+
+        Uint64 now = SDL_GetTicksNS();
+        double frame = double(now - last) / 1e9;
+        last = now;
+        if (frame > 0.25) frame = 0.25;
+        acc += frame;
+        // Camera input: mouse is per-frame, stick and arrow keys are rates.
+        float camRateX = (ks[SDL_SCANCODE_RIGHT] ? 1.f : 0.f) - (ks[SDL_SCANCODE_LEFT] ? 1.f : 0.f) + axis(SDL_GAMEPAD_AXIS_RIGHTX);
+        float camRateY = (ks[SDL_SCANCODE_DOWN] ? 1.f : 0.f) - (ks[SDL_SCANCODE_UP] ? 1.f : 0.f) + axis(SDL_GAMEPAD_AXIS_RIGHTY);
+        if (game.mode() != Mode::Playing) camRateX = camRateY = 0;
+        bool stepped = false;
+        while (acc >= simDt) {
+            in.lookX = mouseDX * 0.0035f * settings.mouseSensitivity + camRateX * 2.6f * float(simDt) * settings.stickSensitivity;
+            in.lookY = mouseDY * 0.0035f * settings.mouseSensitivity + camRateY * 1.8f * float(simDt) * settings.stickSensitivity;
+            mouseDX = mouseDY = 0;
+            game.update(float(simDt), in);
+            in.clearEdges();
+            acc -= simDt;
+            stepped = true;
+        }
+        (void)stepped;
+
+        // Frame pacing: GameCube-era mode targets 60 FPS, N64 retro mode 30 FPS.
+        int cap = settings.frameCap();
+        if (cap > 0) {
+            Uint64 minNs = Uint64(1e9 / cap);
+            Uint64 t = SDL_GetTicksNS();
+            if (lastPresent && t - lastPresent < minNs) {
+                SDL_DelayNS(std::min<Uint64>(minNs - (t - lastPresent), 2000000));
+                continue;
+            }
+            lastPresent = SDL_GetTicksNS();
+        }
+
+        int iw = settings.renderWidth();
+        int ih = settings.renderHeight();
+        if (raster.width() != iw || raster.height() != ih) raster.resize(iw, ih);
+        game.render(raster);
+        bool dither = settings.useDither();
+        int crtScale = 0;
+        if (settings.crt) {
+            crtScale = std::max(2, std::min(4, 960 / iw));
+            raster.presentCRT(pixels, crtScale, dither);
+        } else {
+            raster.present(pixels, dither);
+        }
+        int ow = crtScale ? iw * crtScale : iw, oh = crtScale ? ih * crtScale : ih;
+        ensureTexture(app, ow, oh);
+        SDL_UpdateTexture(app.texture, nullptr, pixels.data(), ow * 4);
+        SDL_SetRenderLogicalPresentation(app.renderer, ow, oh, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        SDL_SetRenderDrawColor(app.renderer, 0, 0, 0, 255);
+        SDL_RenderClear(app.renderer);
+        SDL_RenderTexture(app.renderer, app.texture, nullptr, nullptr);
+        SDL_RenderPresent(app.renderer);
+    }
+
+    settings.save(settingsPath);
+    logf("shutdown");
+    if (app.audio) SDL_DestroyAudioStream(app.audio);
+    if (app.pad) SDL_CloseGamepad(app.pad);
+    SDL_DestroyTexture(app.texture);
+    SDL_DestroyRenderer(app.renderer);
+    SDL_DestroyWindow(app.window);
+    SDL_Quit();
+    return 0;
+}

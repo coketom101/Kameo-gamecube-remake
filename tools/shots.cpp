@@ -1,0 +1,85 @@
+// Renders a set of reference screenshots headlessly (BMP) for visual review.
+// Usage: k64_shots <outdir>
+#include <cstdio>
+#include <string>
+
+#include "game/game.h"
+
+using namespace k64;
+
+static void step(Game& g, int frames, float moveY = 0, bool jump = false, bool special = false) {
+    for (int i = 0; i < frames; ++i) {
+        InputState in;
+        in.moveY = moveY;
+        in.held[BTN_JUMP] = jump;
+        in.pressed[BTN_JUMP] = jump && i == 0;
+        in.held[BTN_SPECIAL] = special;
+        in.pressed[BTN_SPECIAL] = special && i == 0;
+        g.update(1.f / 60.f, in);
+    }
+}
+
+int main(int argc, char** argv) {
+    std::string out = argc > 1 ? argv[1] : ".";
+    Settings s;
+    s.setDefaultKeys();
+    Game g(s);
+    g.saveDir = out;
+    g.init();
+    Rasterizer r;
+    auto shot = [&](const std::string& name, int w = 320, int h = 240, bool dither = true) {
+        r.resize(w, h);
+        g.render(r);
+        std::string p = out + "/" + name + ".bmp";
+        r.saveBMP(p, dither);
+        std::printf("%s (%d tris)\n", p.c_str(), r.trianglesDrawn);
+    };
+    step(g, 60);
+    shot("01_title", 640, 480, false);
+    g.startNewGame();
+    g.setMode(Mode::Playing);
+    step(g, 30, 1);
+    shot("02_spawn_gamecube", 640, 480, false);
+    s.presentation = 2;
+    shot("03_spawn_enhanced", 960, 540, false);
+    s.presentation = 1;
+    shot("03b_spawn_n64_retro", 320, 240, true);
+    s.presentation = 0;
+    g.runCommand("giveall");
+    g.runCommand("tp -12 1 30");
+    g.setCameraYaw(0.6f);
+    g.transformTo(FORM_STONEHORN);
+    step(g, 40, 0.4f);
+    shot("04_stonehorn", 640, 480, false);
+    g.runCommand("tp -24 1 2");
+    g.player().yaw = kPi / 2;
+    g.setCameraYaw(kPi / 2 + 0.7f);
+    step(g, 10);
+    g.transformTo(FORM_EMBERCLAW);
+    step(g, 25, 0, false, true);
+    shot("05_emberclaw_flame", 640, 480, false);
+    g.transformTo(FORM_HEROINE);
+    g.runCommand("tp 34 1 10");
+    g.setCameraYaw(-kPi / 2 + 0.5f);
+    step(g, 30);
+    g.transformTo(FORM_TIDEFIN);
+    step(g, 30, 0.6f);
+    shot("06_tidefin_swim", 640, 480, false);
+    step(g, 50, 0.3f, false, true);
+    shot("07_tidefin_dive", 640, 480, false);
+    g.transformTo(FORM_HEROINE);
+    g.runCommand("tp 0 3 -27.5");
+    g.player().yaw = 0;
+    g.setCameraYaw(0.3f);
+    step(g, 120, 1);
+    shot("08_climb", 640, 480, false);
+    g.runCommand("tp 10 9 -45");
+    g.setCameraYaw(2.4f);
+    step(g, 20, 0, true);
+    shot("09_plateau_glide", 640, 480, false);
+    g.setMode(Mode::Paused);
+    shot("10_pause", 640, 480, false);
+    g.setMode(Mode::Wheel);
+    shot("11_wheel", 640, 480, false);
+    return 0;
+}

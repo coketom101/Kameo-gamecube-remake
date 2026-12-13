@@ -1,0 +1,469 @@
+// Player movement state machine, transformations and camera.
+#include "core/log.h"
+#include "game/game.h"
+
+namespace k64 {
+namespace {
+Vec3 forwardOf(float yaw) { return {-std::sin(yaw), 0, -std::cos(yaw)}; }
+float yawOf(const Vec3& d) { return std::atan2(-d.x, -d.z); }
+
+float stageMul(const SaveData& s, Form f, float perStage) {
+    return 1.f + perStage * float(s.progress[f].stage());
+}
+}  // namespace
+
+bool Game::transformTo(Form f) {
+    if (f == p_.form) return false;
+    if (!save_.unlocked[f]) {
+        showMessage("You haven't rescued that creature yet.");
+        return false;
+    }
+    const FormStats& to = formStats(f);
+    bool inDeep = p_.state == PState::Swim || p_.state == PState::Dive;
+    if (inDeep && !to.canSwim) {
+        showMessage(std::string(to.name) + " can't swim! Get to shore first.");
+        return false;
+    }
+    if (p_.state == PState::Dive) {
+        showMessage("Surface before transforming.");
+        return false;
+    }
+    if (p_.state == PState::Climb) {
+        showMessage("You can't transform while climbing.");
+        return false;
+    }
+    // Make sure the larger body fits here.
+    Vec3 test = p_.pos;
+    world_.resolveCylinder(test, to.radius, to.height);
+    if (lenXZ(test - p_.pos) > 0.6f) {
+        showMessage("Not enough room to transform here.");
+        return false;
+    }
+    p_.pos = test;
+    p_.form = f;
+    p_.transformFlash = 1.f;
+    p_.attackT = p_.specialT = -1;
+    if (inDeep) p_.state = PState::Swim;
+    else if (p_.state != PState::Air && p_.state != PState::Glide) p_.state = PState::Ground;
+    else p_.state = PState::Air;
+    Vec3 c = f == FORM_EMBERCLAW ? Vec3{1, 0.5f, 0.2f}
+             : f == FORM_TIDEFIN ? Vec3{0.3f, 0.7f, 1}
+             : f == FORM_STONEHORN ? Vec3{0.8f, 0.7f, 0.4f}
+                                   : Vec3{0.7f, 1, 0.9f};
+    burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
+    synth_.play(Sfx::Transform);
+    logf("transform -> %s", to.name);
+    return true;
+}
+
+void Game::updatePlayer(float dt, const InputState& in) {
+    const FormStats& fs = formStats(p_.form);
+    p_.animTime += dt;
+    p_.stateT += dt;
+    p_.invuln = std::max(0.f, p_.invuln - dt);
+    p_.transformFlash = std::max(0.f, p_.transformFlash - dt * 3.f);
+    p_.magic = std::min(p_.maxMagic, p_.magic + 6.f * dt);
+    p_.energy = std::min(100.f, p_.energy + 12.f * dt);
+    if (p_.attackT >= 0) {
+        p_.attackT += dt / (p_.form == FORM_EMBERCLAW ? 0.22f : 0.35f);
+        if (p_.attackT >= 1) p_.attackT = -1;
+    }
+
+    // Camera-relative movement
+    Vec3 camF = forwardOf(camYaw_), camR{std::cos(camYaw_), 0, -std::sin(camYaw_)};
+    Vec3 wish = camR * in.moveX + camF * in.moveY;
+    float mag = std::min(1.f, length(wish));
+    if (mag > 0.001f) wish = wish / length(wish);
+    bool walk = in.held[BTN_WALK];
+    float topSpeed = walk ? fs.walkSpeed : lerp(fs.walkSpeed, fs.runSpeed, saturate((mag - 0.5f) * 2.f));
+    if (p_.form == FORM_EMBERCLAW) topSpeed *= stageMul(save_, FORM_EMBERCLAW, 0.08f);
+    float targetSpeed = mag * topSpeed;
+
+    auto setState = [&](PState s) {
+        if (p_.state != s) {
+            p_.state = s;
+            p_.stateT = 0;
+        }
+    };
+    auto steerHorizontal = [&](float accel, float speed) {
+        Vec3 target = wish * speed * (mag > 0 ? 1.f : 0.f);
+        Vec3 hv{p_.vel.x, 0, p_.vel.z};
+        Vec3 diff = target - hv;
+        float dl = length(diff);
+        float step = accel * dt;
+        if (dl > step) diff = diff * (step / dl);
+        p_.vel.x += diff.x;
+        p_.vel.z += diff.z;
+    };
+    auto faceWish = [&](float rate) {
+        if (mag < 0.1f) return;
+        float d = wrapAngle(yawOf(wish) - p_.yaw);
+        p_.yaw = wrapAngle(p_.yaw + clampf(d, -rate * dt, rate * dt));
+    };
+
+    // Actions available in most states
+    bool canAct = p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Swim ||
+                  p_.state == PState::Glide;
+    if (canAct && in.pressed[BTN_ATTACK]) playerAttack();
+    playerSpecial(dt, in.pressed[BTN_SPECIAL], in.held[BTN_SPECIAL]);
+    if (in.pressed[BTN_DODGE] && (p_.state == PState::Ground) ) {
+        setState(PState::Dodge);
+        Vec3 d = mag > 0.1f ? wish : forwardOf(p_.yaw);
+        p_.yaw = yawOf(d);
+        p_.vel = d * (p_.form == FORM_STONEHORN ? 9.f : 12.f);
+        p_.invuln = 0.4f;
+        synth_.play(Sfx::Jump);
+    }
+
+    const float wl = world_.waterLevel();
+    int groundBox = -1;
+    float ground = world_.groundHeight(p_.pos.x, p_.pos.z, p_.pos.y, fs.radius, 0.55f, &groundBox);
+    float depth = world_.inWater(p_.pos.x, p_.pos.z) ? wl - ground : 0.f;
+    bool deep = depth > fs.height * 0.6f;
+
+    switch (p_.state) {
+        case PState::Ground: {
+            steerHorizontal(fs.accel, targetSpeed);
+            faceWish(12.f);
+            p_.vel.y = 0;
+            if (in.pressed[BTN_JUMP]) {
+                p_.vel.y = fs.jumpVel;
+                setState(PState::Air);
+                synth_.play(Sfx::Jump);
+                p_.jumpHeld = true;
+            }
+            break;
+        }
+        case PState::Air:
+        case PState::Glide: {
+            steerHorizontal(fs.accel * 0.45f, std::max(targetSpeed, p_.state == PState::Glide ? 6.5f * mag : 0.f));
+            faceWish(6.f);
+            p_.vel.y -= fs.gravity * dt;
+            if (!in.held[BTN_JUMP]) p_.jumpHeld = false;
+            // short hop: release jump early to cut the ascent
+            if (!in.held[BTN_JUMP] && p_.vel.y > 0 && p_.state == PState::Air) p_.vel.y -= fs.gravity * dt;
+            if (fs.canGlide && in.held[BTN_JUMP] && p_.vel.y < 0) setState(PState::Glide);
+            if (p_.state == PState::Glide) {
+                if (!in.held[BTN_JUMP]) setState(PState::Air);
+                else p_.vel.y = std::max(p_.vel.y, -2.2f);
+            }
+            if (p_.vel.y < -30.f) p_.vel.y = -30.f;
+            break;
+        }
+        case PState::Swim: {
+            float sp = fs.swimSpeed * (p_.form == FORM_TIDEFIN ? stageMul(save_, FORM_TIDEFIN, 0.15f) : 1.f);
+            steerHorizontal(fs.accel * 0.5f, mag * sp);
+            faceWish(5.f);
+            p_.vel.y = 0;
+            p_.pos.y = lerp(p_.pos.y, wl - fs.height * 0.65f, saturate(dt * 8));
+            if (in.pressed[BTN_JUMP]) {
+                p_.vel.y = fs.jumpVel * 0.85f;
+                setState(PState::Air);
+                synth_.play(Sfx::Splash);
+            }
+            if (fs.canDive && in.held[BTN_SPECIAL]) {
+                setState(PState::Dive);
+                synth_.play(Sfx::Splash);
+            }
+            if (!deep) setState(PState::Ground);
+            break;
+        }
+        case PState::Dive: {
+            float sp = fs.swimSpeed * stageMul(save_, FORM_TIDEFIN, 0.15f);
+            steerHorizontal(fs.accel * 0.6f, mag * sp);
+            faceWish(5.f);
+            float vy = 0.6f;  // gentle buoyancy
+            if (in.held[BTN_SPECIAL]) vy = -4.5f;
+            if (in.held[BTN_JUMP]) vy = 5.f;
+            p_.vel.y = approach(p_.vel.y, vy, 20.f * dt);
+            if (p_.pos.y >= wl - fs.height * 0.65f && p_.vel.y >= 0) {
+                p_.pos.y = wl - fs.height * 0.65f;
+                setState(PState::Swim);
+            }
+            if (int(time_ * 6) != int((time_ - dt) * 6)) burst(p_.pos + Vec3{0, 0.8f, 0}, {0.8f, 0.9f, 1}, 1, 0.5f, 0.2f, 0.8f);
+            break;
+        }
+        case PState::Climb: {
+            p_.vel = {0, 0, 0};
+            const Box& b = world_.boxes[p_.climbBox];
+            p_.pos.y += in.moveY * 2.6f * dt;
+            p_.pos.x = clampf(p_.pos.x + in.moveX * 2.0f * dt * std::cos(p_.yaw), b.mn.x + 0.3f, b.mx.x - 0.3f);
+            p_.speed01 = std::fabs(in.moveY) + std::fabs(in.moveX) * 0.5f;
+            if (p_.pos.y >= b.mx.y - 0.4f) {
+                // clamber over the top onto the plateau
+                p_.pos = p_.pos + forwardOf(p_.yaw) * 1.6f;
+                p_.pos.y = b.mx.y + 0.15f;
+                p_.vel = forwardOf(p_.yaw) * 2.f;
+                setState(PState::Air);
+            } else if (in.pressed[BTN_JUMP]) {
+                p_.vel = forwardOf(p_.yaw) * -5.f;
+                p_.vel.y = 6.f;
+                p_.yaw = wrapAngle(p_.yaw + kPi);
+                setState(PState::Air);
+                synth_.play(Sfx::Jump);
+            } else if (in.moveY < 0 && p_.pos.y <= world_.terrainHeight(p_.pos.x, p_.pos.z) + 0.05f) {
+                setState(PState::Ground);
+            }
+            break;
+        }
+        case PState::Dodge: {
+            p_.vel.x *= std::pow(0.02f, dt);
+            p_.vel.z *= std::pow(0.02f, dt);
+            p_.vel.y -= fs.gravity * dt;
+            if (p_.stateT > 0.38f) setState(p_.onGround ? PState::Ground : PState::Air);
+            break;
+        }
+        case PState::Charge: {
+            float sp = 15.f * stageMul(save_, FORM_STONEHORN, 0.1f);
+            faceWish(2.5f);
+            Vec3 f = forwardOf(p_.yaw);
+            p_.vel.x = f.x * sp;
+            p_.vel.z = f.z * sp;
+            p_.vel.y -= fs.gravity * dt;
+            if (int(p_.stateT * 20) % 2 == 0)
+                burst(p_.pos + Vec3{0, 0.2f, 0}, {0.6f, 0.5f, 0.4f}, 1, 2.f, 0.6f, 0.4f);
+            // hit enemies in front
+            for (Enemy& e : enemies_)
+                if (e.alive && e.hurtT <= 0 && length(e.pos - p_.pos) < fs.radius + 1.0f)
+                    damageEnemy(e, 3.f * stageMul(save_, FORM_STONEHORN, 0.25f), Element::Earth, p_.pos);
+            for (Cage& c : cages_)
+                if (!c.open && lenXZ(c.pos - p_.pos) < 2.4f) hitWorldAt(c.pos + Vec3{0, 1, 0}, 0.5f, Element::Earth, 2);
+            if (p_.stateT > 0.8f * stageMul(save_, FORM_STONEHORN, 0.25f)) setState(PState::Ground);
+            break;
+        }
+        case PState::Hurt: {
+            p_.vel.x *= std::pow(0.05f, dt);
+            p_.vel.z *= std::pow(0.05f, dt);
+            p_.vel.y -= fs.gravity * dt;
+            if (p_.stateT > 0.35f) setState(p_.onGround ? PState::Ground : PState::Air);
+            break;
+        }
+    }
+
+    // Integrate and collide
+    Vec3 old = p_.pos;
+    float oldGround = ground;
+    if (p_.state != PState::Climb) p_.pos += p_.vel * dt;
+    int touched = world_.resolveCylinder(p_.pos, fs.radius, fs.height);
+
+    // Charging into breakable / solid walls
+    if (p_.state == PState::Charge && touched >= 0) {
+        Box& b = world_.boxes[touched];
+        if (b.kind == BoxKind::Cracked && b.alive) {
+            b.alive = false;
+            save_.wallBroken = true;
+            synth_.play(Sfx::Break);
+            shake_ = 0.6f;
+            burst((b.mn + b.mx) * 0.5f, {0.7f, 0.6f, 0.5f}, 40, 9.f, 0.7f, 1.2f);
+            showMessage("The cracked wall crumbles!");
+            autosave();
+        } else if (b.kind != BoxKind::Vine && p_.stateT > 0.1f) {
+            shake_ = 0.3f;
+            synth_.play(Sfx::Hit);
+            p_.vel = forwardOf(p_.yaw) * -4.f;
+            p_.vel.y = 3.f;
+            setState(PState::Hurt);
+        }
+    }
+    // Walk into the vine as the heroine -> start climbing
+    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Vine && fs.canClimb &&
+        (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide) && in.moveY > 0.3f) {
+        const Box& b = world_.boxes[touched];
+        p_.climbBox = touched;
+        p_.yaw = 0;  // vine faces +Z, climb facing -Z
+        p_.pos.z = b.mx.z + fs.radius;
+        p_.vel = {0, 0, 0};
+        setState(PState::Climb);
+    }
+    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Cracked && p_.state != PState::Charge &&
+        messageT_ <= 0) {
+        showMessage(save_.unlocked[FORM_STONEHORN] ? "Cracked rock... a charging creature could smash it."
+                                                   : "The rock here is cracked.");
+    }
+    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Ice && messageT_ <= 0) {
+        showMessage(save_.unlocked[FORM_EMBERCLAW] ? "Solid ice. Fire would melt it." : "A wall of magic ice blocks the way.");
+    }
+
+    // Ground follow / landing
+    ground = world_.groundHeight(p_.pos.x, p_.pos.z, p_.pos.y, fs.radius, 0.55f, &groundBox);
+    bool airborne = p_.state == PState::Air || p_.state == PState::Glide;
+    p_.onGround = false;
+    if (p_.state == PState::Swim || p_.state == PState::Dive) {
+        if (p_.pos.y < ground) p_.pos.y = ground;
+        if (p_.state == PState::Swim && !deep && p_.pos.y <= ground + 0.3f) {
+            p_.pos.y = ground;
+            setState(PState::Ground);
+        }
+    } else if (p_.state != PState::Climb) {
+        if (p_.pos.y <= ground + (airborne ? 0.f : 0.35f) && p_.vel.y <= 0.01f) {
+            // steep-slope limit: can't walk up cliffs made of terrain
+            Vec3 n = world_.terrainNormal(p_.pos.x, p_.pos.z);
+            if (groundBox < 0 && n.y < 0.6f && ground > oldGround + 0.02f && !airborne) {
+                p_.pos.x = old.x;
+                p_.pos.z = old.z;
+                ground = oldGround;
+            }
+            if (airborne && p_.vel.y < -8.f) synth_.play(Sfx::Land);
+            if (airborne && p_.vel.y < -6.f) burst(p_.pos, {0.8f, 0.75f, 0.6f}, 6, 2.f, 0.4f, 0.4f);
+            p_.pos.y = ground;
+            p_.vel.y = 0;
+            p_.onGround = true;
+            if (airborne) setState(PState::Ground);
+        } else if (p_.state == PState::Ground && p_.pos.y > ground + 0.35f) {
+            setState(PState::Air);
+        }
+    }
+
+    // Water handling for land states
+    float newDepth = world_.inWater(p_.pos.x, p_.pos.z) ? wl - ground : 0.f;
+    bool nowDeep = newDepth > fs.height * 0.6f;
+    if (nowDeep && p_.pos.y < wl - fs.height * 0.5f &&
+        (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide ||
+         p_.state == PState::Dodge || p_.state == PState::Charge)) {
+        if (fs.canSwim) {
+            setState(PState::Swim);
+            synth_.play(Sfx::Splash);
+            burst(Vec3{p_.pos.x, wl, p_.pos.z}, {0.7f, 0.85f, 1}, 12, 3.f, 0.4f, 0.6f);
+        } else {
+            synth_.play(Sfx::Splash);
+            showMessage(std::string(fs.name) + (p_.form == FORM_EMBERCLAW ? " hates water!" : " is too heavy to swim!"));
+            hurtPlayer(1, p_.pos);
+            p_.pos = p_.lastSafe;
+            p_.vel = {0, 0, 0};
+            setState(PState::Ground);
+        }
+    }
+    if (p_.state == PState::Ground && !nowDeep && newDepth <= 0.01f && p_.onGround) {
+        if (p_.stateT > 0.3f) p_.lastSafe = p_.pos;
+    }
+    // Never sink below terrain
+    float th = world_.terrainHeight(p_.pos.x, p_.pos.z);
+    if (p_.pos.y < th) p_.pos.y = th;
+
+    float hs = lenXZ(p_.vel);
+    if (p_.state != PState::Climb) p_.speed01 = saturate(hs / std::max(1.f, fs.runSpeed));
+}
+
+void Game::playerAttack() {
+    const FormStats& fs = formStats(p_.form);
+    if (p_.attackT >= 0) return;
+    Vec3 aim = forwardOf(p_.yaw);
+    if (lockTarget_ >= 0 && lockTarget_ < int(enemies_.size()) && enemies_[lockTarget_].alive) {
+        aim = normalize(enemies_[lockTarget_].pos + Vec3{0, 0.7f, 0} - (p_.pos + Vec3{0, fs.height * 0.6f, 0}));
+        p_.yaw = yawOf(Vec3{aim.x, 0, aim.z});
+    }
+    Vec3 origin = p_.pos + Vec3{0, fs.height * 0.6f, 0} + forwardOf(p_.yaw) * (fs.radius + 0.2f);
+    switch (p_.form) {
+        case FORM_HEROINE: {
+            if (p_.magic < 8) {
+                showMessage("Not enough magic.", 1.5f);
+                return;
+            }
+            p_.magic -= 8;
+            p_.attackT = 0;
+            projectiles_.push_back({origin, aim * 22.f, 1.2f, 1.f, 0.35f, Element::Magic, true, 0});
+            synth_.play(Sfx::Bolt);
+            break;
+        }
+        case FORM_STONEHORN:
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.8f, 1.6f, Element::Earth,
+                       2.f * (1.f + 0.25f * save_.progress[FORM_STONEHORN].stage()));
+            synth_.play(Sfx::Hit);
+            break;
+        case FORM_EMBERCLAW:
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.5f, 1.3f, Element::Fire,
+                       1.5f * (1.f + 0.25f * save_.progress[FORM_EMBERCLAW].stage()));
+            burst(origin + forwardOf(p_.yaw) * 0.6f, {1, 0.6f, 0.2f}, 5, 3.f, 0.35f, 0.25f);
+            synth_.play(Sfx::Hit);
+            break;
+        case FORM_TIDEFIN:
+            p_.attackT = 0;
+            projectiles_.push_back({origin, aim * 16.f, 0.9f, 1.f + 0.5f * save_.progress[FORM_TIDEFIN].stage(), 0.4f,
+                                    Element::Water, true, 2});
+            synth_.play(Sfx::Spit);
+            break;
+        default: break;
+    }
+    (void)fs;
+}
+
+void Game::playerSpecial(float dt, bool pressed, bool held) {
+    switch (p_.form) {
+        case FORM_HEROINE:
+            if (pressed) showMessage("Rescue creatures, then hold Q to transform.", 2.f);
+            break;
+        case FORM_STONEHORN:
+            if (pressed && p_.state == PState::Ground) {
+                if (p_.energy < 25) {
+                    showMessage("Stonehorn is out of breath.", 1.5f);
+                    break;
+                }
+                p_.energy -= 25;
+                p_.state = PState::Charge;
+                p_.stateT = 0;
+                synth_.play(Sfx::Charge);
+            }
+            break;
+        case FORM_EMBERCLAW: {
+            p_.specialT = -1;
+            if (!held || p_.energy <= 0 || p_.state == PState::Swim) break;
+            p_.specialT = 0.5f;
+            p_.energy -= 30.f * dt;
+            flameSfxT_ -= dt;
+            if (flameSfxT_ <= 0) {
+                synth_.play(Sfx::Flame);
+                flameSfxT_ = 0.1f;
+            }
+            float range = 0.45f + 0.15f * save_.progress[FORM_EMBERCLAW].stage();
+            Vec3 f = forwardOf(p_.yaw);
+            Vec3 origin = p_.pos + Vec3{0, 0.9f, 0} + f * 0.9f;
+            static Rng rng(4242);
+            for (int i = 0; i < 2; ++i) {
+                Vec3 d = normalize(f + Vec3{rng.range(-0.25f, 0.25f), rng.range(-0.1f, 0.15f), rng.range(-0.25f, 0.25f)});
+                projectiles_.push_back({origin, d * 11.f, range, 0.5f, 0.6f, Element::Fire, true, 1});
+            }
+            break;
+        }
+        case FORM_TIDEFIN:
+            if (pressed && p_.state != PState::Swim && p_.state != PState::Dive)
+                showMessage("Tidefin can only dive in deep water.", 1.5f);
+            break;
+        default: break;
+    }
+}
+
+void Game::updateCamera(float dt, const InputState& in) {
+    const FormStats& fs = formStats(p_.form);
+    float ySign = settings_.invertY ? -1.f : 1.f;
+    camYaw_ = wrapAngle(camYaw_ - in.lookX);
+    camPitch_ = clampf(camPitch_ + in.lookY * ySign, -0.25f, 1.2f);
+    bool manual = std::fabs(in.lookX) + std::fabs(in.lookY) > 1e-4f;
+    idleCamT_ = manual ? 0 : idleCamT_ + dt;
+
+    if (lockTarget_ >= 0 && (lockTarget_ >= int(enemies_.size()) || !enemies_[lockTarget_].alive ||
+                             length(enemies_[lockTarget_].pos - p_.pos) > 22)) lockTarget_ = -1;
+    if (lockTarget_ >= 0) {
+        Vec3 d = p_.pos - enemies_[lockTarget_].pos;
+        float want = std::atan2(d.x, d.z);
+        camYaw_ = wrapAngle(camYaw_ + wrapAngle(want - camYaw_) * saturate(dt * 6));
+    } else if (settings_.autoCamera && idleCamT_ > 1.0f && p_.speed01 > 0.2f && p_.state != PState::Climb) {
+        float diff = wrapAngle(p_.yaw - camYaw_);
+        // don't swing round when running toward the camera
+        if (std::fabs(diff) < 2.4f) camYaw_ = wrapAngle(camYaw_ + diff * saturate(dt * 1.2f * p_.speed01));
+    }
+    if (p_.state == PState::Climb) camPitch_ = approach(camPitch_, 0.15f, dt);
+
+    Vec3 target = p_.pos + Vec3{0, fs.height * 0.85f + 0.5f, 0};
+    camTarget_ = lerp(camTarget_, target, saturate(dt * 10));
+    float dist = camDist_ * (p_.form == FORM_STONEHORN ? 1.15f : 1.f);
+    Vec3 off{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
+    float safe = world_.cameraRay(camTarget_, off, dist);
+    Vec3 want = camTarget_ + off * safe;
+    camPos_ = lerp(camPos_, want, saturate(dt * 14));
+    float minY = world_.terrainHeight(camPos_.x, camPos_.z) + 0.4f;
+    if (camPos_.y < minY) camPos_.y = minY;
+}
+
+}  // namespace k64

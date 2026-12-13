@@ -1,0 +1,46 @@
+# Kameo 64: Recompiled & Restored (fan reconstruction)
+
+A non-commercial fan homage that imagines the creature-transformation adventure Rare was developing around 1999 to 2002. It is built as a native PC game, styled after the GameCube era, with an optional N64-style "retro" look.
+
+**Important:**
+- This project contains **no** original Rare or Microsoft code, data, art, audio or characters. No N64 or GameCube build of Kameo is publicly available, so nothing is recompiled. See HISTORICAL_EVIDENCE.md.
+- The heroine (Fenna), all creatures, the world, the story, the textures, the models, the sound and the music are **original** work for this project. Only publicly documented *game mechanics* (capturing, evolving, companions, transformation) inform the design.
+- Not affiliated with or endorsed by Rare or Microsoft. A public release should use an original title.
+
+## Status (prototype 0.1)
+Playable today, built and tested headless:
+- A forest test level (Whisperwood Glade)
+- The heroine can run, jump, glide, swim, climb, dodge and fire magic bolts
+- Three transformations: Stonehorn, Emberclaw and Tidefin
+- Thorn-cage creature rescue
+- Elemental puzzles (cracked wall, ice barrier, underwater passage)
+- Brambleblight enemies with elemental weaknesses
+- Creature XP, levels and evolution stages
+- Glimmer-mote collectibles and a Heartstone goal
+- Saves and autosave, main and pause menus, a debug console
+- Three presentation modes
+
+See PROJECT_STATUS.md for the full status.
+
+## Controls (defaults, rebindable in settings.ini)
+| Action | Keyboard / mouse | Gamepad |
+|---|---|---|
+| Move / camera | WASD / mouse or arrow keys | Left / right stick |
+| Jump (hold in air to glide) | Space | A |
+| Attack | J / left click | X |
+| Special (Charge, Flame Breath, Dive) | K / right click | B |
+| Dodge roll | L | LB |
+| Lock on | F / middle click | LT |
+| Transformation wheel (hold, point, release) | Q | RB |
+| Direct transform | 1 Fenna, 2 Stonehorn, 3 Emberclaw, 4 Tidefin | |
+| Pause | Esc | Start |
+| Presentation / CRT / dither / filter | F2 / F3 / F4 / F5 | |
+| Fullscreen / screenshot / console | F11 / F12 / F1 or ` | |
+
+## Presentation modes
+- **GameCube Era** (default): 640×480, 4:3, 60 FPS, bilinear filtering, glow, higher-detail models and textures.
+- **N64 Retro**: 320×240, 30 FPS, RGB555 dithering, three-point filtering, chunkier assets.
+- **Enhanced Wide**: configurable resolution (default 960×540), fps cap (default 120).
+- CRT scanline filter: optional in every mode.
+
+Build instructions: BUILD.md.

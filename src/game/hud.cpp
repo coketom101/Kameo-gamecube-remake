@@ -1,0 +1,328 @@
+// Scene rendering, HUD, menus and overlays.
+#include "game/game.h"
+#include "core/log.h"
+#include "render/font.h"
+
+namespace k64 {
+namespace {
+const Vec3 kSkyTop{0.28f, 0.48f, 0.88f}, kHorizon{0.78f, 0.86f, 0.95f};
+const Vec3 kGold{1.0f, 0.85f, 0.35f}, kWhite{1, 1, 1}, kDim{0.7f, 0.7f, 0.8f};
+
+ModelId modelFor(Form f) {
+    switch (f) {
+        case FORM_STONEHORN: return MDL_STONEHORN;
+        case FORM_EMBERCLAW: return MDL_EMBERCLAW;
+        case FORM_TIDEFIN: return MDL_TIDEFIN;
+        default: return MDL_FENNA;
+    }
+}
+
+AnimMode animFor(PState s) {
+    switch (s) {
+        case PState::Air: return AnimMode::Air;
+        case PState::Glide: return AnimMode::Glide;
+        case PState::Swim: case PState::Dive: return AnimMode::Swim;
+        case PState::Climb: return AnimMode::Climb;
+        case PState::Dodge: return AnimMode::Dodge;
+        case PState::Charge: return AnimMode::Charge;
+        case PState::Hurt: return AnimMode::Hurt;
+        default: return AnimMode::Ground;
+    }
+}
+
+bool project(const Rasterizer& r, const Vec3& p, int& sx, int& sy) {
+    Vec4 c = r.proj * (r.view * Vec4{p.x, p.y, p.z, 1});
+    if (c.w < 0.1f) return false;
+    sx = int((c.x / c.w * 0.5f + 0.5f) * r.width());
+    sy = int((1 - (c.y / c.w * 0.5f + 0.5f)) * r.height());
+    return true;
+}
+
+int uiScale(const Rasterizer& r, bool large) { return std::max(1, r.height() / 240) + (large ? 1 : 0); }
+
+void centerText(Rasterizer& r, int y, const std::string& s, const Vec3& c, int sc) {
+    drawText(r, (r.width() - textWidth(s, sc)) / 2, y, s, c, sc);
+}
+
+// Word-wrap into lines of at most `cols` characters.
+std::vector<std::string> wrap(const std::string& s, int cols) {
+    std::vector<std::string> out;
+    std::string line, word;
+    auto flush = [&] {
+        if (!line.empty()) out.push_back(line);
+        line.clear();
+    };
+    for (size_t i = 0; i <= s.size(); ++i) {
+        char c = i < s.size() ? s[i] : ' ';
+        if (c == ' ') {
+            if (int(line.size() + word.size() + 1) > cols) flush();
+            if (!word.empty()) line += (line.empty() ? "" : " ") + word;
+            word.clear();
+        } else word += c;
+    }
+    flush();
+    return out;
+}
+}  // namespace
+
+void Game::render(Rasterizer& r) {
+    applyPresentation();
+    bool retro = settings_.retro();
+    r.filter = retro ? (settings_.threePointFilter ? TexFilter::ThreePoint : TexFilter::Nearest) : TexFilter::Bilinear;
+    float aspect = float(r.width()) / float(r.height());
+    r.proj = Mat4::perspective(60.f * kPi / 180.f, aspect, 0.25f, 500.f);
+
+    Vec3 eye = camPos_, target = camTarget_;
+    if (mode_ == Mode::Title) {
+        target = {0, 2.5f, 10};
+        eye = target + Vec3{std::sin(camYaw_) * 30, 12, std::cos(camYaw_) * 30};
+    }
+    if (shake_ > 0 && settings_.screenShake) {
+        eye += Vec3{std::sin(time_ * 90) * shake_ * 0.4f, std::cos(time_ * 77) * shake_ * 0.4f, 0};
+    }
+    r.eye = eye;
+    r.view = Mat4::lookAt(eye, target, {0, 1, 0});
+    bool underwater = world_.inWater(eye.x, eye.z) && eye.y < world_.waterLevel();
+    r.fogColor = underwater ? Vec3{0.15f, 0.35f, 0.55f} : kHorizon;
+    r.fogNear = underwater ? 2.f : (retro ? 28.f : 45.f);
+    r.fogFar = underwater ? 22.f : (retro ? 95.f : 140.f);
+    r.clearSky(kSkyTop, kHorizon, kHorizon * 0.9f);
+
+    world_.render(r, tex_, time_);
+
+    // Cages, collectibles
+    for (const Cage& c : cages_) {
+        if (c.open) continue;
+        float sh = c.shake > 0 ? std::sin(time_ * 80) * 0.08f : 0;
+        AnimState a;
+        a.time = time_;
+        a.speed01 = 0.3f;
+        models_.draw(r, tex_, modelFor(c.creature), Mat4::translate(c.pos + Vec3{0, 0.1f, 0}) * Mat4::rotateY(time_ * 0.3f), a);
+        AnimState s;
+        models_.draw(r, tex_, MDL_CAGE, Mat4::translate(c.pos + Vec3{sh, 0, 0}), s);
+    }
+    for (size_t i = 0; i < world_.motes.size(); ++i) {
+        if (save_.motes[i]) continue;
+        AnimState a;
+        a.time = time_ + i;
+        models_.draw(r, tex_, MDL_MOTE, Mat4::translate(world_.motes[i]), a);
+    }
+    if (!save_.heartstone) {
+        AnimState a;
+        a.time = time_;
+        models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);
+        r.billboard(world_.heartstone + Vec3{0, 0.4f, 0}, 2.5f + 0.3f * std::sin(time_ * 4), {0.4f, 1, 0.6f}, 0.5f,
+                    Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Enemies
+    for (const Enemy& e : enemies_) {
+        if (!e.alive) continue;
+        AnimState a;
+        a.time = e.animTime;
+        a.speed01 = saturate(lenXZ(e.vel) / 3.f);
+        a.flash = e.hurtT > 0 ? 0.7f : 0;
+        models_.draw(r, tex_, MDL_BRAMBLE, Mat4::translate(e.pos) * Mat4::rotateY(e.yaw), a);
+    }
+    // Player
+    if (mode_ != Mode::Title) {
+        bool blink = p_.invuln > 0 && p_.state != PState::Dodge && int(time_ * 20) % 2 == 0;
+        if (!blink) {
+            AnimState a;
+            a.time = p_.animTime;
+            a.speed01 = p_.speed01;
+            a.mode = animFor(p_.state);
+            a.attackT = p_.attackT;
+            a.specialT = p_.specialT;
+            a.flash = p_.transformFlash;
+            a.stage = p_.form == FORM_HEROINE ? 0 : save_.progress[p_.form].stage();
+            Mat4 root = Mat4::translate(p_.pos) * Mat4::rotateY(p_.yaw);
+            if (p_.state == PState::Dodge) root = root * Mat4::translate({0, 0.5f, 0}) * Mat4::rotateX(-p_.stateT / 0.38f * 2 * kPi) * Mat4::translate({0, -0.5f, 0});
+            models_.draw(r, tex_, modelFor(p_.form), root, a);
+        }
+        // blob shadow (classic N64 drop shadow)
+        float g = world_.groundHeight(p_.pos.x, p_.pos.z, p_.pos.y + 0.1f, 0.3f);
+        if (!world_.inWater(p_.pos.x, p_.pos.z) || g > world_.waterLevel()) {
+            Mesh sh;
+            for (int i = 0; i < 8; ++i) {
+                float a0 = i * kPi / 4;
+                Vertex v;
+                v.p = {std::cos(a0) * formStats(p_.form).radius * 1.2f, 0, std::sin(a0) * formStats(p_.form).radius * 1.2f};
+                v.c = {0, 0, 0};
+                sh.verts.push_back(v);
+            }
+            for (uint32_t i = 1; i + 1 < 8; ++i) sh.idx.insert(sh.idx.end(), {0, i + 1, i});
+            DrawParams d;
+            d.model = Mat4::translate({p_.pos.x, g + 0.04f, p_.pos.z});
+            d.blend = Blend::Alpha;
+            d.alpha = 0.45f;
+            d.depthWrite = false;
+            d.cull = false;
+            r.draw(sh, d);
+        }
+        // Emberclaw tail flame
+        if (p_.form == FORM_EMBERCLAW) {
+            Vec3 tail = p_.pos + Vec3{std::sin(p_.yaw) * 1.2f, 1.1f, std::cos(p_.yaw) * 1.2f};
+            r.billboard(tail, 0.6f + 0.15f * std::sin(time_ * 25), {1, 0.55f, 0.15f}, 0.9f, Blend::Additive, tex_.get(TEX_SPARK));
+        }
+    }
+    // Projectiles and particles
+    for (const Projectile& pr : projectiles_) {
+        Vec3 c = pr.kind == 0 ? Vec3{0.7f, 1, 0.9f} : pr.kind == 1 ? Vec3{1, 0.5f, 0.12f} : Vec3{0.5f, 0.75f, 1};
+        float sz = pr.kind == 1 ? 0.6f + (0.6f - pr.life) * 2.5f : 0.7f;
+        r.billboard(pr.pos, sz, c, pr.kind == 1 ? saturate(pr.life * 3) : 1.f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    for (const Particle& p : particles_)
+        r.billboard(p.pos, p.size, p.color, saturate(p.life / p.maxLife), Blend::Additive, tex_.get(TEX_SPARK));
+
+    world_.renderWater(r, tex_, time_);
+    if (underwater) r.fillRect(0, 0, r.width(), r.height(), {0.1f, 0.3f, 0.6f}, 0.3f);
+    if (settings_.useBloom()) r.applyBloom();
+
+    switch (mode_) {
+        case Mode::Title: renderTitle(r); break;
+        case Mode::Paused: renderHud(r); renderPause(r); break;
+        case Mode::Wheel: renderHud(r); renderWheel(r); break;
+        case Mode::Complete: renderHud(r); renderPause(r); break;
+        default: renderHud(r); break;
+    }
+    if (consoleOpen) renderConsole(r);
+}
+
+void Game::renderHud(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    int x = 8 * sc, y = 8 * sc;
+    // hearts: 2 health units per heart
+    int hearts = int(std::ceil(p_.maxHealth / 2));
+    for (int i = 0; i < hearts; ++i) {
+        float fill = saturate((p_.health - i * 2) / 2.f);
+        drawHeart(r, x + i * 9 * sc, y, fill, sc);
+    }
+    y += 10 * sc;
+    // magic bar
+    Vec3 frame = settings_.highContrastHud ? kWhite : Vec3{0.1f, 0.1f, 0.2f};
+    r.fillRect(x - 1, y - 1, 52 * sc + 2, 4 * sc + 2, frame);
+    r.fillRect(x, y, int(52 * sc * p_.magic / p_.maxMagic), 4 * sc, {0.3f, 0.8f, 1.0f});
+    y += 6 * sc;
+    if (p_.form != FORM_HEROINE) {
+        r.fillRect(x - 1, y - 1, 52 * sc + 2, 3 * sc + 2, frame);
+        r.fillRect(x, y, int(52 * sc * p_.energy / 100.f), 3 * sc, {1.0f, 0.6f, 0.2f});
+    }
+    // form panel (top right)
+    const FormStats& fs = formStats(p_.form);
+    std::string nm = fs.name;
+    if (p_.form != FORM_HEROINE) nm += " LV" + std::to_string(save_.progress[p_.form].level());
+    int w = textWidth(nm, sc) + 8 * sc;
+    drawPanel(r, r.width() - w - 6 * sc, 6 * sc, w, 20 * sc);
+    drawText(r, r.width() - w - 2 * sc, 8 * sc, nm, kGold, sc);
+    drawText(r, r.width() - w - 2 * sc, 17 * sc, elementName(fs.element), kDim, sc);
+    // mote counter
+    std::string mc = "* " + std::to_string(motesCollected()) + "/" + std::to_string(world_.motes.size());
+    drawText(r, r.width() - textWidth(mc, sc) - 8 * sc, 30 * sc, mc, kGold, sc);
+    // lock-on reticle
+    if (lockTarget_ >= 0 && lockTarget_ < int(enemies_.size()) && enemies_[lockTarget_].alive) {
+        int sx, sy;
+        if (project(r, enemies_[lockTarget_].pos + Vec3{0, 1.6f, 0}, sx, sy)) {
+            Vec3 c{1, 0.3f, 0.3f};
+            int s = 4 * sc + int(std::sin(time_ * 8) * sc);
+            r.fillRect(sx - s, sy - s, 2 * s, sc, c);
+            r.fillRect(sx - s, sy + s, 2 * s, sc, c);
+            r.fillRect(sx - s, sy - s, sc, 2 * s, c);
+            r.fillRect(sx + s, sy - s, sc, 2 * s + sc, c);
+        }
+    }
+    // message box
+    if (messageT_ > 0 && !message_.empty()) {
+        int cols = std::max(10, (r.width() - 24 * sc) / (6 * sc));
+        auto lines = wrap(message_, cols);
+        int bh = int(lines.size()) * 9 * sc + 8 * sc;
+        int by = r.height() - bh - 8 * sc;
+        drawPanel(r, 8 * sc, by, r.width() - 16 * sc, bh, 0.7f * saturate(messageT_ * 2));
+        for (size_t i = 0; i < lines.size(); ++i) centerText(r, by + 4 * sc + int(i) * 9 * sc, lines[i], kWhite, sc);
+    }
+}
+
+void Game::renderTitle(Rasterizer& r) {
+    int sc = uiScale(r, false);
+    int big = sc * 3;
+    r.fillRect(0, 0, r.width(), 70 * sc, {0.05f, 0.05f, 0.2f}, 0.35f);
+    centerText(r, 14 * sc, "KAMEO 64", kGold, big);
+    centerText(r, 40 * sc, "RECOMPILED & RESTORED", kWhite, sc);
+    centerText(r, 52 * sc, "FAN RECONSTRUCTION - PROTOTYPE 0.1", kDim, sc);
+    std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
+    const char* items[] = {"New Game", "Continue", presentationLabel.c_str(),
+                           settings_.crt ? "CRT Filter: On" : "CRT Filter: Off", "Quit"};
+    int y = r.height() / 2 + 4 * sc;
+    for (int i = 0; i < 5; ++i) {
+        bool sel = i == menuIndex_;
+        centerText(r, y + i * 11 * sc, (sel ? "> " : "  ") + std::string(items[i]) + (sel ? " <" : "  "), sel ? kGold : kWhite, sc);
+    }
+    centerText(r, r.height() - 12 * sc, "Not affiliated with Rare or Microsoft. All assets original.", kDim, sc);
+    if (messageT_ > 0 && message_ == "No save found.") centerText(r, y - 12 * sc, message_, {1, 0.5f, 0.5f}, sc);
+}
+
+void Game::renderPause(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    bool complete = mode_ == Mode::Complete;
+    int w = 200 * sc, h = complete ? 110 * sc : 100 * sc;
+    int x = (r.width() - w) / 2, y = (r.height() - h) / 2;
+    drawPanel(r, x, y, w, h, 0.85f);
+    std::vector<std::string> items;
+    if (complete) {
+        centerText(r, y + 8 * sc, "FOREST HEARTSTONE RECOVERED!", kGold, sc);
+        centerText(r, y + 20 * sc, "Test level complete.", kWhite, sc);
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "Motes %d/%zu   Time %d:%02d", motesCollected(), world_.motes.size(),
+                      int(save_.playTime) / 60, int(save_.playTime) % 60);
+        centerText(r, y + 32 * sc, buf, kDim, sc);
+        items = {"Keep exploring", "Return to title"};
+    } else {
+        centerText(r, y + 8 * sc, "PAUSED", kGold, sc * 2);
+        std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
+        items = {"Resume", "Save game (slot 1)", presentationLabel.c_str(),
+                 settings_.crt ? "CRT Filter: On" : "CRT Filter: Off", "Quit to title"};
+    }
+    int iy = y + (complete ? 50 : 30) * sc;
+    for (size_t i = 0; i < items.size(); ++i) {
+        bool sel = int(i) == menuIndex_;
+        centerText(r, iy + int(i) * 11 * sc, (sel ? "> " : "") + items[i], sel ? kGold : kWhite, sc);
+    }
+    if (!complete && messageT_ > 0 && message_.find("save") != std::string::npos)
+        centerText(r, y + h - 12 * sc, message_, kDim, sc);
+}
+
+void Game::renderWheel(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    int cx = r.width() / 2, cy = r.height() / 2;
+    r.fillRect(0, 0, r.width(), r.height(), {0.05f, 0.0f, 0.15f}, 0.35f);
+    const int dx[4] = {0, 1, 0, -1}, dy[4] = {-1, 0, 1, 0};
+    const Form order[4] = {FORM_HEROINE, FORM_STONEHORN, FORM_EMBERCLAW, FORM_TIDEFIN};
+    for (int i = 0; i < 4; ++i) {
+        Form f = order[i];
+        int px = cx + dx[i] * 60 * sc, py = cy + dy[i] * 45 * sc;
+        bool sel = wheelChoice_ == f;
+        bool ok = save_.unlocked[f];
+        std::string name = ok ? formStats(f).name : "???";
+        int w = textWidth(name, sc) + 10 * sc;
+        drawPanel(r, px - w / 2, py - 8 * sc, w, 16 * sc, sel ? 0.95f : 0.6f);
+        drawText(r, px - w / 2 + 5 * sc, py - 4 * sc, name, sel ? kGold : (ok ? kWhite : kDim), sc);
+    }
+    centerText(r, cy - 3 * sc, "CHOOSE", kGold, sc);
+}
+
+void Game::renderConsole(Rasterizer& r) {
+    int sc = uiScale(r, false);
+    int h = 120 * sc;
+    r.fillRect(0, 0, r.width(), h, {0, 0, 0}, 0.75f);
+    char stats[128];
+    std::snprintf(stats, sizeof stats, "TRIS %d  PX %d  POS %.1f %.1f %.1f  PROJ %zu  PART %zu", r.trianglesDrawn,
+                  r.pixelsShaded, p_.pos.x, p_.pos.y, p_.pos.z, projectiles_.size(), particles_.size());
+    drawText(r, 4 * sc, 4 * sc, stats, {0.6f, 1, 0.6f}, sc, false);
+    int y = 14 * sc;
+    for (const auto& l : consoleOut_) {
+        drawText(r, 4 * sc, y, l.substr(0, size_t(r.width() / (6 * sc))), kWhite, sc, false);
+        y += 8 * sc;
+    }
+    drawText(r, 4 * sc, h - 10 * sc, "] " + consoleLine_ + (int(time_ * 2) % 2 ? "_" : ""), kGold, sc, false);
+}
+
+}  // namespace k64

@@ -1,0 +1,461 @@
+// Headless unit and gameplay tests. Run via `ctest` or directly.
+#include <cstdio>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "audio/synth.h"
+#include "game/game.h"
+#include "render/raster.h"
+
+using namespace k64;
+
+namespace {
+int gFailed = 0, gPassed = 0;
+#define CHECK(cond)                                                                 \
+    do {                                                                            \
+        if (!(cond)) {                                                              \
+            std::printf("    FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);         \
+            ok = false;                                                             \
+        }                                                                           \
+    } while (0)
+
+struct TestCase { const char* name; std::function<bool()> fn; };
+std::vector<TestCase>& registry() { static std::vector<TestCase> r; return r; }
+struct Reg { Reg(const char* n, std::function<bool()> f) { registry().push_back({n, std::move(f)}); } };
+#define TEST(name) static bool name(); static Reg reg_##name(#name, name); static bool name()
+
+// ---- helpers for gameplay simulation ----
+struct Sim {
+    Settings s;
+    Game g{s};
+    Sim() {
+        s.setDefaultKeys();
+        g.saveDir = std::filesystem::temp_directory_path().string();
+        g.init();
+        g.startNewGame();
+        g.setMode(Mode::Playing);
+    }
+    void run(int frames, const std::function<void(InputState&, int)>& setup = nullptr) {
+        InputState prev;
+        for (int i = 0; i < frames; ++i) {
+            InputState in;
+            if (setup) setup(in, i);
+            for (int b = 0; b < BTN_COUNT; ++b) in.pressed[b] = in.held[b] && !prev.held[b];
+            g.update(1.f / 60.f, in);
+            prev = in;
+        }
+    }
+    void place(float x, float z, float yaw, float yOff = 0.f) {
+        Player& p = g.player();
+        p.pos = {x, g.world().groundHeight(x, z, 100.f, 0.5f) + yOff, z};
+        p.vel = {};
+        p.yaw = yaw;
+        p.state = PState::Ground;
+        p.lastSafe = p.pos;
+        g.setCameraYaw(yaw);
+        run(2);
+    }
+};
+}  // namespace
+
+TEST(math_projection_centre) {
+    bool ok = true;
+    Mat4 v = Mat4::lookAt({0, 0, 5}, {0, 0, 0}, {0, 1, 0});
+    Mat4 p = Mat4::perspective(1.0f, 4.f / 3.f, 0.1f, 100.f);
+    Vec4 c = p * (v * Vec4{0, 0, 0, 1});
+    CHECK(std::fabs(c.x / c.w) < 1e-5f);
+    CHECK(std::fabs(c.y / c.w) < 1e-5f);
+    CHECK(c.w > 0);
+    return ok;
+}
+
+TEST(raster_triangle_and_culling) {
+    bool ok = true;
+    Rasterizer r;
+    r.resize(64, 48);
+    r.view = Mat4::lookAt({0, 0, 3}, {0, 0, 0}, {0, 1, 0});
+    r.proj = Mat4::perspective(1.0f, 64.f / 48.f, 0.1f, 50.f);
+    r.clearSky({0, 0, 0}, {0, 0, 0}, {0, 0, 0});
+    Mesh m;
+    Vertex a, b, c;
+    a.p = {-1, -1, 0}; b.p = {1, -1, 0}; c.p = {0, 1, 0};
+    a.c = b.c = c.c = {1, 0, 0};
+    m.verts = {a, b, c};
+    m.idx = {0, 1, 2};
+    DrawParams dp;
+    dp.fog = false;
+    r.draw(m, dp);
+    const auto& cb = r.colorBuffer();
+    size_t centre = (size_t(24) * 64 + 32) * 3;
+    CHECK(cb[centre] > 0.9f && cb[centre + 1] < 0.1f);
+    // Reverse winding must be culled.
+    r.clearSky({0, 0, 0}, {0, 0, 0}, {0, 0, 0});
+    m.idx = {0, 2, 1};
+    r.draw(m, dp);
+    CHECK(r.colorBuffer()[centre] < 0.1f);
+    // ... unless culling is disabled.
+    dp.cull = false;
+    r.draw(m, dp);
+    CHECK(r.colorBuffer()[centre] > 0.9f);
+    return ok;
+}
+
+TEST(raster_depth_and_near_clip) {
+    bool ok = true;
+    Rasterizer r;
+    r.resize(64, 48);
+    r.view = Mat4::lookAt({0, 0, 3}, {0, 0, 0}, {0, 1, 0});
+    r.proj = Mat4::perspective(1.0f, 64.f / 48.f, 0.1f, 50.f);
+    r.clearSky({0, 0, 0}, {0, 0, 0}, {0, 0, 0});
+    auto tri = [](float z, Vec3 col) {
+        Mesh m;
+        Vertex a, b, c;
+        a.p = {-2, -2, z}; b.p = {2, -2, z}; c.p = {0, 2, z};
+        a.c = b.c = c.c = col;
+        m.verts = {a, b, c};
+        m.idx = {0, 1, 2};
+        return m;
+    };
+    DrawParams dp;
+    dp.fog = false;
+    r.draw(tri(0.5f, {0, 1, 0}), dp);   // near
+    r.draw(tri(-0.5f, {0, 0, 1}), dp);  // far, drawn second, must be hidden
+    size_t centre = (size_t(24) * 64 + 32) * 3;
+    CHECK(r.colorBuffer()[centre + 1] > 0.9f);
+    // A triangle crossing the camera plane must not crash and must draw something.
+    Mesh big;
+    Vertex a, b, c;
+    a.p = {-5, -1, 10}; b.p = {5, -1, 10}; c.p = {0, -1, -20};
+    a.c = b.c = c.c = {1, 1, 1};
+    big.verts = {a, b, c};
+    big.idx = {0, 1, 2};
+    r.clearSky({0, 0, 0}, {0, 0, 0}, {0, 0, 0});
+    dp.cull = false;
+    r.draw(big, dp);
+    CHECK(r.trianglesDrawn >= 1);
+    return ok;
+}
+
+TEST(dither_quantises_to_rgb555) {
+    bool ok = true;
+    Rasterizer r;
+    r.resize(8, 8);
+    r.fillRect(0, 0, 8, 8, {0.5f, 0.25f, 0.75f});
+    std::vector<uint32_t> px;
+    r.present(px, true);
+    for (uint32_t p : px) {
+        int red = (p >> 16) & 255;
+        CHECK((red >> 3) == ((red & 0xF8) >> 3));  // expanded 5-bit value
+        CHECK(((red & 7) == ((red >> 5) & 7)));    // low bits replicate high bits
+    }
+    std::vector<uint32_t> crt;
+    r.presentCRT(crt, 3, true);
+    CHECK(crt.size() == size_t(24 * 24));
+    return ok;
+}
+
+TEST(terrain_and_spawn) {
+    bool ok = true;
+    Sim s;
+    World& w = s.g.world();
+    CHECK(std::fabs(w.playerSpawn.y - w.terrainHeight(0, 50)) < 1e-4f);
+    CHECK(w.terrainHeight(0, -45) > 5.5f);   // plateau
+    CHECK(w.terrainHeight(40, 10) < -2.5f);  // pond basin
+    CHECK(w.inWater(40, 10));
+    CHECK(!w.inWater(0, 40));
+    return ok;
+}
+
+TEST(player_runs_forward) {
+    bool ok = true;
+    Sim s;
+    Vec3 start = s.g.player().pos;
+    s.run(90, [](InputState& in, int) { in.moveY = 1; });
+    Vec3 end = s.g.player().pos;
+    CHECK(start.z - end.z > 8.f);  // forward is -Z at camera yaw 0
+    CHECK(s.g.player().state == PState::Ground);
+    return ok;
+}
+
+TEST(player_jump_and_land) {
+    bool ok = true;
+    Sim s;
+    float y0 = s.g.player().pos.y, peak = y0;
+    s.run(90, [&](InputState& in, int i) {
+        in.held[BTN_JUMP] = i < 20;
+        peak = std::max(peak, s.g.player().pos.y);
+    });
+    CHECK(peak - y0 > 1.4f);
+    CHECK(std::fabs(s.g.player().pos.y - y0) < 0.3f);
+    CHECK(s.g.player().state == PState::Ground);
+    return ok;
+}
+
+TEST(glide_slows_fall) {
+    bool ok = true;
+    auto fallTime = [](bool glide) {
+        Sim s;
+        s.place(0, 40, 0, 15.f);
+        s.g.player().state = PState::Air;
+        int frames = 0;
+        while (s.g.player().state != PState::Ground && frames < 900) {
+            s.run(1, [&](InputState& in, int) { in.held[BTN_JUMP] = glide; });
+            ++frames;
+        }
+        return frames;
+    };
+    int normal = fallTime(false), glided = fallTime(true);
+    CHECK(glided > normal * 2);
+    return ok;
+}
+
+TEST(climb_vine_to_plateau) {
+    bool ok = true;
+    Sim s;
+    s.place(0, -27.5f, 0);
+    s.run(360, [](InputState& in, int) { in.moveY = 1; });
+    CHECK(s.g.player().pos.y > 6.0f);
+    CHECK(s.g.player().pos.z < -30.5f);
+    return ok;
+}
+
+TEST(rescue_stonehorn_with_bolts) {
+    bool ok = true;
+    Sim s;
+    s.place(-12, 28, 0);
+    CHECK(!s.g.save().unlocked[FORM_STONEHORN]);
+    s.run(240, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 40) < 2; });
+    CHECK(s.g.save().unlocked[FORM_STONEHORN]);
+    CHECK(s.g.transformTo(FORM_STONEHORN));
+    CHECK(s.g.player().form == FORM_STONEHORN);
+    return ok;
+}
+
+TEST(stonehorn_charge_breaks_cracked_wall) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.place(-33.5f, -37.f, 0);
+    CHECK(s.g.transformTo(FORM_STONEHORN));
+    s.run(70, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 3; });
+    CHECK(s.g.save().wallBroken);
+    // The heroine's bolt must NOT break it.
+    Sim h;
+    h.place(-33.5f, -37.f, 0);
+    h.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    CHECK(!h.g.save().wallBroken);
+    return ok;
+}
+
+TEST(emberclaw_melts_ice) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.place(-26.5f, 0, kPi / 2);  // face west (-X)
+    CHECK(s.g.transformTo(FORM_EMBERCLAW));
+    s.run(180, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(s.g.save().iceMelted);
+    // Heroine bolts bounce off the ice
+    Sim h;
+    h.place(-26.5f, 0, kPi / 2);
+    h.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    CHECK(!h.g.save().iceMelted);
+    return ok;
+}
+
+TEST(tidefin_dives_under_curtain_wall) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.place(38, 10, -kPi / 2);  // face east (+X)
+    s.run(5);
+    CHECK(s.g.player().state == PState::Swim);
+    CHECK(s.g.transformTo(FORM_TIDEFIN));
+    s.run(300, [](InputState& in, int i) {
+        in.moveY = i > 40 ? 1.f : 0.f;
+        in.held[BTN_SPECIAL] = i < 70;
+    });
+    CHECK(s.g.player().pos.x > 46.5f);
+    // Fenna (surface swimmer) cannot pass the wall.
+    Sim h;
+    h.place(38, 10, -kPi / 2);
+    h.run(300, [](InputState& in, int) { in.moveY = 1; });
+    CHECK(h.g.player().pos.x < 44.f);
+    return ok;
+}
+
+TEST(heavy_forms_cannot_swim) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.place(14, 10, -kPi / 2);
+    CHECK(s.g.transformTo(FORM_STONEHORN));
+    s.run(300, [](InputState& in, int) { in.moveY = 1; });
+    CHECK(!s.g.world().inWater(s.g.player().pos.x, s.g.player().pos.z) ||
+          s.g.world().terrainHeight(s.g.player().pos.x, s.g.player().pos.z) > -0.5f);
+    CHECK(s.g.player().health < s.g.player().maxHealth);
+    return ok;
+}
+
+TEST(transform_refused_when_locked) {
+    bool ok = true;
+    Sim s;
+    CHECK(!s.g.transformTo(FORM_EMBERCLAW));
+    CHECK(s.g.player().form == FORM_HEROINE);
+    return ok;
+}
+
+TEST(elements_and_progression) {
+    bool ok = true;
+    CHECK(elementMultiplier(Element::Fire, Element::Plant) == 2.f);
+    CHECK(elementMultiplier(Element::Water, Element::Plant) == 0.5f);
+    CreatureProgress p;
+    CHECK(p.level() == 1 && p.stage() == 0);
+    p.xp = CreatureProgress::xpForLevel(3);
+    CHECK(p.level() == 3 && p.stage() == 1);
+    p.xp = CreatureProgress::xpForLevel(6);
+    CHECK(p.stage() == 2);
+    int implemented = 0;
+    for (auto& r : roster()) implemented += r.implemented;
+    CHECK(roster().size() == 12 && implemented == 3);
+    return ok;
+}
+
+TEST(enemy_defeat_gives_creature_xp) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    s.g.transformTo(FORM_EMBERCLAW);
+    auto& e = s.g.enemies()[0];
+    s.place(e.pos.x, e.pos.z + 2.5f, 0);
+    s.run(240, [](InputState& in, int i) { in.held[BTN_SPECIAL] = true; });
+    CHECK(!s.g.enemies()[0].alive);
+    CHECK(s.g.save().progress[FORM_EMBERCLAW].xp > 0);
+    return ok;
+}
+
+TEST(save_load_roundtrip) {
+    bool ok = true;
+    Sim s;
+    s.g.save().unlocked[FORM_TIDEFIN] = true;
+    s.g.save().progress[FORM_TIDEFIN].xp = 55;
+    s.g.save().motes[3] = true;
+    s.g.save().iceMelted = true;
+    CHECK(s.g.saveToSlot(3));
+    Sim t;
+    t.g.saveDir = s.g.saveDir;
+    CHECK(t.g.loadFromSlot(3));
+    CHECK(t.g.save().unlocked[FORM_TIDEFIN]);
+    CHECK(t.g.save().progress[FORM_TIDEFIN].xp == 55);
+    CHECK(t.g.save().motes[3]);
+    bool iceGone = true;
+    for (auto& b : t.g.world().boxes)
+        if (b.kind == BoxKind::Ice && b.alive) iceGone = false;
+    CHECK(iceGone);
+    std::filesystem::remove(s.g.savePath(3));
+    return ok;
+}
+
+TEST(settings_roundtrip) {
+    bool ok = true;
+    Settings a;
+    a.setDefaultKeys();
+    a.presentation = 2;
+    a.fpsCap = 144;
+    a.keys["jump"] = "K";
+    std::string p = (std::filesystem::temp_directory_path() / "k64_settings_test.ini").string();
+    CHECK(a.save(p));
+    Settings b;
+    CHECK(b.load(p));
+    CHECK(b.presentation == 2 && b.fpsCap == 144 && b.keys["jump"] == "K");
+    std::filesystem::remove(p);
+    return ok;
+}
+
+TEST(full_frame_renders) {
+    bool ok = true;
+    Sim s;
+    s.run(30, [](InputState& in, int) { in.moveY = 1; });
+    Rasterizer r;
+    r.resize(320, 240);
+    s.g.render(r);
+    CHECK(r.trianglesDrawn > 200);
+    std::vector<uint32_t> px;
+    r.present(px, true);
+    int distinct = 0;
+    for (size_t i = 1; i < px.size(); i += 97) distinct += px[i] != px[i - 1];
+    CHECK(distinct > 50);
+    return ok;
+}
+
+TEST(synth_produces_audio) {
+    bool ok = true;
+    Synth syn;
+    syn.play(Sfx::Rescue);
+    syn.setMusic(1);
+    std::vector<float> buf(2048 * 2);
+    syn.mix(buf.data(), 2048, 44100);
+    float peak = 0;
+    for (float f : buf) peak = std::max(peak, std::fabs(f));
+    CHECK(peak > 0.01f && peak <= 1.0f);
+    return ok;
+}
+
+TEST(full_puzzle_chain) {
+    // Scripted progression through the whole test level using real mechanics.
+    bool ok = true;
+    Sim s;
+    // 1. Rescue Stonehorn
+    s.place(-12, 28, 0);
+    s.run(240, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 40) < 2; });
+    CHECK(s.g.save().unlocked[FORM_STONEHORN]);
+    // 2. Climb vine to plateau as Fenna, walk to the wall, charge as Stonehorn
+    s.place(0, -27.5f, 0);
+    s.run(360, [](InputState& in, int) { in.moveY = 1; });
+    CHECK(s.g.player().pos.y > 6.f);
+    s.place(-33.5f, -37.f, 0);
+    s.g.transformTo(FORM_STONEHORN);
+    s.run(70, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 3; });
+    CHECK(s.g.save().wallBroken);
+    // 3. Free Emberclaw inside the cave
+    s.place(-34, -46.f, 0);
+    s.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    CHECK(s.g.save().unlocked[FORM_EMBERCLAW]);
+    // 4. Melt the ice
+    s.place(-26.5f, 0, kPi / 2);
+    s.g.transformTo(FORM_EMBERCLAW);
+    s.run(180, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(s.g.save().iceMelted);
+    // 5. Free Tidefin at the shrine
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-40.5f, 0, kPi / 2);
+    s.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    CHECK(s.g.save().unlocked[FORM_TIDEFIN]);
+    // 6. Dive under the curtain wall and claim the Heartstone
+    s.place(38, 10, -kPi / 2);
+    s.run(5);
+    s.g.transformTo(FORM_TIDEFIN);
+    s.run(600, [&](InputState& in, int i) {
+        in.moveY = i > 40 ? 1.f : 0.f;
+        in.held[BTN_SPECIAL] = i < 70;
+        in.held[BTN_JUMP] = i > 200 && !s.g.save().heartstone;  // surface on the far side
+        if (s.g.save().heartstone) in.moveY = 0;
+    });
+    CHECK(s.g.save().heartstone);
+    CHECK(s.g.mode() == Mode::Complete);
+    return ok;
+}
+
+int main(int argc, char** argv) {
+    std::string filter = argc > 1 ? argv[1] : "";
+    for (auto& t : registry()) {
+        if (!filter.empty() && std::string(t.name).find(filter) == std::string::npos) continue;
+        bool ok = t.fn();
+        std::printf("[%s] %s\n", ok ? "PASS" : "FAIL", t.name);
+        (ok ? gPassed : gFailed)++;
+    }
+    std::printf("\n%d passed, %d failed\n", gPassed, gFailed);
+    return gFailed ? 1 : 0;
+}

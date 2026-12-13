@@ -1,0 +1,522 @@
+#include "game/game.h"
+
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+
+#include "core/log.h"
+#include "render/meshbuild.h"
+
+namespace k64 {
+
+Game::Game(Settings& s) : settings_(s) {}
+
+void Game::applyPresentation() {
+    if (builtPresentation_ == settings_.presentation) return;
+    builtPresentation_ = settings_.presentation;
+    int detail = settings_.retro() ? 1 : 2;
+    tex_.generate(detail);
+    gMeshDetail = detail;
+    models_ = ModelBank{};
+    models_.build();
+    gMeshDetail = 1;
+    logf("presentation: %s", settings_.presentationName());
+}
+
+void Game::init() {
+    applyPresentation();
+    world_.build(tex_);
+    startNewGame();
+    mode_ = Mode::Title;
+    synth_.setMusic(0);
+    logf("game initialised: %zu boxes, %zu trees, %zu motes", world_.boxes.size(), world_.treeSpots.size(),
+         world_.motes.size());
+}
+
+void Game::startNewGame() {
+    world_.build(tex_);
+    save_ = SaveData{};
+    save_.motes.assign(world_.motes.size(), false);
+    p_ = Player{};
+    p_.pos = world_.playerSpawn;
+    p_.lastSafe = p_.pos;
+    p_.yaw = 0;
+    camYaw_ = 0;
+    camPitch_ = 0.3f;
+    camTarget_ = p_.pos + Vec3{0, 1.8f, 0};
+    camPos_ = camTarget_ + Vec3{0, 2, 7};
+    enemies_.clear();
+    for (const Vec3& s : world_.enemySpawns) {
+        Enemy e;
+        e.pos = e.home = s;
+        enemies_.push_back(e);
+    }
+    cages_ = {{world_.cageStonehorn, FORM_STONEHORN}, {world_.cageEmberclaw, FORM_EMBERCLAW},
+              {world_.cageTidefin, FORM_TIDEFIN}};
+    projectiles_.clear();
+    particles_.clear();
+    lockTarget_ = -1;
+    time_ = 0;
+    showMessage("Whisperwood Glade. Free the creatures trapped in thorn cages!", 5.f);
+}
+
+int Game::motesCollected() const {
+    int n = 0;
+    for (bool b : save_.motes) n += b;
+    return n;
+}
+
+void Game::showMessage(const std::string& m, float secs) {
+    if (m != message_) logf("msg: %s", m.c_str());
+    message_ = m;
+    messageT_ = secs;
+}
+
+void Game::burst(const Vec3& at, const Vec3& color, int count, float speed, float size, float life) {
+    static Rng rng(99);
+    for (int i = 0; i < count && particles_.size() < 600; ++i) {
+        Particle p;
+        p.pos = at;
+        p.vel = normalize(Vec3{rng.range(-1, 1), rng.range(-0.3f, 1), rng.range(-1, 1)}) * (speed * rng.range(0.4f, 1.f));
+        p.color = color;
+        p.life = p.maxLife = life * rng.range(0.6f, 1.f);
+        p.size = size;
+        p.gravity = 4.f;
+        particles_.push_back(p);
+    }
+}
+
+void Game::update(float dt, const InputState& in) {
+    dt *= settings_.gameSpeed;
+    time_ += dt;
+    synth_.setVolumes(settings_.masterVolume, settings_.musicVolume, settings_.sfxVolume);
+    if (in.pressed[BTN_CONSOLE]) consoleOpen = !consoleOpen;
+    if (consoleOpen) {
+        updateConsole(in);
+        return;
+    }
+    switch (mode_) {
+        case Mode::Title:
+        case Mode::Paused:
+        case Mode::Complete:
+            updateMenus(in);
+            if (mode_ == Mode::Title) {
+                camYaw_ += dt * 0.08f;
+                p_.animTime += dt;
+            }
+            if (mode_ == Mode::Complete) updateParticles(dt);
+            break;
+        case Mode::Wheel: {
+            // Transformation wheel: time slows to a crawl while choosing.
+            float slow = dt * 0.15f;
+            if (std::fabs(in.moveX) + std::fabs(in.moveY) > 0.5f) {
+                if (std::fabs(in.moveY) >= std::fabs(in.moveX)) wheelChoice_ = in.moveY > 0 ? FORM_HEROINE : FORM_EMBERCLAW;
+                else wheelChoice_ = in.moveX > 0 ? FORM_STONEHORN : FORM_TIDEFIN;
+            }
+            InputState none;
+            updatePlaying(slow, none);
+            if (!in.held[BTN_WHEEL]) {
+                mode_ = Mode::Playing;
+                if (wheelChoice_ >= 0) transformTo(Form(wheelChoice_));
+            }
+            break;
+        }
+        case Mode::Playing:
+            if (in.pressed[BTN_PAUSE]) {
+                mode_ = Mode::Paused;
+                menuIndex_ = 0;
+                synth_.play(Sfx::MenuSelect);
+                break;
+            }
+            if (in.pressed[BTN_WHEEL]) {
+                mode_ = Mode::Wheel;
+                wheelChoice_ = -1;
+                break;
+            }
+            if (in.formSelect >= 0 && in.formSelect < FORM_COUNT) transformTo(Form(in.formSelect));
+            updatePlaying(dt, in);
+            break;
+    }
+}
+
+void Game::updatePlaying(float dt, const InputState& in) {
+    save_.playTime += dt;
+    messageT_ -= dt;
+    shake_ = std::max(0.f, shake_ - dt);
+    if (in.pressed[BTN_LOCK]) {
+        if (lockTarget_ >= 0) lockTarget_ = -1;
+        else {
+            float best = 18.f;
+            for (size_t i = 0; i < enemies_.size(); ++i) {
+                if (!enemies_[i].alive) continue;
+                float d = length(enemies_[i].pos - p_.pos);
+                if (d < best) {
+                    best = d;
+                    lockTarget_ = int(i);
+                }
+            }
+        }
+    }
+    updatePlayer(dt, in);
+    updateCamera(dt, in);
+    updateEnemies(dt);
+    updateProjectiles(dt);
+    updateParticles(dt);
+    updatePickups(dt);
+    for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
+    if (p_.health <= 0) {
+        showMessage("Fenna fainted... the forest spirits carry her back.", 4.f);
+        p_.health = p_.maxHealth;
+        p_.pos = world_.playerSpawn;
+        p_.vel = {};
+        p_.state = PState::Ground;
+        p_.form = FORM_HEROINE;
+    }
+    autosaveT_ += dt;
+    if (autosaveT_ > 90.f) autosave();
+}
+
+void Game::hurtPlayer(float dmg, const Vec3& from) {
+    if (p_.invuln > 0 || god_) return;
+    p_.health -= dmg;
+    p_.invuln = 1.0f;
+    Vec3 away = p_.pos - from;
+    away.y = 0;
+    away = normalize(away);
+    if (length(away) < 0.1f) away = Vec3{0, 0, 1};
+    if (p_.state != PState::Swim && p_.state != PState::Dive && p_.state != PState::Climb) {
+        p_.vel = away * 6.f;
+        p_.vel.y = 4.f;
+        p_.state = PState::Hurt;
+        p_.stateT = 0;
+    }
+    synth_.play(Sfx::Hurt);
+    if (settings_.screenShake) shake_ = 0.25f;
+}
+
+void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
+    if (!e.alive || e.hurtT > 0 || dmg <= 0) return;
+    float mul = elementMultiplier(el, e.element);
+    e.hp -= dmg * mul;
+    e.hurtT = 0.35f;
+    Vec3 away = e.pos - from;
+    away.y = 0;
+    away = normalize(away);
+    e.vel = away * (8.f * (p_.state == PState::Charge ? 1.6f : 1.f));
+    e.vel.y = 5.f;
+    synth_.play(Sfx::Hit);
+    burst(e.pos + Vec3{0, 0.8f, 0}, mul > 1 ? Vec3{1, 0.5f, 0.1f} : Vec3{1, 1, 0.7f}, mul > 1 ? 14 : 6, 4.f, 0.35f, 0.4f);
+    if (mul > 1) showMessage("Super effective!", 1.0f);
+    if (mul < 1) showMessage("The bramble soaks it up... try another element.", 2.f);
+    if (e.hp <= 0) {
+        e.alive = false;
+        synth_.play(Sfx::EnemyDie);
+        burst(e.pos + Vec3{0, 0.7f, 0}, {0.6f, 0.3f, 0.5f}, 24, 6.f, 0.5f, 0.8f);
+        p_.magic = std::min(p_.maxMagic, p_.magic + 20);
+        if (p_.form != FORM_HEROINE) {
+            CreatureProgress& pr = save_.progress[p_.form];
+            int before = pr.stage(), lv = pr.level();
+            pr.xp += 12;
+            if (pr.level() > lv) showMessage(std::string(formStats(p_.form).name) + " reached level " + std::to_string(pr.level()) + "!");
+            if (pr.stage() > before) {
+                for (const auto& r : roster())
+                    if (std::string(r.name) == formStats(p_.form).name)
+                        showMessage(std::string("Evolution! ") + formStats(p_.form).name + " became " + r.stages[pr.stage()] + "!", 4.f);
+                p_.transformFlash = 1;
+                synth_.play(Sfx::Transform);
+            }
+        }
+    }
+}
+
+void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
+    for (Enemy& e : enemies_)
+        if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
+    for (Cage& c : cages_) {
+        if (c.open || c.shake > 0 || dmg <= 0) continue;
+        Vec3 cc = c.pos + Vec3{0, 1.2f, 0};
+        if (length(cc - pt) < radius + 1.4f) {
+            c.hp -= 1;
+            c.shake = 0.25f;
+            synth_.play(Sfx::Hit);
+            burst(cc, {0.6f, 0.3f, 0.5f}, 8, 4.f, 0.3f, 0.4f);
+            if (c.hp <= 0) {
+                c.open = true;
+                save_.unlocked[c.creature] = true;
+                synth_.play(Sfx::Rescue);
+                burst(cc, {1, 1, 0.6f}, 50, 7.f, 0.6f, 1.4f);
+                const char* hint = c.creature == FORM_STONEHORN ? "Its Boulder Charge (K) smashes cracked rock."
+                                   : c.creature == FORM_EMBERCLAW ? "Hold K to breathe fire and melt ice."
+                                                                  : "Tidefin swims fast. Hold K in deep water to dive.";
+                showMessage(std::string("You rescued ") + formStats(c.creature).name + "! Hold Q to transform. " + hint, 6.f);
+                autosave();
+            }
+        }
+    }
+    if (el == Element::Fire) {
+        for (Box& b : world_.boxes) {
+            if (!b.alive || b.kind != BoxKind::Ice) continue;
+            Vec3 cl{clampf(pt.x, b.mn.x, b.mx.x), clampf(pt.y, b.mn.y, b.mx.y), clampf(pt.z, b.mn.z, b.mx.z)};
+            if (length(cl - pt) < radius + 0.2f) {
+                b.hp -= dmg * 0.25f;
+                if (int(time_ * 8) % 3 == 0) synth_.play(Sfx::Melt);
+                if (particles_.size() < 500) burst(cl, {0.8f, 0.9f, 1}, 1, 2.f, 0.6f, 0.6f);
+                if (b.hp <= 0) {
+                    b.alive = false;
+                    save_.iceMelted = true;
+                    showMessage("The ice barrier melts away!");
+                    burst((b.mn + b.mx) * 0.5f, {0.7f, 0.9f, 1}, 40, 5.f, 0.8f, 1.2f);
+                    autosave();
+                }
+            }
+        }
+    }
+}
+
+void Game::updateEnemies(float dt) {
+    for (Enemy& e : enemies_) {
+        if (!e.alive) continue;
+        e.animTime += dt;
+        e.hurtT = std::max(0.f, e.hurtT - dt);
+        e.attackCd = std::max(0.f, e.attackCd - dt);
+        Vec3 toP = p_.pos - e.pos;
+        float d = lenXZ(toP);
+        Vec3 wantV{0, 0, 0};
+        if (e.hurtT <= 0) {
+            if (d < 14.f && p_.state != PState::Dive) {
+                wantV = normalize(Vec3{toP.x, 0, toP.z}) * 3.2f;
+            } else {
+                Vec3 h = e.home - e.pos;
+                float wob = std::sin(e.animTime * 0.5f + e.home.x);
+                if (lenXZ(h) > 4.f) wantV = normalize(Vec3{h.x, 0, h.z}) * 1.5f;
+                else wantV = Vec3{std::cos(wob * 3), 0, std::sin(wob * 3)} * 1.0f;
+            }
+            e.vel.x = approach(e.vel.x, wantV.x, 10 * dt);
+            e.vel.z = approach(e.vel.z, wantV.z, 10 * dt);
+        }
+        e.vel.y -= 25.f * dt;
+        e.pos += e.vel * dt;
+        world_.resolveCylinder(e.pos, 0.6f, 1.4f);
+        // stay out of the pond
+        if (world_.inWater(e.pos.x, e.pos.z) && world_.terrainHeight(e.pos.x, e.pos.z) < -0.3f) {
+            e.pos -= e.vel * dt;
+            e.vel.x = e.vel.z = 0;
+        }
+        float g = world_.groundHeight(e.pos.x, e.pos.z, e.pos.y, 0.6f);
+        if (e.pos.y <= g) {
+            e.pos.y = g;
+            e.vel.y = 0;
+        }
+        if (lenXZ(e.vel) > 0.3f) e.yaw = std::atan2(-e.vel.x, -e.vel.z);
+        const FormStats& fs = formStats(p_.form);
+        if (d < fs.radius + 0.7f && std::fabs(toP.y) < 1.5f && e.attackCd <= 0 && e.hurtT <= 0) {
+            if (p_.state == PState::Charge || p_.state == PState::Dodge) continue;
+            hurtPlayer(1, e.pos);
+            e.attackCd = 1.2f;
+        }
+    }
+}
+
+void Game::updateProjectiles(float dt) {
+    for (Projectile& pr : projectiles_) {
+        pr.life -= dt;
+        pr.pos += pr.vel * dt;
+        if (pr.kind == 2) pr.vel.y -= 6.f * dt;
+        if (pr.kind == 1) pr.vel = pr.vel * std::pow(0.3f, dt);
+        // terrain / walls
+        if (pr.pos.y < world_.terrainHeight(pr.pos.x, pr.pos.z)) pr.life = 0;
+        for (const Box& b : world_.boxes) {
+            if (!b.alive) continue;
+            if (pr.pos.x > b.mn.x && pr.pos.x < b.mx.x && pr.pos.y > b.mn.y && pr.pos.y < b.mx.y && pr.pos.z > b.mn.z &&
+                pr.pos.z < b.mx.z) {
+                if (b.kind == BoxKind::Ice && pr.element == Element::Fire) hitWorldAt(pr.pos, pr.radius, pr.element, pr.damage);
+                else if (b.kind == BoxKind::Ice && pr.kind == 0 && messageT_ <= 0) showMessage("The bolt bounces off the ice.", 1.5f);
+                pr.life = 0;
+            }
+        }
+        if (pr.life <= 0) {
+            burst(pr.pos, pr.kind == 2 ? Vec3{0.6f, 0.8f, 1} : Vec3{1, 0.9f, 0.6f}, 4, 2.f, 0.25f, 0.3f);
+            continue;
+        }
+        // enemies & cages
+        for (Enemy& e : enemies_)
+            if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pr.pos) < pr.radius + 0.6f) {
+                damageEnemy(e, pr.damage, pr.element, pr.pos - pr.vel * 0.1f);
+                if (pr.kind != 1) pr.life = 0;
+            }
+        for (Cage& c : cages_)
+            if (!c.open && length(c.pos + Vec3{0, 1.2f, 0} - pr.pos) < pr.radius + 1.3f) {
+                hitWorldAt(pr.pos, pr.radius, pr.element, pr.damage);
+                pr.life = 0;
+            }
+        if (pr.element == Element::Fire) hitWorldAt(pr.pos, pr.radius, Element::Fire, 0.f);
+    }
+    projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(), [](const Projectile& p) { return p.life <= 0; }),
+                       projectiles_.end());
+}
+
+void Game::updateParticles(float dt) {
+    for (Particle& p : particles_) {
+        p.life -= dt;
+        p.vel.y -= p.gravity * dt;
+        p.pos += p.vel * dt;
+    }
+    particles_.erase(std::remove_if(particles_.begin(), particles_.end(), [](const Particle& p) { return p.life <= 0; }),
+                     particles_.end());
+}
+
+void Game::updatePickups(float) {
+    const FormStats& fs = formStats(p_.form);
+    Vec3 c = p_.pos + Vec3{0, fs.height * 0.5f, 0};
+    for (size_t i = 0; i < world_.motes.size(); ++i) {
+        if (save_.motes[i]) continue;
+        if (length(world_.motes[i] - c) < 1.0f + fs.radius) {
+            save_.motes[i] = true;
+            synth_.play(Sfx::Collect);
+            burst(world_.motes[i], {1, 0.9f, 0.4f}, 10, 3.f, 0.3f, 0.5f);
+            p_.magic = std::min(p_.maxMagic, p_.magic + 10);
+            if (motesCollected() == int(world_.motes.size())) showMessage("All glimmer motes found! Max health up!", 4.f);
+            if (motesCollected() == int(world_.motes.size())) {
+                p_.maxHealth += 2;
+                p_.health = p_.maxHealth;
+            }
+        }
+    }
+    if (!save_.heartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
+        save_.heartstone = true;
+        synth_.play(Sfx::Heartstone);
+        burst(world_.heartstone, {0.5f, 1, 0.6f}, 80, 8.f, 0.7f, 2.f);
+        mode_ = Mode::Complete;
+        menuIndex_ = 0;
+        autosave();
+    }
+}
+
+// ---------------- Saving ----------------
+std::string Game::savePath(int slot) const { return saveDir + "/save" + std::to_string(slot) + ".sav"; }
+
+bool Game::saveToSlot(int slot) const {
+    std::ofstream f(savePath(slot));
+    if (!f) return false;
+    f << "version=1\n";
+    f << "unlocked=";
+    for (int i = 0; i < FORM_COUNT; ++i) f << (save_.unlocked[i] ? '1' : '0');
+    f << "\nxp=";
+    for (int i = 0; i < FORM_COUNT; ++i) f << save_.progress[i].xp << (i + 1 < FORM_COUNT ? "," : "");
+    f << "\nmotes=";
+    for (bool b : save_.motes) f << (b ? '1' : '0');
+    f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone;
+    f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
+    f << "\nhealth=" << p_.health << "\nmaxhealth=" << p_.maxHealth << "\nplaytime=" << save_.playTime << "\n";
+    return bool(f);
+}
+
+bool Game::loadFromSlot(int slot) {
+    std::ifstream f(savePath(slot));
+    if (!f) return false;
+    startNewGame();
+    std::string line;
+    while (std::getline(f, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string k = line.substr(0, eq), v = line.substr(eq + 1);
+        try {
+            if (k == "unlocked")
+                for (int i = 0; i < FORM_COUNT && i < int(v.size()); ++i) save_.unlocked[i] = v[i] == '1';
+            else if (k == "xp") {
+                std::stringstream ss(v);
+                std::string tok;
+                int i = 0;
+                while (std::getline(ss, tok, ',') && i < FORM_COUNT) save_.progress[i++].xp = std::stoi(tok);
+            } else if (k == "motes")
+                for (size_t i = 0; i < save_.motes.size() && i < v.size(); ++i) save_.motes[i] = v[i] == '1';
+            else if (k == "wall") save_.wallBroken = v == "1";
+            else if (k == "ice") save_.iceMelted = v == "1";
+            else if (k == "heartstone") save_.heartstone = v == "1";
+            else if (k == "pos") {
+                float x, y, z;
+                if (std::sscanf(v.c_str(), "%f,%f,%f", &x, &y, &z) == 3) p_.pos = p_.lastSafe = {x, y, z};
+            } else if (k == "health") p_.health = std::stof(v);
+            else if (k == "maxhealth") p_.maxHealth = std::stof(v);
+            else if (k == "playtime") save_.playTime = std::stof(v);
+        } catch (...) {
+        }
+    }
+    save_.unlocked[FORM_HEROINE] = true;
+    for (Cage& c : cages_) c.open = save_.unlocked[c.creature];
+    for (Box& b : world_.boxes) {
+        if (b.kind == BoxKind::Cracked && save_.wallBroken) b.alive = false;
+        if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
+    }
+    camTarget_ = p_.pos;
+    camPos_ = p_.pos + Vec3{0, 3, 7};
+    logf("loaded slot %d", slot);
+    return true;
+}
+
+void Game::autosave() {
+    autosaveT_ = 0;
+    if (saveToSlot(0)) logf("autosaved");
+}
+
+// ---------------- Menus ----------------
+void Game::updateMenus(const InputState& in) {
+    std::vector<std::string> items;
+    if (mode_ == Mode::Title) items = {"new", "continue", "presentation", "crt", "quit"};
+    else if (mode_ == Mode::Paused) items = {"resume", "save", "presentation", "crt", "title"};
+    else items = {"explore", "title"};
+    int n = int(items.size());
+    if (in.pressed[BTN_UP]) { menuIndex_ = (menuIndex_ + n - 1) % n; synth_.play(Sfx::MenuMove); }
+    if (in.pressed[BTN_DOWN]) { menuIndex_ = (menuIndex_ + 1) % n; synth_.play(Sfx::MenuMove); }
+    if (mode_ == Mode::Paused && in.pressed[BTN_PAUSE]) { mode_ = Mode::Playing; return; }
+    if (!in.pressed[BTN_CONFIRM] && !in.pressed[BTN_JUMP]) return;
+    synth_.play(Sfx::MenuSelect);
+    const std::string& it = items[menuIndex_];
+    if (it == "new") { startNewGame(); mode_ = Mode::Playing; synth_.setMusic(1); }
+    else if (it == "continue") {
+        if (loadFromSlot(0) || loadFromSlot(1)) { mode_ = Mode::Playing; synth_.setMusic(1); }
+        else showMessage("No save found.", 2.f);
+    } else if (it == "presentation") settings_.cyclePresentation();
+    else if (it == "crt") settings_.crt = !settings_.crt;
+    else if (it == "quit") quit_ = true;
+    else if (it == "resume" || it == "explore") mode_ = Mode::Playing;
+    else if (it == "save") showMessage(saveToSlot(1) ? "Game saved to slot 1." : "Could not write save file!", 2.f);
+    else if (it == "title") { mode_ = Mode::Title; menuIndex_ = 0; synth_.setMusic(0); }
+}
+
+// ---------------- Debug console ----------------
+void Game::updateConsole(const InputState& in) {
+    for (char c : in.text)
+        if (c != '`' && c != '~' && consoleLine_.size() < 60) consoleLine_ += c;
+    if (in.backspace && !consoleLine_.empty()) consoleLine_.pop_back();
+    if (in.pressed[BTN_CONFIRM] && !consoleLine_.empty()) {
+        consoleOut_.push_back("> " + consoleLine_);
+        consoleOut_.push_back(runCommand(consoleLine_));
+        consoleLine_.clear();
+        while (consoleOut_.size() > 12) consoleOut_.erase(consoleOut_.begin());
+    }
+}
+
+std::string Game::runCommand(const std::string& cmd) {
+    std::stringstream ss(cmd);
+    std::string c;
+    ss >> c;
+    if (c == "help") return "help god giveall form N tp X Y Z heal xp N kill pos save load";
+    if (c == "god") { god_ = !god_; return god_ ? "god mode on" : "god mode off"; }
+    if (c == "giveall") {
+        for (int i = 0; i < FORM_COUNT; ++i) save_.unlocked[i] = true;
+        for (Cage& cg : cages_) cg.open = true;
+        return "all creatures unlocked";
+    }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-3"; }
+    if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
+    if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
+    if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }
+    if (c == "kill") { for (Enemy& e : enemies_) e.alive = false; return "enemies removed"; }
+    if (c == "pos") { char b[96]; std::snprintf(b, sizeof b, "%.1f %.1f %.1f", p_.pos.x, p_.pos.y, p_.pos.z); return b; }
+    if (c == "save") return saveToSlot(1) ? "saved slot 1" : "save failed";
+    if (c == "load") return loadFromSlot(1) ? "loaded slot 1" : "load failed";
+    return "unknown command: " + c;
+}
+
+}  // namespace k64

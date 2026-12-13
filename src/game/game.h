@@ -1,0 +1,171 @@
+// Core game state: player, creatures, enemies, puzzles, UI and saving.
+// Independent of SDL so it can run headless in tests.
+#pragma once
+#include <array>
+#include <string>
+#include <vector>
+
+#include "audio/synth.h"
+#include "game/creatures.h"
+#include "game/input.h"
+#include "game/models.h"
+#include "game/settings.h"
+#include "game/world.h"
+#include "render/raster.h"
+#include "render/textures.h"
+
+namespace k64 {
+
+enum class PState { Ground, Air, Glide, Swim, Dive, Climb, Dodge, Charge, Hurt };
+
+struct Player {
+    Vec3 pos, vel;
+    float yaw = 0;  // facing; forward = (-sin, 0, -cos)
+    PState state = PState::Ground;
+    Form form = FORM_HEROINE;
+    float health = 8, maxHealth = 8;  // 2 units per heart
+    float magic = 100, maxMagic = 100;
+    float energy = 100;               // elemental energy for creature specials
+    float stateT = 0;                 // time in current state
+    float attackT = -1, specialT = -1;
+    float invuln = 0;
+    float transformFlash = 0;
+    float animTime = 0;
+    float speed01 = 0;
+    int climbBox = -1;
+    Vec3 lastSafe;
+    bool jumpHeld = false;
+    bool onGround = false;
+};
+
+struct Enemy {
+    Vec3 pos, vel, home;
+    float yaw = 0, hp = 3, hurtT = 0, attackCd = 0, animTime = 0;
+    bool alive = true;
+    Element element = Element::Plant;
+};
+
+struct Projectile {
+    Vec3 pos, vel;
+    float life, damage, radius;
+    Element element;
+    bool fromPlayer = true;
+    int kind = 0;  // 0 bolt, 1 flame, 2 bubble
+};
+
+struct Particle {
+    Vec3 pos, vel, color;
+    float life, maxLife, size;
+    bool additive = true;
+    float gravity = 0;
+};
+
+struct Cage {
+    Vec3 pos;
+    Form creature;
+    float hp = 3;
+    bool open = false;
+    float shake = 0;
+};
+
+enum class Mode { Title, Playing, Paused, Wheel, Complete };
+
+struct SaveData {
+    bool unlocked[FORM_COUNT] = {true, false, false, false};
+    std::array<CreatureProgress, FORM_COUNT> progress{};
+    std::vector<bool> motes;
+    bool wallBroken = false, iceMelted = false, heartstone = false;
+    Vec3 pos;
+    float playTime = 0;
+};
+
+class Game {
+public:
+    explicit Game(Settings& s);
+    void init();
+    void update(float dt, const InputState& in);
+    void render(Rasterizer& r);
+
+    Synth& synth() { return synth_; }
+    bool quitRequested() const { return quit_; }
+    Mode mode() const { return mode_; }
+
+    // Exposed for tests / debug console
+    Player& player() { return p_; }
+    World& world() { return world_; }
+    std::vector<Enemy>& enemies() { return enemies_; }
+    std::vector<Cage>& cages() { return cages_; }
+    SaveData& save() { return save_; }
+    void startNewGame();
+    bool transformTo(Form f);
+    std::string runCommand(const std::string& cmd);
+    int motesCollected() const;
+    bool saveToSlot(int slot) const;
+    bool loadFromSlot(int slot);
+    std::string savePath(int slot) const;
+    std::string saveDir = ".";
+    bool consoleOpen = false;
+    std::string lastMessage() const { return message_; }
+    void setMode(Mode m) { mode_ = m; }
+    void setCameraYaw(float y) { camYaw_ = y; }
+    float time() const { return time_; }
+
+private:
+    void updatePlaying(float dt, const InputState& in);
+    void updatePlayer(float dt, const InputState& in);
+    void updateCamera(float dt, const InputState& in);
+    void updateEnemies(float dt);
+    void updateProjectiles(float dt);
+    void updateParticles(float dt);
+    void updatePickups(float dt);
+    void playerAttack();
+    void playerSpecial(float dt, bool pressed, bool held);
+    void damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from);
+    void hurtPlayer(float dmg, const Vec3& from);
+    void hitWorldAt(const Vec3& p, float radius, Element el, float dmg);
+    void showMessage(const std::string& m, float secs = 3.5f);
+    void burst(const Vec3& at, const Vec3& color, int count, float speed, float size, float life);
+    void autosave();
+    void updateMenus(const InputState& in);
+    void updateConsole(const InputState& in);
+
+    void renderHud(Rasterizer& r);
+    void renderTitle(Rasterizer& r);
+    void renderPause(Rasterizer& r);
+    void renderWheel(Rasterizer& r);
+    void renderConsole(Rasterizer& r);
+
+    Settings& settings_;
+    TextureBank tex_;
+    ModelBank models_;
+    World world_;
+    Synth synth_;
+    Player p_;
+    std::vector<Enemy> enemies_;
+    std::vector<Projectile> projectiles_;
+    std::vector<Particle> particles_;
+    std::vector<Cage> cages_;
+    SaveData save_;
+    Mode mode_ = Mode::Title;
+    int menuIndex_ = 0;
+    int wheelChoice_ = -1;
+    float time_ = 0;
+    std::string message_;
+    float messageT_ = 0;
+    // camera
+    float camYaw_ = 0, camPitch_ = 0.35f, camDist_ = 7.f;
+    Vec3 camPos_, camTarget_;
+    int lockTarget_ = -1;
+    float shake_ = 0;
+    float idleCamT_ = 0;
+    bool quit_ = false;
+    std::string consoleLine_;
+    std::vector<std::string> consoleOut_;
+    bool god_ = false;
+    float flameSfxT_ = 0;
+    float autosaveT_ = 0;
+    int builtPresentation_ = -1;
+    void applyPresentation();
+};
+
+}  // namespace k64
