@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-13. Prototype 0.5._
+_Updated 2026-12-13. Prototype 0.6._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 48/48 passing on Linux.
+Verified by `k64_tests`, 49/49 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -48,6 +48,14 @@ Verified by `k64_tests`, 48/48 passing on Linux.
   - Clingtail: Fenna can't grip moss (and gets a hint); Clingtail climbs the mossy pillar, clambers on top and collects the mote there; Tongue Snap pulls in a glowgrub from 5 m; the grotto ice melts under Emberclaw and is saved separately from the glade's ice
   - Springhop: caged on the spire; Fenna's jump and Galecrest's glide plus gust both fall short of the Thunder Perch; a short coil gives a small hop; a full coil (peaks around 7.7 m) lands on the perch and collects its mote
   - lock-on strafe: holding sideways sweeps about 2 rad round the target, stays within 5.7–6.0 m, and keeps facing it within 0.02 rad
+- **0.6 additions (tested):** the Mossgate Ruins chain runs through the intended routes:
+  - the hub's north gate stays shut until the Crystal Heartstone is home
+  - Emberclaw lights the courtyard brazier
+  - Clingtail climbs the Long Wall's moss, then Emberclaw lights the wall-top brazier
+  - Springhop leaps the terrace wall and lands on the terrace, then Emberclaw lights the third brazier
+  - the rune seal lifts, Fenna walks in and takes the Amber Heartstone
+  - all of it survives save and load
+- Screenshots reviewed (0.6): ruins arrival, courtyard brazier and Long Wall breach, terrace wall, sanctum rune seal.
 - Screenshots reviewed (0.5): hub after two Heartstones, companion order label, Clingtail on the mossy wall, grotto ice gate, 8-slot wheel, Springhop coiling and leaping at the perch.
 - Screenshots reviewed: capture vortex, Creatures screen with slots, slot HUD, morph shell (Stonehorn, Magmaback), golem intro, beam and toppled golem.
 - Screenshots reviewed: hub arrival, keeper, east gate, caverns (GameCube and N64 Retro looks), Magmaback, 7-slot wheel, model-checker preview of the sample
@@ -59,7 +67,7 @@ Verified by `k64_tests`, 48/48 passing on Linux.
 ## Not yet built
 - Map screen
 - The remaining 6 planned creatures (Lumisprite, tiny critter and others)
-- The ruins region and the other hub regions (north and west gates are dormant)
+- A ruins boss, and the region behind the west gate (still dormant)
 - Real hand-made models: the pipeline is ready, but no final art exists yet
 - Story sequences and credits
 - GPU renderer backend

@@ -31,6 +31,13 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **North-east grotto** (0.5): sealed by an ice wall (Emberclaw). Clingtail's cage is inside, with a mote.
 - 11 motes, 4 glowgrubs, 3 Brambleblights.
 
+## Mossgate Ruins (implemented in 0.6)
+- Reached through the hub's north waygate, which opens once the Crystal Heartstone is home. Amber late-afternoon light.
+- **Courtyard** (south): arrival from the hub, toppled columns, the first rune brazier, 4 motes.
+- **Long Wall** across the middle: a cracked breach (Stonehorn) and a moss face at its east end (Clingtail) up to a walkway with 2 motes, a glowgrub and the second brazier.
+- **Plaza:** a broken arcade whose lintel is a high walkway with 2 motes, a raised dais, and a flooded **cistern** to the east with a mote on the bottom (Tidefin).
+- **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn; the **Amber Heartstone** waits inside.
+
 ## Whisperwood Glade layout (implemented)
 - **South:** spawn and dirt path north, with the Stonehorn cage at (-12, 22).
 - **North:** a 6-unit cliff. The heroine can climb the vine at x=0, or anyone can use the four-step wooden ledge stair on the east side.

@@ -3,6 +3,7 @@
 Done in 0.3: settings menu, Great Tree Hollow hub, waygates, Crystal Caverns first chamber, Magmaback, model import pipeline.
 Done in 0.4: all seven P1 items below, and the Prism Golem (item 17).
 Done in 0.5: items 8, 9, 15 and 17b, plus companion orders (Follow, Attack, Hold).
+Done in 0.6: item 19 (Mossgate Ruins, without a boss yet).
 
 Thomas asked on 2026-12-13 for the feature research report to be built into development. Source: `/mnt/project-files/kameo64/research/feature-research-2026-12-13.md`. Its sourced rows are in `HISTORICAL_EVIDENCE.md`. Every name and design stays original.
 
@@ -30,7 +31,9 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 17. ~~Caverns boss (Prism Golem)~~ done in 0.4.
 17b. ~~The Great Tree reacts as Heartstones come home~~ done in 0.5.
 18. **Lumisprite** (Light) for dark rooms in the caverns.
-19. **Ruins region** behind the north waygate (ruins appear in the prototype-footage summary). Plan: open it with the Crystal Heartstone; use moss walls (Clingtail) and high perches (Springhop) in its layout; give it an original boss and its own Heartstone.
+19. ~~**Ruins region** behind the north waygate~~ done in 0.6 (Mossgate Ruins, Amber Heartstone).
+20. **Ruins boss:** an original lake hydra (item 14) in the flooded cistern. Its heads surface to spit and lunge; a head that slams onto the rim is stunned and burns. Planned to guard the Amber Heartstone.
+21. **West waygate region** (fourth Heartstone).
 
 ## Keep limited
 - No free flight: Galecrest stays at glide plus gust jump.

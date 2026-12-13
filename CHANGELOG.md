@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 (2026-12-13)
+- **Mossgate Ruins** (original region) behind the hub's north waygate. The gate opens once the Crystal Heartstone is home.
+  - An overgrown courtyard city under amber late-afternoon light, with a flagstone avenue, toppled columns, a broken arcade with a walkway on top, a raised dais and a flooded cistern.
+  - The **Long Wall** blocks the way north. Smash its cracked breach with Stonehorn, or climb the moss at its east end with Clingtail.
+  - The **Sanctum terrace** sits behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears.
+  - Three **rune braziers**, one in the courtyard, one on the Long Wall top and one on the terrace, must all be lit with Emberclaw's fire to lift the sanctum's **rune seal**.
+  - Inside the sanctum is the **Amber Heartstone**. There are 12 motes (one at the bottom of the cistern needs Tidefin), 4 glowgrubs and 4 enemies.
+- Saves remember the Long Wall breach, which braziers are lit and the Amber Heartstone.
+- Warden Olm has new lines for the north gate.
+- 49 headless tests.
+
 ## 0.5.0 (2026-12-13)
 Everything here is original reconstruction content. The research backlog (P2) only inspired the mechanics.
 - **Clingtail** (original, Earth): a flat moss-gecko climber.
