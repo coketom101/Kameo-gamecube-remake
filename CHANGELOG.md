@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0 (2026-12-13)
+- **In-game settings menu:** look, CRT, glow, dither, FPS cap, volumes, mouse sensitivity, invert Y, auto camera, screen shake, large text, high-contrast HUD and game speed. Includes a **Controls** screen for rebinding 17 actions.
+- **Great Tree Hollow hub** (original): the Great Tree, eight Heartstone pedestals, four waygates and Warden Olm, a keeper you can talk to. Recovered Heartstones float above their pedestals.
+- **Waygates and regions:** walk into a gate to travel between the glade, the hub and the caverns. The east gate stays dark until the Forest Heartstone is recovered; north and west are dormant. Each region shows a title card on arrival.
+- **Crystal Caverns, first chamber:** underground lighting and fog, glowing crystals, a lake, ledges, 9 motes and 3 enemies.
+  - A Stonehorn-sealed gallery holds the new creature's cage.
+  - An obsidian-sealed chamber holds the **Crystal Heartstone**.
+- **Magmaback** (original heavy-brute form, Fire): slow and strong, with a Hammer Fist attack. Its Quake Slam shockwave hurts enemies and shatters obsidian. The transformation wheel and number keys now cover 7 forms (keys 1–7).
+- **Saves** now store the current region, motes for each region, and the caverns puzzle flags. Older saves still load.
+- **Model import pipeline:**
+  - glTF 2.0 (.glb/.gltf) with textures, skinning and animation clips; OBJ for static props.
+  - Files in `assets/models/` replace the built-in art. The `reloadmodels` console command reloads them.
+  - `k64_modelcheck` tool and `MODELING_GUIDE.md` (Blender workflow and GameCube-era budgets).
+- Research: NeoGamer prototype-footage compilation added to `HISTORICAL_EVIDENCE.md` as a second-hand source.
+- 37 headless tests.
+
 ## 0.2.0 (2026-12-13)
 - **Bramble Matriarch boss** (Enchanted Forest). A Stonehorn charge cracks the bark on a seed bulb, then the exposed bulb must be burned with fire before it regrows. She fights with thorn volleys, a slam shockwave (jump to avoid) and minion summons. The Heartstone stays sealed until she is defeated.
 - **Spirit Lantern capture** (Fenna's Special): weaken a wild bramble, then bubble it to tame it as a Thornling.

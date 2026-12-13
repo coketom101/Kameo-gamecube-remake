@@ -34,6 +34,18 @@ Last researched: 2026-12-13. Rare's own *Kameo* making-of material and Retro Gam
 | E3 2001 hands-on: the heroine fires a capture bubble at a creature, then steers it into a vortex to bind it. A status screen shows stats and the next evolution stage. Analogue stick moves, C-stick controls the camera. | Confirmed (contemporary press) | GameSpot, "E3 2001 Hands-on: Kameo" |
 | E3 2001 preview (29 May 2001): about 60 creatures; catch them young to bond; she can hang back while creatures fight or possess one and control it directly; demo forms were a flier, a high jumper and a melee brute; boss: giant plant beaten by switching between a bomb-lobbing form and a fire-breather; story goal was to find six "Elemental Children" (story **not used**). | Confirmed (contemporary press) | Nintendo World Report hands-on #2610 |
 | GameCube demo: two partner monsters escort the heroine; creatures evolve by fighting; forms included a dinosaur, a fire-breathing lizard and a slime monster. | Reported (retrospective) | Siliconera, "Kameo then and now" |
+| E3 2001: binding a creature is a minigame. The player steers the capture bubble into the centre of a swirling vortex; harder creatures tug the bubble off course. | Confirmed (contemporary press) | GameSpot E3 2001 hands-on; NWR #2610 |
+| E3 2001: after a capture, a status screen lists the creature's attributes and previews its next evolution. | Confirmed | GameSpot E3 2001 hands-on |
+| E3 2001: while transformed, the creature appears see-through with the heroine visible inside it. | Confirmed | NWR #2610, NWR #2580 |
+| E3 2001: forms were mapped to face buttons, up to three at a time. | Confirmed | GameSpot E3 2001 hands-on; GamingTarget, 22 May 2001 |
+| E3 2001: young creatures are easier to capture and bond with; older ones are less trusting. | Confirmed | NWR #2610; GamingTarget, 22 May 2001 |
+| E3 2001 demo levels: a jungle capture area, a cave boss beside a green pool, and an open island whose goal was to clear it of monsters. | Confirmed | NWR #2602 (22 May 2001); NWR #2580 (18 May 2001) |
+| Aug 2001: creatures evolved by eating small glowing creatures as well as by fighting; two buddy creatures fight as a party. | Confirmed | NWR preview #3485 |
+| Aug 2001: buddies had temperaments (brave, aggressive, timid, passive). | Confirmed | NWR preview #3485 |
+| Aug 2001: boss fights opened with a face-off, in the style of a fighting game. | Confirmed | NWR preview #3485 |
+| Aug 2001: puzzle idea where big creatures distract enemies while the heroine becomes a small critter and slips past. Forms shown included a wall-climbing lizard and a bomb-laying fire lizard. Rare said final forms would each have several abilities. A second boss was a hydra in a lake. | Confirmed | NWR preview #3485 |
+| 2003 preview (era uncertain): lock-on targeting inspired by N64 Zelda; heat-distortion and motion-blur effects. | Reported | GamingTarget, 27 Jan 2003 |
+| Rare later judged monster raising tedious, and cut flying forms because they let players skip fights. | Reported | TV Tropes trivia |
 | Early GameCube footage (NeoGamer compilation, 0:00 to 7:05): the heroine explores lush outdoor areas, **caverns and ruins**, and transforms into elemental forms: a fiery creature, a boulder-like beast, a fast plant/vine creature, a winged flyer and a **heavy brute**. Clips also show early UI layouts, a creature capture (about 2:16), gliding and aerial sequences (3:39 to 4:38) and a line-up of elemental forms (4:43 to 4:54). | Reported (second-hand: YouTube's AI summary of the video, relayed as screenshots by the project owner on 2026-12-13; the footage itself was not viewed) | YouTube, NeoGamer compilation (see Sources) |
 | Later Xbox footage in the same video (7:07 onward): darker lighting, changing HUD designs, story sequences, split-screen multi-transformation showcases. | Reported (same AI summary) | Same. **Xbox era, not a design reference here** |
 | Microsoft bought Rare in Sept 2002. The game moved to Xbox, then launched on Xbox 360 in Nov 2005. | Confirmed | Wikipedia |
@@ -52,6 +64,12 @@ Last researched: 2026-12-13. Rare's own *Kameo* making-of material and Retro Gam
 - Nintendo Everything, Kameo tag: https://nintendoeverything.com/tag/kameo
 - Retro Gamer #122 (Nov 2013), "Desert Island Disks: Phil Tossell". Print source, cited via Wikipedia.
 - Eurogamer, Steve Burke interview (Nov 2015). Cited via Wikipedia.
+- Nintendo World Report hands-on #2602 (22 May 2001): https://www.nintendoworldreport.com/hands-on-preview/2602
+- Nintendo World Report hands-on #2580 (18 May 2001): https://www.nintendoworldreport.com/hands-on-preview/2580
+- Nintendo World Report preview #3485 (13 Aug 2001): https://www.nintendoworldreport.com/preview/3485
+- GamingTarget preview (22 May 2001): https://gamingtarget.com/article.php?artid=2134
+- GamingTarget preview (27 Jan 2003): https://gamingtarget.com/article.php?artid=1854
+- Project feature research report, 2026-12-13 (collected these sources): `/mnt/project-files/kameo64/research/feature-research-2026-12-13.md`
 - YouTube, NeoGamer - The Video Game Archive, "Kameo: Elements of Power - Early Prototypes for GameCube and Xbox OG [Gameplay and Trailers]" (2 Sep 2022): https://youtu.be/juVEpxhUk-Q. Its description lists its own sources as the *Future of Video Games vol. 1* DVD, an Xbox press disc and IGN. Supplied by the project owner on 2026-12-13. **Not viewed by the AI sessions** (YouTube is blocked from the build environment). Its mechanics are known only through YouTube's AI summary (see the GameCube table).
 
 ## Do not confuse
