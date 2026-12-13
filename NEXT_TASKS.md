@@ -22,12 +22,12 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 8. ~~Wall-climbing form Clingtail with mossy walls~~ done in 0.5.
 9. ~~High-jumper form Springhop~~ done in 0.5.
 10. Tiny-critter form plus a stealth puzzle where companions distract guards.
-11. Bomb-laying move (could be a Magmaback stage-2 ability).
+11. ~~Bomb-laying move~~ done after 0.8 (Magmaback stage-2 Magma Bomb).
 12. Capture age and trust: Young, Adult, Elder wild creatures.
 13. "Clear the island" objective level with an original enemy faction.
 14. ~~Lake hydra boss~~ done in 0.7 (Mirefang).
 15. ~~Lock-on with circle-strafe~~ done in 0.5.
-16. A third ability per form, unlocked at evolution stage 2.
+16. A third ability per form, unlocked at evolution stage 2. Magmaback's Magma Bomb is done; the other forms are still to do.
 
 ## Region and boss work
 17. ~~Caverns boss (Prism Golem)~~ done in 0.4.

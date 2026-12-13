@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Magma Bomb:** Magmaback's third ability, unlocked at evolution stage 2. Dodge lays a bomb (up to two at once) that bursts after 2 s, hurting everything nearby and blasting cracked walls and obsidian.
+- 52 headless tests.
+
 ## 0.8.0 (2026-12-13)
 - **Lumisprite** (original, Light): a hovering moth-wisp of warm light.
   - While you are Lumisprite, **phantom crystal steps** turn solid and bright. To every other form they are faint shimmers you fall straight through.
