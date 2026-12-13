@@ -17,6 +17,8 @@ const FormStats& formStats(Form f) {
          "Thorn Lash", "Vine Sprout"},
         {"Galecrest", Element::Air, 4.5f, 9.0f, 30.f, 11.0f, 22.f, 0.55f, 1.3f, true, false, false, false, 0.f,
          "Wing Slash", "Gust Jump"},
+        {"Magmaback", Element::Fire, 2.6f, 4.8f, 14.f, 6.0f, 38.f, 1.0f, 2.2f, false, false, false, false, 0.f,
+         "Hammer Fist", "Quake Slam"},
     };
     return kStats[f];
 }
@@ -50,7 +52,7 @@ const std::array<RosterEntry, 12>& roster() {
         {"Emberclaw", Element::Fire, "Fast melee predator, flame breath", "Pounce jump, sprint", "Melts ice, burns brambles",
          {"Emberkit", "Emberclaw", "Infernoclaw"}, true},
         {"Magmaback", Element::Fire, "Armoured volcanic tank", "Walks on cooled lava crust", "Shatters obsidian barriers",
-         {"Cinderback", "Magmaback", "Calderaback"}, false},
+         {"Cinderback", "Magmaback", "Calderaback"}, true},
         {"Pyrowing", Element::Fire, "Aerial fire striker", "Short flight, updraft riding", "Lights distant braziers",
          {"Sparkwing", "Pyrowing", "Phoenixwing"}, false},
         {"Tidefin", Element::Water, "Aquatic skirmisher, water projectiles", "Fast swim, deep dive", "Submerged tunnels, fills basins",

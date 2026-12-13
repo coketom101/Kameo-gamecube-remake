@@ -18,6 +18,7 @@ Prim col(const Vec3& c, const Mat4& xf = Mat4::identity()) {
 // Heartstone index for each region that owns one (pedestal slot in the hub).
 bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_GLADE) return s.heartstone;
+    if (region == REGION_CAVERNS) return s.cavernHeartstone;
     return false;
 }
 

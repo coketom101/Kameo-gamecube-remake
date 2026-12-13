@@ -107,6 +107,7 @@ struct SaveData {
     std::array<std::vector<bool>, REGION_COUNT> motes;  // per region
     int region = REGION_GLADE;
     bool cavernWall = false;  // Crystal Caverns side gallery opened
+    bool obsidianBroken = false, cavernHeartstone = false;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -163,6 +164,7 @@ private:
     void updatePortals(float dt);
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
+    void quakeSlam();
     void updateBoss(float dt);
     void updateCompanions(float dt);
     void spawnCompanions();

@@ -8,7 +8,7 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian };
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
 struct Box {
@@ -65,6 +65,7 @@ public:
     Vec3 playerSpawn;
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
+    Vec3 cageMagmaback;
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
     std::vector<Portal> portals;
     std::vector<std::pair<Vec3, float>> arrivals;  // position, yaw

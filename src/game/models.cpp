@@ -254,6 +254,46 @@ void buildGalecrest(Model& m) {
     addFin(m.parts[G_TAIL2].mesh, {0, 0, 0}, {-0.2f, 0.1f, 0.9f}, {0.2f, 0.1f, 0.9f}, col({0.6f, 0.9f, 1.0f}));
 }
 
+
+// ---------------- Magmaback (heavy brute, original design) ----------------
+// A hunched, knuckle-walking basalt beast with glowing magma seams.
+enum { M_BODY, M_HEAD, M_ARM_L, M_ARM_R, M_LEG_L, M_LEG_R, M_PLATES1, M_PLATES2 };
+void buildMagmaback(Model& m) {
+    const Vec3 rock{0.30f, 0.27f, 0.28f}, seam{1.0f, 0.55f, 0.12f}, belly{0.45f, 0.36f, 0.32f}, eye{1.0f, 0.85f, 0.3f};
+    addPart(m, {0, 1.25f, 0}, -1);                 // body (chest)
+    addPart(m, {0, 0.35f, -0.75f}, M_BODY);        // head
+    addPart(m, {-0.85f, 0.35f, -0.35f}, M_BODY);   // arms
+    addPart(m, {0.85f, 0.35f, -0.35f}, M_BODY);
+    addPart(m, {-0.45f, -0.45f, 0.45f}, M_BODY);   // legs
+    addPart(m, {0.45f, -0.45f, 0.45f}, M_BODY);
+    addPart(m, {0, 0.55f, 0}, M_BODY, 1);
+    addPart(m, {0, 0.75f, 0.1f}, M_BODY, 2);
+    Mesh& b = m.parts[M_BODY].mesh;
+    addSphere(b, 0.85f, 8, 6, col(rock, S(1.15f, 0.85f, 1.1f) * Mat4::rotateX(0.3f)));
+    addBox(b, {0.45f, 0.35f, 0.08f}, col(belly, T(0, -0.15f, -0.78f) * Mat4::rotateX(0.3f)));
+    for (int i = 0; i < 3; ++i)  // glowing magma seams across the back
+        addBox(b, {0.6f - 0.1f * i, 0.04f, 0.05f}, col(seam, T(0, 0.55f - 0.12f * i, 0.25f + 0.25f * i) * Mat4::rotateX(0.6f)));
+    Mesh& h = m.parts[M_HEAD].mesh;
+    addBox(h, {0.32f, 0.26f, 0.3f}, col(rock * 1.15f, T(0, 0, -0.15f)));
+    addBox(h, {0.36f, 0.08f, 0.12f}, col(rock * 0.8f, T(0, 0.16f, -0.38f)));  // heavy brow
+    addSphere(h, 0.06f, 4, 3, col(eye, T(-0.14f, 0.06f, -0.45f)));
+    addSphere(h, 0.06f, 4, 3, col(eye, T(0.14f, 0.06f, -0.45f)));
+    for (int side = 0; side < 2; ++side) {
+        Mesh& arm = m.parts[M_ARM_L + side].mesh;
+        addCylinder(arm, 0.28f, 0.34f, 1.0f, 6, col(rock, Mat4::rotateX(kPi)));
+        addSphere(arm, 0.4f, 6, 4, col(rock * 0.85f, T(0, -1.1f, 0)));  // huge fists
+        addBox(arm, {0.25f, 0.04f, 0.25f}, col(seam, T(0, -0.85f, 0)));
+        Mesh& leg = m.parts[M_LEG_L + side].mesh;
+        addCylinder(leg, 0.22f, 0.26f, 0.45f, 6, col(rock, Mat4::rotateX(kPi)));
+        addBox(leg, {0.25f, 0.1f, 0.3f}, col(rock * 0.8f, T(0, -0.5f, -0.05f)));
+    }
+    // evolution: basalt shoulder slabs, then erupting magma spires
+    addBox(m.parts[M_PLATES1].mesh, {0.95f, 0.1f, 0.35f}, col(rock * 0.7f, Mat4::rotateX(0.2f)));
+    for (int i = 0; i < 4; ++i)
+        addCylinder(m.parts[M_PLATES2].mesh, 0.14f, 0.0f, 0.55f, 4,
+                    col(i % 2 ? seam : rock * 0.6f, T(-0.45f + 0.3f * i, 0, 0.1f * (i % 2)) * Mat4::rotateZ(0.25f * (i - 1.5f))));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -270,6 +310,7 @@ void ModelBank::build() {
     buildHeartstone(models_[MDL_HEARTSTONE]);
     buildThornroot(models_[MDL_THORNROOT]);
     buildGalecrest(models_[MDL_GALECREST]);
+    buildMagmaback(models_[MDL_MAGMABACK]);
 }
 
 void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& root, const AnimState& a,
@@ -406,6 +447,29 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             if (a.attackT >= 0) local[G_WING_R] = Mat4::rotateY(-1.2f * std::sin(a.attackT * kPi));
             break;
         }
+        case MDL_MAGMABACK: {
+            // knuckle-walk: arms and legs swing in opposite pairs, body rolls
+            float amt = a.mode == AnimMode::Ground ? 0.7f * sp : 0.f;
+            local[M_ARM_L] = Mat4::rotateX(std::sin(cyc * 0.6f) * amt) * Mat4::rotateZ(-0.12f);
+            local[M_ARM_R] = Mat4::rotateX(-std::sin(cyc * 0.6f) * amt) * Mat4::rotateZ(0.12f);
+            local[M_LEG_L] = Mat4::rotateX(-std::sin(cyc * 0.6f) * amt * 0.8f);
+            local[M_LEG_R] = Mat4::rotateX(std::sin(cyc * 0.6f) * amt * 0.8f);
+            rootRoll = std::sin(cyc * 0.6f) * 0.07f * sp;
+            rootOffset.y = std::sin(t * 1.6f) * 0.03f;
+            local[M_HEAD] = Mat4::rotateY(std::sin(t * 0.9f) * 0.15f);
+            if (a.mode == AnimMode::Air) {
+                local[M_ARM_L] = Mat4::rotateX(-2.4f) * Mat4::rotateZ(-0.3f);
+                local[M_ARM_R] = Mat4::rotateX(-2.4f) * Mat4::rotateZ(0.3f);
+            }
+            if (a.specialT >= 0) {  // Quake Slam: both fists overhead then down
+                float k = a.specialT;
+                float lift = k < 0.5f ? -2.6f * (k / 0.5f) : -2.6f * (1.f - (k - 0.5f) / 0.5f);
+                local[M_ARM_L] = local[M_ARM_R] = Mat4::rotateX(lift);
+                rootPitch = k < 0.5f ? -0.2f : 0.25f;
+            }
+            if (a.attackT >= 0) local[M_ARM_R] = Mat4::rotateX(-1.8f * std::sin(a.attackT * kPi));
+            break;
+        }
         case MDL_MOTE: case MDL_HEARTSTONE:
             local[0] = Mat4::rotateY(t * 2.5f);
             rootOffset.y = std::sin(t * 3.f) * 0.12f;
@@ -414,7 +478,7 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
     }
 
     // Evolution stage visibly scales the creature.
-    bool creature = id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN || id == MDL_THORNROOT || id == MDL_GALECREST;
+    bool creature = id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN || id == MDL_THORNROOT || id == MDL_GALECREST || id == MDL_MAGMABACK;
     float stageScale = creature ? 0.8f + 0.2f * a.stage : 1.f;
     Mat4 base = root * Mat4::translate(rootOffset) * Mat4::scale({stageScale, stageScale, stageScale}) *
                 Mat4::rotateX(rootPitch) * Mat4::rotateZ(rootRoll);

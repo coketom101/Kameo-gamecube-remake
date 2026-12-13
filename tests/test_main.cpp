@@ -319,7 +319,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 12 && implemented == 5);
+    CHECK(roster().size() == 12 && implemented == 6);
     return ok;
 }
 
@@ -733,6 +733,39 @@ TEST(hub_keeper_talks) {
     s.run(10, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 3; });
     CHECK(s.g.lastMessage().rfind("Warden Olm", 0) == 0);
     CHECK(s.g.player().attackT < 0);  // talking replaced the attack
+    return ok;
+}
+
+TEST(caverns_magmaback_chain) {
+    bool ok = true;
+    Sim s;
+    s.g.save().heartstone = true;
+    s.g.save().unlocked[FORM_STONEHORN] = true;
+    s.g.enterRegion(REGION_CAVERNS, 0);
+    // 1. Stonehorn charges through the cracked gallery wall
+    s.place(38, -9, 0);
+    s.g.transformTo(FORM_STONEHORN);
+    s.run(80, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 5 && i < 9; in.moveY = 1.f; });
+    CHECK(s.g.save().cavernWall);
+    // 2. Fenna frees Magmaback from its cage
+    s.g.transformTo(FORM_HEROINE);
+    s.place(38, -23.5f, 0);
+    s.run(240, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i / 6) % 4 == 0; });
+    CHECK(s.g.save().unlocked[FORM_MAGMABACK]);
+    // 3. Quake Slam shatters the obsidian barrier; walking into it first does nothing
+    s.place(-38, -25.5f, 0);
+    s.run(40, [](InputState& in, int) { in.moveY = 1.f; });
+    CHECK(!s.g.save().obsidianBroken);
+    s.place(-38, -25.5f, 0);
+    CHECK(s.g.transformTo(FORM_MAGMABACK));
+    s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 2 && i < 6; });
+    CHECK(s.g.save().obsidianBroken);
+    // 4. Claim the Crystal Heartstone; it then shows on the hub pedestal
+    s.g.transformTo(FORM_HEROINE);
+    s.run(30, [](InputState& in, int) { in.moveY = 1.f; });
+    s.place(-38, -37, 0);
+    s.run(90, [](InputState& in, int) { in.moveY = 0.6f; });
+    CHECK(s.g.save().cavernHeartstone);
     return ok;
 }
 

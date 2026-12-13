@@ -51,6 +51,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_STONEHORN ? Vec3{0.8f, 0.7f, 0.4f}
              : f == FORM_THORNROOT ? Vec3{0.4f, 0.9f, 0.3f}
              : f == FORM_GALECREST ? Vec3{0.85f, 0.95f, 1.0f}
+             : f == FORM_MAGMABACK ? Vec3{1.0f, 0.45f, 0.1f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -283,6 +284,10 @@ void Game::updatePlayer(float dt, const InputState& in) {
         showMessage(save_.unlocked[FORM_STONEHORN] ? "Cracked rock... a charging creature could smash it."
                                                    : "The rock here is cracked.");
     }
+    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Obsidian && messageT_ <= 0) {
+        showMessage(save_.unlocked[FORM_MAGMABACK] ? "Volcanic glass. Only a mighty Quake Slam could shatter it."
+                                                   : "A wall of black volcanic glass. Nothing here can scratch it.");
+    }
     if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Ice && messageT_ <= 0) {
         showMessage(save_.unlocked[FORM_EMBERCLAW] ? "Solid ice. Fire would melt it." : "A wall of magic ice blocks the way.");
     }
@@ -392,6 +397,13 @@ void Game::playerAttack() {
                                     Element::Air, true, 5});
             synth_.play(Sfx::Bolt);
             break;
+        case FORM_MAGMABACK:
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 1.0f, 1.9f, Element::Fire,
+                       2.5f * (1.f + 0.25f * save_.progress[FORM_MAGMABACK].stage()));
+            synth_.play(Sfx::Hit);
+            if (settings_.screenShake) shake_ = std::max(shake_, 0.12f);
+            break;
         case FORM_TIDEFIN:
             p_.attackT = 0;
             projectiles_.push_back({origin, aim * 16.f, 0.9f, 1.f + 0.5f * save_.progress[FORM_TIDEFIN].stage(), 0.4f,
@@ -488,11 +500,49 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 showMessage("Jump first, then use Gust Jump in mid-air.", 1.5f);
             }
             break;
+        case FORM_MAGMABACK:
+            // Quake Slam: fists overhead, then a shockwave on impact (after 0.35 s).
+            if (p_.specialT >= 0) {
+                float before = p_.specialT;
+                p_.specialT += dt / 0.7f;
+                if (before < 0.5f && p_.specialT >= 0.5f) quakeSlam();
+                if (p_.specialT >= 1.f) p_.specialT = -1;
+            } else if (pressed && p_.state == PState::Ground) {
+                if (p_.energy < 30) {
+                    showMessage("Magmaback needs to cool down.", 1.5f);
+                    break;
+                }
+                p_.energy -= 30;
+                p_.specialT = 0;
+                p_.vel.x = p_.vel.z = 0;
+            }
+            break;
         case FORM_TIDEFIN:
             if (pressed && p_.state != PState::Swim && p_.state != PState::Dive)
                 showMessage("Tidefin can only dive in deep water.", 1.5f);
             break;
         default: break;
+    }
+}
+
+void Game::quakeSlam() {
+    const float radius = 4.5f + 0.5f * save_.progress[FORM_MAGMABACK].stage();
+    Vec3 at = p_.pos + forwardOf(p_.yaw) * 1.2f;
+    synth_.play(Sfx::Break);
+    if (settings_.screenShake) shake_ = 0.5f;
+    burst(at, {1.0f, 0.5f, 0.15f}, 36, 8.f, 0.6f, 0.8f);
+    burst(at, {0.4f, 0.35f, 0.3f}, 20, 5.f, 0.8f, 1.0f);
+    hitWorldAt(at + Vec3{0, 0.5f, 0}, radius, Element::Fire, 3.f * stageMul(save_, FORM_MAGMABACK, 0.25f));
+    for (Box& b : world_.boxes) {
+        if (b.kind != BoxKind::Obsidian || !b.alive) continue;
+        Vec3 c = (b.mn + b.mx) * 0.5f;
+        float dx = std::max({b.mn.x - at.x, 0.f, at.x - b.mx.x}), dz = std::max({b.mn.z - at.z, 0.f, at.z - b.mx.z});
+        if (std::sqrt(dx * dx + dz * dz) > radius * 0.6f) continue;
+        b.alive = false;
+        save_.obsidianBroken = true;
+        burst(c, {0.35f, 0.25f, 0.45f}, 50, 9.f, 0.7f, 1.3f);
+        showMessage("The obsidian barrier shatters!");
+        autosave();
     }
 }
 

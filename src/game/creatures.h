@@ -10,7 +10,7 @@ namespace k64 {
 enum class Element { Magic, Fire, Water, Earth, Plant, Air, Light, Ice, Storm };
 
 // Playable forms currently implemented. Order matters for the save format.
-enum Form : int { FORM_HEROINE = 0, FORM_STONEHORN, FORM_EMBERCLAW, FORM_TIDEFIN, FORM_THORNROOT, FORM_GALECREST, FORM_COUNT };
+enum Form : int { FORM_HEROINE = 0, FORM_STONEHORN, FORM_EMBERCLAW, FORM_TIDEFIN, FORM_THORNROOT, FORM_GALECREST, FORM_MAGMABACK, FORM_COUNT };
 
 struct FormStats {
     const char* name;

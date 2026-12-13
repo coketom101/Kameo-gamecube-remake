@@ -153,7 +153,7 @@ void World::addRockBox(const Vec3& mn, const Vec3& mx, BoxKind kind) {
     b.mx = mx;
     b.kind = kind;
     if (kind == BoxKind::Ice) b.hp = b.maxHp = 6.f;
-    if (kind == BoxKind::Cracked) b.hp = b.maxHp = 1.f;
+    if (kind == BoxKind::Cracked || kind == BoxKind::Obsidian) b.hp = b.maxHp = 1.f;
     boxes.push_back(b);
 }
 
@@ -323,9 +323,24 @@ void World::buildCaverns() {
     addRockBox({-22, -1, -18}, {-16, 5.6f, -12}, BoxKind::Ledge);
     addRockBox({-2, -1, 10}, {4, 9, 16});
     addRockBox({20, -1, 20}, {26, 7, 26});
-    // a cracked boulder wall sealing a side gallery (Stonehorn)
-    addRockBox({28, -1, -40}, {34, 8, -20});
-    addRockBox({28, -1, -20}, {30, 8, -14}, BoxKind::Cracked);
+    // South-east side gallery sealed by cracked rock (Stonehorn). Magmaback is caged inside.
+    addRockBox({28, -1, -16}, {36, 8, -14});
+    addRockBox({36, -1, -16}, {40, 7.5f, -14}, BoxKind::Cracked);
+    addRockBox({40, -1, -16}, {48, 8, -14});
+    addRockBox({28, -1, -36}, {30, 8, -16});
+    addRockBox({46, -1, -36}, {48, 8, -16});
+    addRockBox({28, -1, -38}, {48, 8, -36});
+    cageMagmaback = {38, terrainHeight(38, -27), -27};
+    cageSpots = {{cageMagmaback, 6 /* FORM_MAGMABACK */}};
+    // North-west Heartstone chamber sealed by an obsidian barrier (only a Quake Slam breaks it).
+    addRockBox({-48, -1, -30}, {-40, 9, -28});
+    addRockBox({-40, -1, -30}, {-36, 8.5f, -28}, BoxKind::Obsidian);
+    addRockBox({-36, -1, -30}, {-28, 9, -28});
+    addRockBox({-30, -1, -48}, {-28, 9, -30});
+    addRockBox({-48, -1, -48}, {-46, 9, -30});
+    addRockBox({-48, -1, -50}, {-28, 9, -48});
+    heartstone = {-38, terrainHeight(-38, -40) + 1.2f, -40};
+    hasHeartstone = true;
     Rng rng(0xC4A7E);
     for (int i = 0; i < 14; ++i) {
         float x = rng.range(-44, 44), z = rng.range(-44, 44);
@@ -361,6 +376,7 @@ void World::buildBoxMeshes() {
             case BoxKind::Ledge: p.color = {0.75f, 0.6f, 0.45f}; addBox(ledges_, h, p); break;
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
             case BoxKind::Ice:
+            case BoxKind::Obsidian:
             case BoxKind::GrownVine:
             case BoxKind::Cracked: {
                 Mesh m;
@@ -669,6 +685,11 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             d.model = Mat4::translate({c.x, b.mn.y + (b.mx.y - b.mn.y) * 0.5f * s, c.z}) * Mat4::scale({1, s, 1});
             d.tex = tex.get(TEX_ICE);
             d.blend = Blend::Alpha;
+        } else if (b.kind == BoxKind::Obsidian) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_STONE);
+            float glow = 0.9f + 0.25f * std::sin(time * 2.f);
+            d.tint = {0.75f * glow, 0.55f, 0.95f};
         } else {
             d.model = Mat4::translate(c);
             d.tex = tex.get(TEX_CRACKED);

@@ -80,6 +80,7 @@ void Game::enterRegion(int region, int arrival) {
         bool broken = region == REGION_CAVERNS ? save_.cavernWall : save_.wallBroken;
         if (b.kind == BoxKind::Cracked && broken) b.alive = false;
         if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
+        if (b.kind == BoxKind::Obsidian && save_.obsidianBroken) b.alive = false;
         if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
     }
     projectiles_.clear();
@@ -163,7 +164,8 @@ void Game::update(float dt, const InputState& in) {
                 // six sectors clockwise from "up"
                 float a = std::atan2(in.moveX, in.moveY);
                 if (a < 0) a += 2 * kPi;
-                int sector = int((a + kPi / 6) / (kPi / 3)) % 6;
+                const float sw = 2 * kPi / FORM_COUNT;
+                int sector = int((a + sw / 2) / sw) % FORM_COUNT;
                 wheelChoice_ = sector;  // sector order matches Form order
             }
             InputState none;
@@ -310,6 +312,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
                 burst(cc, {1, 1, 0.6f}, 50, 7.f, 0.6f, 1.4f);
                 const char* hint = c.creature == FORM_STONEHORN ? "Its Boulder Charge (K) smashes cracked rock."
                                    : c.creature == FORM_EMBERCLAW ? "Hold K to breathe fire and melt ice."
+                                   : c.creature == FORM_MAGMABACK ? "Its Quake Slam (K) shatters obsidian."
                                                                   : "Tidefin swims fast. Hold K in deep water to dive.";
                 showMessage(std::string("You rescued ") + formStats(c.creature).name + "! Hold Q to transform. " + hint, 6.f);
                 autosave();
@@ -477,6 +480,16 @@ void Game::updatePickups(float) {
         autosave();
     }
     if (!world_.hasHeartstone) return;
+    if (region_ == REGION_CAVERNS) {
+        if (!save_.cavernHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
+            save_.cavernHeartstone = true;
+            synth_.play(Sfx::Heartstone);
+            burst(world_.heartstone, {0.6f, 0.7f, 1.0f}, 80, 8.f, 0.7f, 2.f);
+            showMessage("The Crystal Heartstone! Take it home to the Great Tree.", 5.f);
+            autosave();
+        }
+        return;
+    }
     if (!save_.heartstone && !save_.bossDefeated && length(world_.heartstone - c) < 3.5f + fs.radius) {
         if (messageT_ <= 0) showMessage("Thorns of the Bramble Matriarch seal the Heartstone. She waits on the plateau.");
     }
@@ -507,7 +520,8 @@ bool Game::saveToSlot(int slot) const {
         f << (r == 0 ? std::string("\nmotes=") : "\nmotes" + std::to_string(r) + "=");
         for (bool b : save_.motes[r]) f << (b ? '1' : '0');
     }
-    f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall;
+    f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\nobsidian=" << save_.obsidianBroken
+      << "\ncavernheart=" << save_.cavernHeartstone;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -548,6 +562,8 @@ bool Game::loadFromSlot(int slot) {
                 }
             } else if (k == "region") savedRegion = std::stoi(v);
             else if (k == "cavernwall") save_.cavernWall = v == "1";
+            else if (k == "obsidian") save_.obsidianBroken = v == "1";
+            else if (k == "cavernheart") save_.cavernHeartstone = v == "1";
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
             else if (k == "heartstone") save_.heartstone = v == "1";
@@ -635,7 +651,7 @@ std::string Game::runCommand(const std::string& cmd) {
         for (Cage& cg : cages_) cg.open = true;
         return "all creatures unlocked";
     }
-    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-5"; }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-6"; }
     if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
     if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
     if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }

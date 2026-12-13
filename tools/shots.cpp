@@ -130,5 +130,15 @@ int main(int argc, char** argv) {
     s.presentation = 1;
     shot("20b_caverns_n64_retro", 320, 240, true);
     s.presentation = 0;
+    g.runCommand("giveall");
+    g.runCommand("tp -36 1 -22");
+    g.player().yaw = 0.4f;
+    g.transformTo(FORM_MAGMABACK);
+    g.setCameraYaw(0.9f);
+    step(g, 40);
+    shot("21_magmaback_obsidian", 640, 480, false);
+    g.setMode(Mode::Wheel);
+    shot("22_wheel7", 640, 480, false);
+    g.setMode(Mode::Playing);
     return 0;
 }

@@ -14,6 +14,7 @@ ModelId modelFor(Form f) {
         case FORM_TIDEFIN: return MDL_TIDEFIN;
         case FORM_THORNROOT: return MDL_THORNROOT;
         case FORM_GALECREST: return MDL_GALECREST;
+        case FORM_MAGMABACK: return MDL_MAGMABACK;
         default: return MDL_FENNA;
     }
 }
@@ -120,11 +121,11 @@ void Game::render(Rasterizer& r) {
         r.billboard(world_.seedSocket + Vec3{0, 0.6f, 0}, 1.4f + 0.2f * std::sin(time_ * 5), {0.4f, 1, 0.4f}, 0.6f,
                     Blend::Additive, tex_.get(TEX_SPARK));
     }
-    if (world_.hasHeartstone && !save_.heartstone) {
+    if (world_.hasHeartstone && !(region_ == REGION_CAVERNS ? save_.cavernHeartstone : save_.heartstone)) {
         AnimState a;
         a.time = time_;
         models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);
-        if (!save_.bossDefeated) {
+        if (region_ == REGION_GLADE && !save_.bossDefeated) {
             AnimState s;
             models_.draw(r, tex_, MDL_CAGE, Mat4::translate(world_.heartstone - Vec3{0, 1.2f, 0}) * Mat4::scale({1.3f, 1.2f, 1.3f}), s);
         }
@@ -270,7 +271,7 @@ void Game::renderHud(Rasterizer& r) {
         }
     }
     // region title card on arrival
-    if (regionBannerT_ > 0) {
+    if (regionBannerT_ > 0 && mode_ != Mode::Wheel) {
         float a = saturate(regionBannerT_ * 1.5f) * saturate((3.5f - regionBannerT_) * 3.f);
         std::string nm = regionName(region_);
         int tw = textWidth(nm, sc * 2);
@@ -349,7 +350,7 @@ void Game::renderWheel(Rasterizer& r) {
     r.fillRect(0, 0, r.width(), r.height(), {0.05f, 0.0f, 0.15f}, 0.35f);
     for (int i = 0; i < FORM_COUNT; ++i) {
         Form f = Form(i);
-        float ang = i * kPi / 3.f;
+        float ang = i * 2 * kPi / FORM_COUNT;
         int px = cx + int(std::sin(ang) * 70 * sc), py = cy - int(std::cos(ang) * 50 * sc);
         bool sel = wheelChoice_ == f;
         bool ok = save_.unlocked[f];
