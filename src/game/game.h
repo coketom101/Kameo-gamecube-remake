@@ -197,6 +197,8 @@ public:
     Boss& boss() { return boss_; }
     Golem& golem() { return golem_; }
     Hydra& hydra() { return hydra_; }
+    size_t bombCount() const { return bombs_.size(); }
+    static constexpr float kBombFuse = 2.f, kBombRadius = 3.2f;
     Vec3 hydraHeadPos(int i) const;
     Vec3 hydraHeadBase(int i) const;
     bool hitHydra(const Vec3& pt, float radius, Element el, float dmg);  // true if it struck a head
@@ -248,6 +250,8 @@ private:
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
+    void updateBombs(float dt);
+    void renderBombs(Rasterizer& r);
     void updateHydra(float dt);
     void renderHydra(Rasterizer& r);
     bool& wallFlag(int region) {
@@ -306,6 +310,8 @@ private:
     Player p_;
     std::vector<Enemy> enemies_;
     std::vector<Projectile> projectiles_;
+    struct Bomb { Vec3 pos; float t = 0; };
+    std::vector<Bomb> bombs_;  // Magmaback stage 2: Magma Bombs ticking on the ground
     std::vector<Particle> particles_;
     std::vector<Cage> cages_;
     Boss boss_;

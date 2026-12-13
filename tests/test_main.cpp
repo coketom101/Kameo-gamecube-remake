@@ -1441,6 +1441,32 @@ TEST(lumisprite_reveals_phantom_steps) {
     return ok;
 }
 
+TEST(magmaback_stage2_magma_bomb) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.enterRegion(REGION_CAVERNS, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    s.g.save().unlocked[FORM_MAGMABACK] = true;
+    auto dodge = [&]() { s.run(4, [](InputState& in, int i) { in.held[BTN_DODGE] = i < 2; }); };
+    // Below stage 2 the Dodge button still rolls; no bomb.
+    s.place(38, -11.5f, 0);
+    CHECK(s.g.transformTo(FORM_MAGMABACK));
+    dodge();
+    CHECK(s.g.bombCount() == 0);
+    // At stage 2 it lays a Magma Bomb that blasts the cracked gallery wall.
+    s.g.save().progress[FORM_MAGMABACK].xp = CreatureProgress::xpForLevel(6);
+    CHECK(s.g.save().progress[FORM_MAGMABACK].stage() == 2);
+    s.place(38, -12.6f, kPi);  // back to the wall, so the bomb drops against it
+    dodge();
+    CHECK(s.g.bombCount() == 1);
+    CHECK(!s.g.save().cavernWall);
+    s.run(150);
+    CHECK(s.g.bombCount() == 0);
+    CHECK(s.g.save().cavernWall);
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {

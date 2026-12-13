@@ -89,6 +89,7 @@ void Game::enterRegion(int region, int arrival) {
     }
     projectiles_.clear();
     particles_.clear();
+    bombs_.clear();
     boss_ = Boss{};
     boss_.pos = world_.bossPos;
     boss_.defeated = !world_.hasBoss || save_.bossDefeated;
@@ -320,6 +321,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateCamera(dt, in);
     updateEnemies(dt);
     updateProjectiles(dt);
+    updateBombs(dt);
     updateParticles(dt);
     updatePickups(dt);
     updateBoss(dt);

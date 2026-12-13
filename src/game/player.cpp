@@ -1,6 +1,7 @@
 // Player movement state machine, transformations and camera.
 #include "core/log.h"
 #include "game/game.h"
+#include "render/meshbuild.h"
 
 namespace k64 {
 namespace {
@@ -138,7 +139,14 @@ void Game::updatePlayer(float dt, const InputState& in) {
                   p_.state == PState::Glide;
     if (canAct && in.pressed[BTN_ATTACK]) playerAttack();
     playerSpecial(dt, in.pressed[BTN_SPECIAL], in.held[BTN_SPECIAL]);
-    if (in.pressed[BTN_DODGE] && (p_.state == PState::Ground) ) {
+    // Magmaback's third ability (stage 2): Dodge lays a Magma Bomb instead of rolling.
+    if (in.pressed[BTN_DODGE] && p_.state == PState::Ground && p_.form == FORM_MAGMABACK &&
+        save_.progress[FORM_MAGMABACK].stage() >= 2) {
+        if (bombs_.size() < 2) {
+            bombs_.push_back({p_.pos + forwardOf(p_.yaw) * -0.8f});
+            synth_.play(Sfx::Charge);
+        }
+    } else if (in.pressed[BTN_DODGE] && (p_.state == PState::Ground) ) {
         setState(PState::Dodge);
         Vec3 d = mag > 0.1f ? wish : forwardOf(p_.yaw);
         p_.yaw = yawOf(d);
@@ -694,6 +702,50 @@ int Game::tongueSnap() {
         burst(lerp(mouth, tip, i / 10.f), {1.0f, 0.5f, 0.55f}, 1, 0.2f, 0.15f, 0.25f);
     synth_.play(Sfx::Spit);
     return caught;
+}
+
+void Game::updateBombs(float dt) {
+    for (Bomb& b : bombs_) {
+        b.t += dt;
+        if (b.t < kBombFuse) continue;
+        Vec3 at = b.pos + Vec3{0, 0.5f, 0};
+        synth_.play(Sfx::Break);
+        if (settings_.screenShake) shake_ = std::max(shake_, 0.45f);
+        burst(at, {1.0f, 0.5f, 0.15f}, 40, 9.f, 0.6f, 0.8f);
+        hitWorldAt(at, kBombRadius, Element::Fire, 3.f * stageMul(save_, FORM_MAGMABACK, 0.25f));
+        for (Box& w : world_.boxes) {  // the blast cracks open rock and volcanic glass
+            if (!w.alive || (w.kind != BoxKind::Cracked && w.kind != BoxKind::Obsidian)) continue;
+            float dx = std::max({w.mn.x - at.x, 0.f, at.x - w.mx.x}), dz = std::max({w.mn.z - at.z, 0.f, at.z - w.mx.z});
+            if (std::sqrt(dx * dx + dz * dz) > kBombRadius * 0.7f) continue;
+            w.alive = false;
+            if (w.kind == BoxKind::Cracked) wallFlag(region_) = true;
+            else save_.obsidianBroken = true;
+            burst((w.mn + w.mx) * 0.5f, {0.6f, 0.5f, 0.45f}, 40, 9.f, 0.7f, 1.2f);
+            showMessage(w.kind == BoxKind::Cracked ? "The Magma Bomb blasts the cracked wall apart!"
+                                                   : "The Magma Bomb shatters the obsidian!");
+            autosave();
+        }
+    }
+    bombs_.erase(std::remove_if(bombs_.begin(), bombs_.end(), [](const Bomb& b) { return b.t >= kBombFuse; }), bombs_.end());
+}
+
+void Game::renderBombs(Rasterizer& r) {
+    static Mesh ball;
+    if (ball.verts.empty()) {
+        Prim p;
+        p.color = {0.25f, 0.2f, 0.2f};
+        p.uvScale = 0;
+        addSphere(ball, 0.45f, 7, 5, p);
+    }
+    for (const Bomb& b : bombs_) {
+        DrawParams d;
+        d.dynamicLight = true;
+        bool blink = std::fmod(b.t * (2.f + 6.f * b.t / kBombFuse), 1.f) < 0.5f;
+        d.tint = blink ? Vec3{2.2f, 1.2f, 0.5f} : Vec3{1, 1, 1};
+        d.model = Mat4::translate(b.pos + Vec3{0, 0.45f, 0});
+        r.draw(ball, d);
+        r.billboard(b.pos + Vec3{0, 1.0f, 0}, blink ? 1.2f : 0.6f, {1.0f, 0.6f, 0.2f}, 0.8f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
 }
 
 void Game::quakeSlam() {
