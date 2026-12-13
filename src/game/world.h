@@ -8,8 +8,8 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss };
-// Moss: a thin climbable face that only Clingtail can grip.
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune };
+// Moss: a thin climbable face that only Clingtail can grip. Rune: a sealed barrier lifted by a puzzle.
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
 struct Box {
@@ -22,7 +22,7 @@ struct Box {
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_COUNT };
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_COUNT };
 const char* regionName(int r);
 
 // A waygate: walking into it moves Fenna to another region.
@@ -67,6 +67,7 @@ public:
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
     Vec3 cageMagmaback, cageClingtail, cageSpringhop, golemPos;
+    std::vector<Vec3> braziers;  // Mossgate Ruins: rune braziers Emberclaw must light
     std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
     std::vector<Portal> portals;
@@ -89,6 +90,7 @@ private:
     void buildGlade();
     void buildHub();
     void buildCaverns();
+    void buildRuins();
     void buildBoxMeshes();
     void gladeSpots();
     void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);

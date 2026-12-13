@@ -151,6 +151,9 @@ struct SaveData {
     bool cavernIce = false;   // Crystal Caverns north-east grotto thawed
     bool obsidianBroken = false, cavernHeartstone = false, golemDefeated = false;
     int heartstonesHome = 0;  // Heartstones the Great Tree has already celebrated
+    bool ruinsWall = false;        // Mossgate Ruins: Long Wall breach smashed
+    int ruinsBraziers = 0;         // bitmask of lit rune braziers (3 = all)
+    bool ruinsHeartstone = false;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -191,6 +194,8 @@ public:
     int region() const { return region_; }
     int totalMotes() const;
     int heartstoneCount() const;
+    bool hasRegionHeartstone(int region) const;
+    static constexpr int kAllBraziers = 7;
     bool transformTo(Form f);
     std::string runCommand(const std::string& cmd);
     int motesCollected() const;
@@ -221,6 +226,10 @@ private:
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
+    bool& wallFlag(int region) {
+        return region == REGION_CAVERNS ? save_.cavernWall : region == REGION_RUINS ? save_.ruinsWall : save_.wallBroken;
+    }
+    void lightBraziers(const Vec3& pt, float radius);
     int tongueSnap();
     void updateBoss(float dt);
     void updateCompanions(float dt);

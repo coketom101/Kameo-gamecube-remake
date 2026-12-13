@@ -231,5 +231,27 @@ int main(int argc, char** argv) {
     shot("32_springhop_coil", 640, 480, false);
     step(g, 12);
     shot("33_springhop_leap", 640, 480, false);
+    // Mossgate Ruins: arrival, the Long Wall, a lit brazier and the sealed sanctum.
+    g.transformTo(FORM_HEROINE);
+    g.save().cavernHeartstone = true;
+    g.save().ruinsBraziers = 1;
+    g.enterRegion(REGION_RUINS, 0);
+    step(g, 40);
+    shot("34_ruins_arrival", 640, 480, false);
+    g.runCommand("tp -2 0 33");
+    g.player().yaw = -0.35f;
+    g.setCameraYaw(-0.35f);
+    step(g, 40);
+    shot("35_ruins_brazier_wall", 640, 480, false);
+    g.save().ruinsWall = true;
+    g.enterRegion(REGION_RUINS, 0);
+    g.runCommand("tp 0 0 -14");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 40);
+    shot("36_ruins_terrace", 640, 480, false);
+    g.runCommand("tp 0 8 -26");
+    step(g, 40);
+    shot("37_ruins_sanctum_seal", 640, 480, false);
     return 0;
 }

@@ -1252,6 +1252,79 @@ TEST(lock_on_circle_strafe) {
     return ok;
 }
 
+TEST(mossgate_ruins_chain) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    // The hub's north gate stays dark until the Crystal Heartstone is home.
+    s.g.enterRegion(REGION_HUB, 0);
+    s.place(0, -21.5f, 0);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    s.g.save().heartstone = s.g.save().cavernHeartstone = true;
+    s.place(0, -21.5f, 0);
+    s.run(130);  // the locked gate's 2 s cooldown
+    walk(s, 90);
+    CHECK(s.g.region() == REGION_RUINS);
+    CHECK(s.g.world().braziers.size() == 3);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    for (int f : {FORM_EMBERCLAW, FORM_CLINGTAIL, FORM_SPRINGHOP}) s.g.save().unlocked[f] = true;
+    auto breathe = [&](int frames) { s.run(frames, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; }); };
+    auto become = [&](Form f) { s.g.transformTo(FORM_HEROINE); return s.g.transformTo(f); };
+    // 1. Courtyard brazier: Emberclaw's breath.
+    s.place(-6, 32.6f, 0);
+    CHECK(become(FORM_EMBERCLAW));
+    breathe(90);
+    CHECK(s.g.save().ruinsBraziers == 1);
+    // 2. Long Wall brazier: Clingtail climbs the moss, then Emberclaw lights it from the wall top.
+    s.place(32, 28.5f, 0);
+    CHECK(become(FORM_CLINGTAIL));
+    bool climbed = false, done = false;
+    s.run(300, [&](InputState& in, int) {
+        bool c = s.g.player().state == PState::Climb;
+        if (climbed && !c) done = true;
+        climbed |= c;
+        in.moveY = done ? 0.f : 1.f;
+    });
+    s.run(20);
+    CHECK(climbed && s.g.player().pos.y > 6.8f);
+    CHECK(become(FORM_EMBERCLAW));
+    s.g.player().yaw = -kPi / 2;  // face east along the wall
+    s.g.setCameraYaw(-kPi / 2);
+    breathe(90);
+    CHECK(s.g.save().ruinsBraziers == 3);
+    // 3. Terrace brazier: Springhop's Coil Leap up the 6.5 m step, then fire.
+    s.place(-14, -20.2f, 0);
+    CHECK(become(FORM_SPRINGHOP));
+    s.run(200, [&](InputState& in, int i) {
+        in.held[BTN_SPECIAL] = i < 45;
+        in.moveY = (i > 66 && i < 140) ? 1.f : 0.f;
+    });
+    std::printf("    terrace leap ended at z %.2f y %.2f\n", s.g.player().pos.z, s.g.player().pos.y);
+    CHECK(s.g.player().pos.y > 6.5f);
+    CHECK(become(FORM_EMBERCLAW));
+    s.g.player().yaw = 0;
+    breathe(90);
+    CHECK(s.g.save().ruinsBraziers == Game::kAllBraziers);
+    bool sealed = false;
+    for (const Box& b : s.g.world().boxes) sealed |= b.kind == BoxKind::Rune && b.alive;
+    CHECK(!sealed);
+    // 4. Into the sanctum for the Amber Heartstone.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(0, -26, 0);
+    walk(s, 150);
+    CHECK(s.g.save().ruinsHeartstone);
+    CHECK(s.g.heartstoneCount() == 3);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.region() == REGION_RUINS && t.g.save().ruinsHeartstone && t.g.save().ruinsBraziers == Game::kAllBraziers);
+    sealed = false;
+    for (const Box& b : t.g.world().boxes) sealed |= b.kind == BoxKind::Rune && b.alive;
+    CHECK(!sealed);
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {

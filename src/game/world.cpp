@@ -26,6 +26,7 @@ const char* regionName(int r) {
         case REGION_GLADE: return "Whisperwood Glade";
         case REGION_HUB: return "Great Tree Hollow";
         case REGION_CAVERNS: return "Crystal Caverns";
+        case REGION_RUINS: return "Mossgate Ruins";
         default: return "???";
     }
 }
@@ -41,6 +42,10 @@ float World::waterFactor(float x, float z) const {
             float d = std::max(std::fabs(x + 30.f) / 18.f, std::fabs(z - 20.f) / 14.f);
             return smoothstep(1.0f, 0.7f, d);
         }
+        case REGION_RUINS: {  // flooded east cistern
+            float d = std::max(std::fabs(x - 32.f) / 12.f, std::fabs(z + 1.f) / 11.f);
+            return smoothstep(1.0f, 0.75f, d);
+        }
         default: return 0.f;
     }
 }
@@ -51,6 +56,17 @@ float World::rawHeight(float x, float z) const {
         float h = 0.5f + 0.15f * std::sin(x * 0.3f) * std::cos(z * 0.25f);
         h = lerp(h, -2.5f, waterFactor(x, z));
         if (r > 30.f) h += std::pow(r - 30.f, 1.4f) * 1.6f;  // ring cliff around the hollow
+        return h;
+    }
+    if (region == REGION_RUINS) {
+        float h = 0.4f + 0.3f * std::sin(x * 0.21f) * std::cos(z * 0.17f) + 0.15f * std::sin(x * 0.5f + z * 0.3f);
+        // flagstone avenue from the south gate to the terrace
+        h = lerp(h, 0.3f, smoothstep(6.f, 3.f, std::fabs(x)) * smoothstep(-18.f, -14.f, z));
+        // Sanctum terrace: a sheer 6.5 m step along the north (Springhop's Coil Leap)
+        h = lerp(h, 6.9f, smoothstep(-21.f, -23.f, z));
+        h = lerp(h, -3.f, waterFactor(x, z));
+        float r = std::max(std::fabs(x), std::fabs(z));
+        if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.5f;  // overgrown outer cliffs
         return h;
     }
     if (region == REGION_CAVERNS) {
@@ -100,6 +116,7 @@ void World::buildTerrain() {
                 if (region == REGION_HUB && ((rr > 10 && rr < 14) || (std::fabs(ctr.x) < 3 && rr < 30) || (std::fabs(ctr.z) < 3 && ctr.x > 0 && rr < 30)))
                     m = &terrainPath_;
                 if (region == REGION_CAVERNS && std::fabs(ctr.z + 2.f) < 3.f) m = &terrainPath_;
+                if (region == REGION_RUINS && std::fabs(ctr.x) < 4.f && ctr.z > -20.f) m = &terrainPath_;
                 if (waterFactor(ctr.x, ctr.z) > 0.05f && ctr.y < 0.9f) m = &terrainSand_;
             }
             // two triangles: (a, d, c) and (a, c, b) -> CCW seen from above
@@ -198,6 +215,16 @@ void World::build(const TextureBank& tex, Region r) {
         fogFar = 60;
         underground = true;
         waterX0_ = -50; waterX1_ = -10; waterZ0_ = 4; waterZ1_ = 36;
+    } else if (r == REGION_RUINS) {
+        // late-afternoon amber light over overgrown stone
+        sun_ = normalize(Vec3{-0.6f, 0.55f, 0.3f});
+        sunCol_ = {0.95f, 0.72f, 0.48f};
+        amb_ = {0.45f, 0.42f, 0.52f};
+        skyTop = {0.35f, 0.42f, 0.72f};
+        horizon = {0.98f, 0.78f, 0.58f};
+        fogNear = 40;
+        fogFar = 120;
+        waterX0_ = 18; waterX1_ = 46; waterZ0_ = -14; waterZ1_ = 12;
     } else if (r == REGION_HUB) {
         sunCol_ = {0.85f, 0.75f, 0.6f};
         horizon = {0.9f, 0.85f, 0.75f};
@@ -208,10 +235,11 @@ void World::build(const TextureBank& tex, Region r) {
     boxes.clear();
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
-    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear();
     food.clear();
     if (r == REGION_HUB) buildHub();
     else if (r == REGION_CAVERNS) buildCaverns();
+    else if (r == REGION_RUINS) buildRuins();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -303,10 +331,11 @@ void World::buildHub() {
     // Waygates: south = glade, east = caverns (needs the Forest Heartstone), others dormant.
     addGate({0, 0, 26}, 0.f, REGION_GLADE, 0, -1);
     addGate({26, 0, 0}, kPi / 2, REGION_CAVERNS, 0, REGION_GLADE);
-    addGate({0, 0, -26}, 0.f, REGION_COUNT, 0, -1);
+    addGate({0, 0, -26}, 0.f, REGION_RUINS, 0, REGION_CAVERNS);
     addGate({-26, 0, 0}, kPi / 2, REGION_COUNT, 0, -1);
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
+    arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -385,6 +414,52 @@ void World::buildCaverns() {
     enemySpawns = {onGround(10, 6, 0), onGround(-12, -6, 0), onGround(-20, 30, 0)};
 }
 
+void World::buildRuins() {
+    // Mossgate Ruins (original): an overgrown courtyard city under amber light.
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 44);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 50}, 0.f, REGION_HUB, 2, -1);
+    // Entrance courtyard: toppled columns.
+    const float cols[][2] = {{-10, 40}, {10, 40}, {-10, 32}, {10, 32}, {-16, 36}, {16, 36}};
+    for (int i = 0; i < 6; ++i) {
+        float x = cols[i][0], z = cols[i][1], g = terrainHeight(x, z);
+        float hgt = i < 4 ? 4.5f - 1.2f * (i % 3) : 1.2f;  // some whole, some broken stumps
+        addRockBox({x - 0.8f, g - 1, z - 0.8f}, {x + 0.8f, g + hgt, z + 0.8f});
+    }
+    // The Long Wall: a cracked breach in the middle (Stonehorn), moss on the east end (Clingtail).
+    addRockBox({-40, -1, 24}, {-2, 7, 26});
+    addRockBox({-2, -1, 24}, {2, 6.5f, 26}, BoxKind::Cracked);
+    addRockBox({2, -1, 24}, {40, 7, 26});
+    addRockBox({30, -1, 26}, {34, 7, 26.4f}, BoxKind::Moss);
+    // Plaza: a broken arcade and a raised dais.
+    for (int i = 0; i < 4; ++i) addRockBox({-26.f + 2.f, -1, 14.f - 8.f * i}, {-24.f + 2.f, 5.f, 15.5f - 8.f * i});
+    addRockBox({-24, 4.6f, -12}, {-22, 5.4f, 15.5f}, BoxKind::Ledge);  // arcade lintel walkway
+    addRockBox({-8, -1, -4}, {8, 1.0f, 4}, BoxKind::Ledge);           // dais
+    // Sanctum on the terrace: walls, with a rune seal over the doorway.
+    float ty = terrainHeight(0, -34);
+    // Retaining wall: hides the terrain step and gives a flat lip to land on.
+    addRockBox({-52, -1, -24}, {52, ty, -21});
+    addRockBox({-12, ty - 1, -44}, {-10, ty + 6, -30});
+    addRockBox({10, ty - 1, -44}, {12, ty + 6, -30});
+    addRockBox({-12, ty - 1, -46}, {12, ty + 6, -44});
+    addRockBox({-10, ty - 1, -30}, {-2.5f, ty + 6, -28});
+    addRockBox({2.5f, ty - 1, -30}, {10, ty + 6, -28});
+    addRockBox({-2.5f, ty - 1, -29.6f}, {2.5f, ty + 5, -28.4f}, BoxKind::Rune);
+    heartstone = {0, ty + 1.2f, -40};
+    hasHeartstone = true;
+    // Rune braziers: courtyard (ground), Long Wall top (via moss), terrace (via Coil Leap).
+    braziers = {onGround(-6, 30), {36, 7.0f, 25}, onGround(-14, -26)};
+    for (const Vec3& b : braziers) addRockBox({b.x - 0.5f, b.y - 1, b.z - 0.5f}, {b.x + 0.5f, b.y + 0.9f, b.z + 0.5f});
+    motes = {onGround(0, 36, 0.8f), onGround(-14, 44, 0.8f), onGround(14, 44, 0.8f), onGround(-20, 30, 0.8f),
+             {20, 7.8f, 25}, {-20, 7.8f, 25},                                  // Long Wall top
+             onGround(0, 0, 1.8f), {-23, 6.2f, 0}, {-23, 6.2f, -8},           // dais, lintel walkway
+             {32, -2.4f, -1},                                                  // cistern floor (dive)
+             onGround(-6, -26, 0.8f), onGround(14, -36, 0.8f)};               // terrace
+    food = {onGround(12, 18, 0.3f), onGround(-30, -4, 0.3f), {38, 7.3f, 25}, onGround(6, -38, 0.3f)};
+    enemySpawns = {onGround(8, 36), onGround(-12, 8), onGround(12, -8), onGround(-4, 14)};
+}
+
 void World::buildBoxMeshes() {
     // Meshes for static boxes / destructibles
     rocks_.clear(); ledges_.clear(); vines_.clear(); moss_.clear();
@@ -402,6 +477,7 @@ void World::buildBoxMeshes() {
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
             case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
             case BoxKind::Ice:
+            case BoxKind::Rune:
             case BoxKind::Obsidian:
             case BoxKind::GrownVine:
             case BoxKind::Cracked: {
@@ -715,6 +791,12 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             d.model = Mat4::translate({c.x, b.mn.y + (b.mx.y - b.mn.y) * 0.5f * s, c.z}) * Mat4::scale({1, s, 1});
             d.tex = tex.get(TEX_ICE);
             d.blend = Blend::Alpha;
+        } else if (b.kind == BoxKind::Rune) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_CRYSTAL);
+            d.blend = Blend::Alpha;
+            d.alpha = 0.6f + 0.15f * std::sin(time * 3.f);
+            d.tint = {1.2f, 0.95f, 0.5f};
         } else if (b.kind == BoxKind::Obsidian) {
             d.model = Mat4::translate(c);
             d.tex = tex.get(TEX_STONE);

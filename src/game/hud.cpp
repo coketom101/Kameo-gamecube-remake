@@ -147,7 +147,7 @@ void Game::render(Rasterizer& r) {
         r.billboard(world_.seedSocket + Vec3{0, 0.6f, 0}, 1.4f + 0.2f * std::sin(time_ * 5), {0.4f, 1, 0.4f}, 0.6f,
                     Blend::Additive, tex_.get(TEX_SPARK));
     }
-    if (world_.hasHeartstone && !(region_ == REGION_CAVERNS ? save_.cavernHeartstone : save_.heartstone)) {
+    if (world_.hasHeartstone && !hasRegionHeartstone(region_)) {
         AnimState a;
         a.time = time_;
         models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);

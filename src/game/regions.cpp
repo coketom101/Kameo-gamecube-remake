@@ -19,6 +19,7 @@ Prim col(const Vec3& c, const Mat4& xf = Mat4::identity()) {
 bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_GLADE) return s.heartstone;
     if (region == REGION_CAVERNS) return s.cavernHeartstone;
+    if (region == REGION_RUINS) return s.ruinsHeartstone;
     return false;
 }
 
@@ -31,6 +32,33 @@ GateState gateState(const Portal& p, const SaveData& s) {
 Vec3 fwd(float yaw) { return {-std::sin(yaw), 0, -std::cos(yaw)}; }
 float yawTo(const Vec3& d) { return std::atan2(-d.x, -d.z); }
 }  // namespace
+
+bool Game::hasRegionHeartstone(int region) const { return regionHeartstone(save_, region); }
+
+// Mossgate Ruins: fire near an unlit rune brazier lights it; all three lift the sanctum seal.
+void Game::lightBraziers(const Vec3& pt, float radius) {
+    for (size_t i = 0; i < world_.braziers.size(); ++i) {
+        int bit = 1 << i;
+        if ((save_.ruinsBraziers & bit) || length(world_.braziers[i] + Vec3{0, 0.9f, 0} - pt) > radius + 1.0f) continue;
+        save_.ruinsBraziers |= bit;
+        synth_.play(Sfx::Melt);
+        burst(world_.braziers[i] + Vec3{0, 1.2f, 0}, {1.0f, 0.7f, 0.3f}, 30, 4.f, 0.6f, 0.9f);
+        int lit = 0;
+        for (int k = 0; k < 3; ++k) lit += (save_.ruinsBraziers >> k) & 1;
+        if (save_.ruinsBraziers == kAllBraziers) {
+            for (Box& b : world_.boxes)
+                if (b.kind == BoxKind::Rune) {
+                    b.alive = false;
+                    burst((b.mn + b.mx) * 0.5f, {1.0f, 0.85f, 0.4f}, 60, 6.f, 0.8f, 1.5f);
+                }
+            synth_.play(Sfx::Rescue);
+            showMessage("All three braziers blaze! The sanctum's rune seal fades away.", 5.f);
+        } else {
+            showMessage("A rune brazier blazes! " + std::to_string(lit) + " of 3 lit.", 3.f);
+        }
+        autosave();
+    }
+}
 
 void Game::updatePortals(float dt) {
     portalCd_ = std::max(0.f, portalCd_ - dt);
@@ -72,11 +100,14 @@ bool Game::talkToNpc() {
             lines.push_back("Warden Olm: The east gate sleeps. Bring back the Forest Heartstone from the Bramble Matriarch.");
         else if (!save_.cavernHeartstone)
             lines.push_back("Warden Olm: The east gate hums again! Beyond it lie the Crystal Caverns. Mind the dark.");
+        else if (!save_.ruinsHeartstone)
+            lines.push_back("Warden Olm: The north gate has woken! The Mossgate Ruins lie beyond. Light their three old braziers.");
         else
-            lines.push_back("Warden Olm: Two Heartstones home, and the old tree is waking! Listen... the leaves are humming.");
+            lines.push_back("Warden Olm: Three Heartstones home, and the old tree is waking! Listen... the leaves are humming.");
         if (!save_.thornlings.empty())
             lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
-        lines.push_back("Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
+        lines.push_back(save_.cavernHeartstone ? "Warden Olm: The west gate is still dormant. Its realm is not yet within reach."
+                                               : "Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
         showMessage(lines[talkLine_ % lines.size()], 5.f);
         ++talkLine_;
         synth_.play(Sfx::MenuSelect);
@@ -128,6 +159,18 @@ void Game::renderRegionProps(Rasterizer& r) {
         d.model = Mat4::translate(at) * Mat4::rotateY(time_);
         r.draw(gem, d);
         r.billboard(at, 1.6f, {0.4f, 1, 0.6f}, 0.4f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Ruins braziers: embers when cold, a tall flame once lit.
+    for (size_t i = 0; i < world_.braziers.size(); ++i) {
+        Vec3 top = world_.braziers[i] + Vec3{0, 1.1f, 0};
+        bool lit = save_.ruinsBraziers & (1 << i);
+        float fl = 0.85f + 0.15f * std::sin(time_ * 9.f + i);
+        if (lit) {
+            r.billboard(top + Vec3{0, 0.5f, 0}, 2.2f * fl, {1.0f, 0.6f, 0.2f}, 0.9f, Blend::Additive, tex_.get(TEX_SPARK));
+            r.billboard(top + Vec3{0, 0.9f, 0}, 1.2f * fl, {1.0f, 0.9f, 0.5f}, 0.8f, Blend::Additive, tex_.get(TEX_SPARK));
+        } else {
+            r.billboard(top, 0.8f, {0.6f, 0.25f, 0.1f}, 0.5f, Blend::Additive, tex_.get(TEX_SPARK));
+        }
     }
     // Blossoms open on the Great Tree as Heartstones return.
     if (region_ == REGION_HUB) {
