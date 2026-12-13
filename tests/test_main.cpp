@@ -568,6 +568,37 @@ TEST(galecrest_gust_reaches_sky_ledge) {
     return ok;
 }
 
+TEST(settings_menu_changes_values) {
+    bool ok = true;
+    Sim s;
+    s.g.setMode(Mode::Paused);
+    // Pause menu: Resume, Creatures, Save, Settings
+    auto press = [&](Button b) { s.run(1, [&](InputState& in, int) { in.held[b] = true; }); s.run(1); };
+    press(BTN_DOWN); press(BTN_DOWN); press(BTN_DOWN); press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Settings);
+    int before = s.s.presentation;
+    press(BTN_RIGHT);
+    CHECK(s.s.presentation == (before + 1) % 3);
+    CHECK(s.g.settingsDirty);
+    // master volume row (index 5) goes down by 10%
+    for (int i = 0; i < 5; ++i) press(BTN_DOWN);
+    float v = s.s.masterVolume;
+    press(BTN_LEFT);
+    CHECK(std::fabs(s.s.masterVolume - (v - 0.1f)) < 0.01f);
+    // Controls: rebind jump
+    for (int i = 0; i < 10; ++i) press(BTN_DOWN);  // row 15 = Controls...
+    press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Controls);
+    for (int i = 0; i < 4; ++i) press(BTN_DOWN);  // jump
+    press(BTN_CONFIRM);
+    s.run(1, [](InputState& in, int) { in.keyName = "H"; });
+    CHECK(s.s.keys["jump"] == "H");
+    press(BTN_PAUSE);
+    press(BTN_PAUSE);
+    CHECK(s.g.mode() == Mode::Paused);
+    return ok;
+}
+
 TEST(full_puzzle_chain) {
     // Scripted progression through the whole test level using real mechanics.
     bool ok = true;

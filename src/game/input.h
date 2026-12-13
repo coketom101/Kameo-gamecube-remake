@@ -17,12 +17,14 @@ struct InputState {
     int formSelect = -1;         // direct transformation hotkey (0..3), -1 none
     std::string text;            // typed characters (debug console)
     bool backspace = false;
+    std::string keyName;         // name of a key pressed this tick (for rebinding)
 
     void clearEdges() {
         for (bool& b : pressed) b = false;
         formSelect = -1;
         text.clear();
         backspace = false;
+        keyName.clear();
         lookX = lookY = 0;
     }
 };

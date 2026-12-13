@@ -141,6 +141,7 @@ int main(int argc, char** argv) {
                 case SDL_EVENT_KEY_DOWN:
                     if (ev.key.repeat && ev.key.scancode != SDL_SCANCODE_BACKSPACE) break;
                     if (ev.key.scancode == SDL_SCANCODE_BACKSPACE) in.backspace = true;
+                    in.keyName = SDL_GetScancodeName(ev.key.scancode);
                     if (ev.key.scancode >= SDL_SCANCODE_1 && ev.key.scancode <= SDL_SCANCODE_6 && !game.consoleOpen)
                         in.formSelect = ev.key.scancode - SDL_SCANCODE_1;
                     if (ev.key.scancode == SDL_SCANCODE_F2) settings.cyclePresentation();
@@ -183,8 +184,9 @@ int main(int argc, char** argv) {
             held[BTN_WALK] = key("walk");
             held[BTN_UP] = ks[SDL_SCANCODE_UP] || key("move_forward") || pb(SDL_GAMEPAD_BUTTON_DPAD_UP);
             held[BTN_DOWN] = ks[SDL_SCANCODE_DOWN] || key("move_back") || pb(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-            held[BTN_LEFT] = pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-            held[BTN_RIGHT] = pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+            bool menu = game.mode() != Mode::Playing && game.mode() != Mode::Wheel;
+            held[BTN_LEFT] = pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || (menu && (ks[SDL_SCANCODE_LEFT] || key("move_left")));
+            held[BTN_RIGHT] = pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || (menu && (ks[SDL_SCANCODE_RIGHT] || key("move_right")));
         }
         held[BTN_PAUSE] = key("pause") || pb(SDL_GAMEPAD_BUTTON_START);
         held[BTN_CONFIRM] = ks[SDL_SCANCODE_RETURN] || ks[SDL_SCANCODE_KP_ENTER] || pb(SDL_GAMEPAD_BUTTON_SOUTH);
@@ -230,6 +232,12 @@ int main(int argc, char** argv) {
             stepped = true;
         }
         (void)stepped;
+        if (game.settingsDirty) {
+            settings.save(settingsPath);
+            game.settingsDirty = false;
+            if (settings.fullscreen != bool(SDL_GetWindowFlags(app.window) & SDL_WINDOW_FULLSCREEN))
+                SDL_SetWindowFullscreen(app.window, settings.fullscreen);
+        }
 
         // Frame pacing: GameCube-era mode targets 60 FPS, N64 retro mode 30 FPS.
         int cap = settings.frameCap();

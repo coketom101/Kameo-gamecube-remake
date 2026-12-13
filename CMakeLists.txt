@@ -29,6 +29,7 @@ add_library(k64core STATIC
   src/game/hud.cpp
   src/game/boss.cpp
   src/game/companions.cpp
+  src/game/menus.cpp
 )
 target_include_directories(k64core PUBLIC src)
 if(MSVC)

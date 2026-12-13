@@ -89,7 +89,7 @@ struct Boss {
     int alive() const { int n = 0; for (auto& b : bulbs) n += !b.destroyed; return n; }
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls };
 
 // A captured, tamed creature fighting alongside Fenna (GameCube-era companion concept).
 struct Companion {
@@ -139,6 +139,9 @@ public:
     std::string savePath(int slot) const;
     std::string saveDir = ".";
     bool consoleOpen = false;
+    bool settingsDirty = false;  // frontend saves settings.ini when set
+    std::vector<std::pair<std::string, std::string>> settingsRows() const;
+    void adjustSetting(int row, int dir);
     std::string lastMessage() const { return message_; }
     void setMode(Mode m) { mode_ = m; }
     void setCameraYaw(float y) { camYaw_ = y; }
@@ -157,6 +160,10 @@ private:
     void spawnCompanions();
     bool tryCapture(Enemy& e);
     void renderCollection(Rasterizer& r);
+    void updateSettingsMenu(const InputState& in);
+    void renderSettings(Rasterizer& r);
+    int rebinding_ = -1;
+    Mode settingsReturn_ = Mode::Title;
     bool hitBoss(const Vec3& p, float radius, Element el, float dmg);
     void renderBoss(Rasterizer& r);
     void playerAttack();

@@ -216,6 +216,11 @@ void Game::render(Rasterizer& r) {
         case Mode::Wheel: renderHud(r); renderWheel(r); break;
         case Mode::Complete: renderHud(r); renderPause(r); break;
         case Mode::Collection: renderHud(r); renderCollection(r); break;
+        case Mode::Settings:
+        case Mode::Controls:
+            if (settingsReturn_ != Mode::Title) renderHud(r);
+            renderSettings(r);
+            break;
         default: renderHud(r); break;
     }
     if (consoleOpen) renderConsole(r);
@@ -282,10 +287,9 @@ void Game::renderTitle(Rasterizer& r) {
     centerText(r, 40 * sc, "RECOMPILED & RESTORED", kWhite, sc);
     centerText(r, 52 * sc, "FAN RECONSTRUCTION - PROTOTYPE 0.1", kDim, sc);
     std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
-    const char* items[] = {"New Game", "Continue", presentationLabel.c_str(),
-                           settings_.crt ? "CRT Filter: On" : "CRT Filter: Off", "Quit"};
+    const char* items[] = {"New Game", "Continue", "Settings", "Quit"};
     int y = r.height() / 2 + 4 * sc;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 4; ++i) {
         bool sel = i == menuIndex_;
         centerText(r, y + i * 11 * sc, (sel ? "> " : "  ") + std::string(items[i]) + (sel ? " <" : "  "), sel ? kGold : kWhite, sc);
     }
@@ -311,8 +315,7 @@ void Game::renderPause(Rasterizer& r) {
     } else {
         centerText(r, y + 8 * sc, "PAUSED", kGold, sc * 2);
         std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
-        items = {"Resume", "Creatures", "Save game (slot 1)", presentationLabel.c_str(),
-                 settings_.crt ? "CRT Filter: On" : "CRT Filter: Off", "Quit to title"};
+        items = {"Resume", "Creatures", "Save game (slot 1)", "Settings", "Quit to title"};
     }
     int iy = y + (complete ? 50 : 30) * sc;
     for (size_t i = 0; i < items.size(); ++i) {

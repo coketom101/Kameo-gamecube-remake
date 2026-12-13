@@ -105,6 +105,10 @@ void Game::update(float dt, const InputState& in) {
         case Mode::Complete:
         case Mode::Collection:
             updateMenus(in);
+            break;
+        case Mode::Settings:
+        case Mode::Controls:
+            updateSettingsMenu(in);
             if (mode_ == Mode::Title) {
                 camYaw_ += dt * 0.08f;
                 p_.animTime += dt;
@@ -520,8 +524,8 @@ void Game::autosave() {
 // ---------------- Menus ----------------
 void Game::updateMenus(const InputState& in) {
     std::vector<std::string> items;
-    if (mode_ == Mode::Title) items = {"new", "continue", "presentation", "crt", "quit"};
-    else if (mode_ == Mode::Paused) items = {"resume", "creatures", "save", "presentation", "crt", "title"};
+    if (mode_ == Mode::Title) items = {"new", "continue", "settings", "quit"};
+    else if (mode_ == Mode::Paused) items = {"resume", "creatures", "save", "settings", "title"};
     else if (mode_ == Mode::Collection) items = {"back"};
     else items = {"explore", "title"};
     int n = int(items.size());
@@ -540,6 +544,7 @@ void Game::updateMenus(const InputState& in) {
     else if (it == "crt") settings_.crt = !settings_.crt;
     else if (it == "quit") quit_ = true;
     else if (it == "resume" || it == "explore") mode_ = Mode::Playing;
+    else if (it == "settings") { settingsReturn_ = mode_; mode_ = Mode::Settings; menuIndex_ = 0; }
     else if (it == "creatures") { mode_ = Mode::Collection; menuIndex_ = 0; }
     else if (it == "back") { mode_ = Mode::Paused; menuIndex_ = 1; }
     else if (it == "save") showMessage(saveToSlot(1) ? "Game saved to slot 1." : "Could not write save file!", 2.f);
