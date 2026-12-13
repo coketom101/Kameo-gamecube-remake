@@ -26,11 +26,8 @@ The full chain is covered by the automated test `full_puzzle_chain`.
 - Enemies: Brambleblight (Plant). Weak to fire; resists water.
 - Planned archetypes: armoured (needs Earth), flying (needs ranged or Pyrowing), elemental casters, mini-bosses with weak points
 
-## Planned GameCube-era systems (Phase 5)
-- **Capture:** weaken a wild creature, then aim the Spirit Lantern bubble (our original name) and bind it.
-- **Companions:** up to 2 summoned creatures fight with simple AI; switch them in the wheel.
-- **Evolution:** XP through battle (implemented), with feeding as an optional accelerator.
-- **Collection menu** with stats, stages and element chart.
+## GameCube-era systems
+Implemented: capture vortex, two companions with temperaments, battle XP plus glowgrub feeding, three quick-swap form slots, a Creatures screen with a status card, boss face-off intros, and the see-through morph shell. See CREATURE_DESIGN.md. Raising stays light (no hunger or chores) and flight stays limited to gliding, following Rare's own reported lessons (HISTORICAL_EVIDENCE.md).
 
 ## Narrative (original, placeholder)
 Our own premise, unrelated to Kameo's story: the Hollow Bloom, a creeping thorn blight, seals the realm's elemental creatures inside thorn cages. Fenna recovers a Heartstone from each region to restore the Great Tree. The final antagonist is the Thornwarden, a corrupted gardener spirit. See WORLD_DESIGN.md for regions.

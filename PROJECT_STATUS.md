@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-13. Prototype 0.3._
+_Updated 2026-12-13. Prototype 0.4._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 37/37 passing on Linux.
+Verified by `k64_tests`, 43/43 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -35,6 +35,14 @@ Verified by `k64_tests`, 37/37 passing on Linux.
   - caverns chain: Stonehorn breaks the gallery wall, Fenna frees Magmaback, walking into obsidian does nothing, Quake Slam shatters it, then the Crystal Heartstone is collected
   - model import: the skinned glTF sample loads with the right triangle, joint, texture and clip counts; animation moves the skinned bone and leaves the root still; clips loop; the model renders; OBJ loads with its material colour; budget warnings work
   - an imported `mote.gltf` replaces the built-in mote in the running game; a broken file falls back to built-in art; `reloadmodels` works
+- **0.4 additions (tested):**
+  - capture vortex: steering the bubble into the heart captures; hands off, the creature breaks free and the world stays frozen during the vortex
+  - quick-swap slots fill on rescue, transform and toggle back to Fenna, can be re-equipped from the Creatures screen, and survive save and load
+  - glowgrubs: pouch pickup as Fenna, instant XP as a creature, feeding from the Creatures screen, respawn on the next visit
+  - temperaments: an Aggressive Thornling engages an enemy 8 m from Fenna; a Passive one does not
+  - boss face-off: plays when the Matriarch wakes, freezes the world, renders, and ends by itself
+  - Prism Golem: armour ignores fire; a Quake Slam topples it; one topple can't finish it; the full caverns chain now includes beating it
+- Screenshots reviewed: capture vortex, Creatures screen with slots, slot HUD, morph shell (Stonehorn, Magmaback), golem intro, beam and toppled golem.
 - Screenshots reviewed: hub arrival, keeper, east gate, caverns (GameCube and N64 Retro looks), Magmaback, 7-slot wheel, model-checker preview of the sample
 
 ## Built

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (2026-12-13)
+This build adds the research report's top-priority features. All of them are original designs based on sourced 2001 descriptions.
+- **Capture vortex minigame:** steer the lantern bubble into the vortex's heart while the creature tugs it away.
+- **Three quick-swap form slots** (Z/X/C, rebindable; gamepad D-pad left / Y / D-pad right). Equip them from the Creatures screen.
+- **Creatures screen** reworked: pick a form, equip it, feed it, and see a status card with its next evolution.
+- **Glowgrubs:** eaten on the spot by creature forms for XP, or carried (up to 9) and fed from the Creatures screen.
+- **Companion temperaments:** Brave, Aggressive, Timid, Passive.
+- **Boss face-off intros** (can be switched off in settings).
+- **See-through morph shell** with Fenna visible inside (can be switched off in settings).
+- **Prism Golem**, the Crystal Caverns boss. A Quake Slam topples it, then you hit its core. It guards the Crystal Heartstone.
+- 43 headless tests.
+
 ## 0.3.0 (2026-12-13)
 - **In-game settings menu:** look, CRT, glow, dither, FPS cap, volumes, mouse sensitivity, invert Y, auto camera, screen shake, large text, high-contrast HUD and game speed. Includes a **Controls** screen for rebinding 17 actions.
 - **Great Tree Hollow hub** (original): the Great Tree, eight Heartstone pedestals, four waygates and Warden Olm, a keeper you can talk to. Recovered Heartstones float above their pedestals.

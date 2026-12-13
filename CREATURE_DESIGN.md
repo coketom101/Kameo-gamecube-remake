@@ -35,9 +35,20 @@ All 12 creatures are **new designs** for this project. They are not recovered or
 
 - **Thornroot** (Plant): a slow walking sapling. Thorn Lash melee. Special at a seed socket grows a climbable vine; elsewhere it's Bramble Snare (area damage, 20 energy).
 - **Galecrest** (Air): a wind bird. Wing Slash is a short-range air blade. It glides very slowly (falls at 0.9 u/s), and Gust Jump gives one mid-air boost per jump.
+- **Magmaback** (Fire): a hunched, knuckle-walking basalt brute with glowing magma seams. It is the slowest form, with a low jump, and it can't swim.
+  - Hammer Fist: heavy melee, 2.5 damage
+  - Quake Slam: 30 energy; fists overhead, then a shockwave that damages everything nearby, shatters obsidian and topples the Prism Golem
+  - Evolution: basalt shoulder slabs, then magma spires
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
-## Next (GameCube-era systems)
-- **Capture bubble:** weaken a wild creature, then trap and bind it. Some creatures are rescued, others captured.
-- **Two companions:** summon up to two creatures that fight alongside Fenna, with simple commands (follow, attack, hold).
-- **Feeding / training areas:** raise young creatures. A collection menu shows stats and the next stage.
+## GameCube-era systems (implemented in 0.4)
+- **Capture vortex:** a weakened wild creature hit by the Spirit Lantern opens a swirling vortex. Steer the bubble into the dark heart and hold it there while the creature tugs it away. Failing lets the creature break free.
+- **Temperaments:** each Thornling is Brave, Aggressive, Timid or Passive. This changes how far it ranges to fight, how often it attacks and how hard.
+- **Glowgrubs:** small glowing larvae found in every region. A transformed creature eats one on the spot for XP; Fenna can carry up to 9 and feed them from the Creatures screen. There is no hunger meter.
+- **Quick-swap slots:** three forms sit on their own buttons (Z/X/C, or D-pad left / Y / D-pad right on a gamepad). Equip them from the Creatures screen.
+- **Status card:** the Creatures screen shows the selected form's abilities, traversal and its next evolution stage and level.
+- **Morph shell:** creature forms are drawn see-through with a small glowing Fenna inside (can be switched off in settings).
+
+## Next
+- Companion commands (follow, attack, hold) and age/trust for wild creatures.
+- New forms from the research backlog: wall climber, high jumper, tiny critter.
