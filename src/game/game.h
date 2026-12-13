@@ -115,6 +115,7 @@ struct SaveData {
     bool unlocked[FORM_COUNT] = {true};
     std::array<CreatureProgress, FORM_COUNT> progress{};
     std::array<std::vector<bool>, REGION_COUNT> motes;  // per region
+    int slots[3] = {-1, -1, -1};  // forms on the quick-swap buttons
     int region = REGION_GLADE;
     bool cavernWall = false;  // Crystal Caverns side gallery opened
     bool obsidianBroken = false, cavernHeartstone = false;
@@ -145,6 +146,10 @@ public:
     const CaptureState& capture() const { return capture_; }
     SaveData& save() { return save_; }
     void startNewGame();
+    void fillSlots();                 // put newly rescued forms into empty slots
+    void equipSlot(int slot, int form);
+    int collectionSel() const { return collectionSel_; }
+    void setCollectionSel(int i) { collectionSel_ = i; }
     void enterRegion(int region, int arrival);  // arrival < 0: region spawn point
     int region() const { return region_; }
     int totalMotes() const;
@@ -246,6 +251,7 @@ private:
     float portalCd_ = 0;
     float regionBannerT_ = 0;
     int talkLine_ = 0;
+    int collectionSel_ = 0;  // selected creature row in the collection screen
     void applyPresentation();
 };
 

@@ -108,6 +108,24 @@ int Game::motesCollected() const {
     return n;
 }
 
+void Game::fillSlots() {
+    for (int f = FORM_STONEHORN; f < FORM_COUNT; ++f) {
+        if (!save_.unlocked[f]) continue;
+        bool placed = false;
+        for (int s : save_.slots) placed |= s == f;
+        if (placed) continue;
+        for (int& s : save_.slots)
+            if (s < 0) { s = f; break; }
+    }
+}
+
+void Game::equipSlot(int slot, int form) {
+    if (slot < 0 || slot > 2 || form <= FORM_HEROINE || form >= FORM_COUNT || !save_.unlocked[form]) return;
+    for (int k = 0; k < 3; ++k)
+        if (save_.slots[k] == form) save_.slots[k] = save_.slots[slot];  // swap places
+    save_.slots[slot] = form;
+}
+
 int Game::totalMotes() const {
     int n = 0;
     for (const auto& v : save_.motes)
@@ -195,6 +213,9 @@ void Game::update(float dt, const InputState& in) {
                 break;
             }
             if (in.formSelect >= 0 && in.formSelect < FORM_COUNT) transformTo(Form(in.formSelect));
+            for (int k = 0; k < 3; ++k)
+                if (in.pressed[BTN_SLOT1 + k] && save_.slots[k] > 0)
+                    transformTo(p_.form == save_.slots[k] ? FORM_HEROINE : Form(save_.slots[k]));
             updatePlaying(dt, in);
             break;
     }
@@ -314,6 +335,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
             if (c.hp <= 0) {
                 c.open = true;
                 save_.unlocked[c.creature] = true;
+                fillSlots();
                 synth_.play(Sfx::Rescue);
                 burst(cc, {1, 1, 0.6f}, 50, 7.f, 0.6f, 1.4f);
                 const char* hint = c.creature == FORM_STONEHORN ? "Its Boulder Charge (K) smashes cracked rock."
@@ -526,6 +548,7 @@ bool Game::saveToSlot(int slot) const {
         f << (r == 0 ? std::string("\nmotes=") : "\nmotes" + std::to_string(r) + "=");
         for (bool b : save_.motes[r]) f << (b ? '1' : '0');
     }
+    f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
@@ -569,6 +592,7 @@ bool Game::loadFromSlot(int slot) {
             } else if (k == "region") savedRegion = std::stoi(v);
             else if (k == "cavernwall") save_.cavernWall = v == "1";
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
+            else if (k == "slots") std::sscanf(v.c_str(), "%d,%d,%d", &save_.slots[0], &save_.slots[1], &save_.slots[2]);
             else if (k == "cavernheart") save_.cavernHeartstone = v == "1";
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
@@ -586,6 +610,9 @@ bool Game::loadFromSlot(int slot) {
         }
     }
     save_.unlocked[FORM_HEROINE] = true;
+    for (int& sl : save_.slots)
+        if (sl <= 0 || sl >= FORM_COUNT || !save_.unlocked[sl]) sl = -1;
+    fillSlots();
     enterRegion(savedRegion, -1);
     if (havePos) p_.pos = p_.lastSafe = savedPos;
     companions_.clear();
@@ -613,7 +640,18 @@ void Game::updateMenus(const InputState& in) {
     if (in.pressed[BTN_UP]) { menuIndex_ = (menuIndex_ + n - 1) % n; synth_.play(Sfx::MenuMove); }
     if (in.pressed[BTN_DOWN]) { menuIndex_ = (menuIndex_ + 1) % n; synth_.play(Sfx::MenuMove); }
     if (mode_ == Mode::Paused && in.pressed[BTN_PAUSE]) { mode_ = Mode::Playing; return; }
-    if (mode_ == Mode::Collection && (in.pressed[BTN_PAUSE] || in.pressed[BTN_BACK])) { mode_ = Mode::Paused; return; }
+    if (mode_ == Mode::Collection) {
+        int rows = FORM_COUNT - 1;
+        if (in.pressed[BTN_UP]) collectionSel_ = (collectionSel_ + rows - 1) % rows;
+        if (in.pressed[BTN_DOWN]) collectionSel_ = (collectionSel_ + 1) % rows;
+        for (int k = 0; k < 3; ++k)
+            if (in.pressed[BTN_SLOT1 + k]) {
+                int f = FORM_STONEHORN + collectionSel_;
+                if (save_.unlocked[f]) { equipSlot(k, f); synth_.play(Sfx::MenuSelect); }
+            }
+        if (in.pressed[BTN_PAUSE] || in.pressed[BTN_BACK] || in.pressed[BTN_CONFIRM]) { mode_ = Mode::Paused; menuIndex_ = 1; }
+        return;
+    }
     if (!in.pressed[BTN_CONFIRM] && !in.pressed[BTN_JUMP]) return;
     synth_.play(Sfx::MenuSelect);
     const std::string& it = items[menuIndex_];
@@ -660,6 +698,7 @@ std::string Game::runCommand(const std::string& cmd) {
     if (c == "giveall") {
         for (int i = 0; i < FORM_COUNT; ++i) save_.unlocked[i] = true;
         for (Cage& cg : cages_) cg.open = true;
+        fillSlots();
         return "all creatures unlocked";
     }
     if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-6"; }

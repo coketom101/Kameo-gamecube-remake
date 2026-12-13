@@ -8,7 +8,7 @@ namespace k64 {
 namespace {
 const char* kActions[] = {"move_forward", "move_back", "move_left", "move_right", "jump",   "attack",
                           "special",      "dodge",     "lock_on",   "wheel",      "walk",   "pause",
-                          "cam_left",     "cam_right", "cam_up",    "cam_down",   "console"};
+                          "cam_left",     "cam_right", "cam_up",    "cam_down",   "console", "slot1", "slot2", "slot3"};
 constexpr int kActionCount = int(sizeof(kActions) / sizeof(kActions[0]));
 const int kFpsOptions[] = {30, 60, 120, 144, 240, 0};
 

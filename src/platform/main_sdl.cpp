@@ -188,6 +188,10 @@ int main(int argc, char** argv) {
             bool menu = game.mode() != Mode::Playing && game.mode() != Mode::Wheel;
             held[BTN_LEFT] = pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || (menu && (ks[SDL_SCANCODE_LEFT] || key("move_left")));
             held[BTN_RIGHT] = pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || (menu && (ks[SDL_SCANCODE_RIGHT] || key("move_right")));
+            // Quick-swap form slots: keys Z/X/C, gamepad D-pad left / North (Y) / D-pad right.
+            held[BTN_SLOT1] = key("slot1") || (!menu && pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT));
+            held[BTN_SLOT2] = key("slot2") || pb(SDL_GAMEPAD_BUTTON_NORTH);
+            held[BTN_SLOT3] = key("slot3") || (!menu && pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
         }
         held[BTN_PAUSE] = key("pause") || pb(SDL_GAMEPAD_BUTTON_START);
         held[BTN_CONFIRM] = ks[SDL_SCANCODE_RETURN] || ks[SDL_SCANCODE_KP_ENTER] || pb(SDL_GAMEPAD_BUTTON_SOUTH);

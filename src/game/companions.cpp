@@ -220,50 +220,71 @@ void Game::updateCompanions(float dt) {
 
 void Game::renderCollection(Rasterizer& r) {
     int sc = std::max(1, r.height() / 240) + (settings_.largeText ? 1 : 0);
-    int w = std::min(r.width() - 8 * sc, 300 * sc), h = std::min(r.height() - 8 * sc, 200 * sc);
+    int w = std::min(r.width() - 8 * sc, 300 * sc), h = std::min(r.height() - 8 * sc, 220 * sc);
     int x = (r.width() - w) / 2, y = (r.height() - h) / 2;
     drawPanel(r, x, y, w, h, 0.9f);
-    const Vec3 gold{1, 0.85f, 0.35f}, white{1, 1, 1}, dim{0.65f, 0.65f, 0.75f};
+    const Vec3 gold{1, 0.85f, 0.35f}, white{1, 1, 1}, dim{0.65f, 0.65f, 0.75f}, slotCol{0.5f, 0.85f, 1.0f};
+    const char* slotKeys[3] = {"Z", "X", "C"};
     drawText(r, x + 6 * sc, y + 5 * sc, "CREATURES", gold, sc);
     int ly = y + 17 * sc;
+    // One row per creature: name, level, slot marker and an XP bar.
     for (int f = FORM_STONEHORN; f < FORM_COUNT; ++f) {
-        const FormStats& fs = formStats(Form(f));
+        bool sel = collectionSel_ == f - FORM_STONEHORN;
         bool ok = save_.unlocked[f];
+        const FormStats& fs = formStats(Form(f));
         const CreatureProgress& pr = save_.progress[f];
-        std::string stageName = "?";
-        for (const auto& re : roster())
-            if (std::string(re.name) == fs.name) stageName = re.stages[pr.stage()];
-        std::string line = ok ? std::string(fs.name) + "  " + elementName(fs.element) + "  LV" + std::to_string(pr.level()) +
-                                    "  " + stageName
-                              : "??? (not yet rescued)";
-        drawText(r, x + 6 * sc, ly, line, ok ? white : dim, sc);
-        ly += 9 * sc;
+        if (sel) r.fillRect(x + 3 * sc, ly - 2 * sc, w - 6 * sc, 10 * sc, {0.3f, 0.3f, 0.6f}, 0.6f);
+        std::string line = ok ? std::string(fs.name) + "  LV" + std::to_string(pr.level()) : "???";
+        drawText(r, x + 8 * sc, ly, line, ok ? (sel ? gold : white) : dim, sc);
+        for (int k = 0; k < 3; ++k)
+            if (save_.slots[k] == f) drawText(r, x + 110 * sc, ly, std::string("[") + slotKeys[k] + "]", slotCol, sc);
         if (ok) {
-            drawText(r, x + 14 * sc, ly, std::string(fs.basicName) + " / " + fs.specialName, dim, sc);
-            ly += 9 * sc;
+            int bw = 60 * sc, bx = x + w - bw - 10 * sc;
             int nextXp = CreatureProgress::xpForLevel(std::min(10, pr.level() + 1));
-            int bw = 100 * sc;
-            r.fillRect(x + 14 * sc, ly, bw, 3 * sc, {0.1f, 0.1f, 0.2f});
             int prevXp = CreatureProgress::xpForLevel(pr.level());
             float t = pr.level() >= 10 ? 1.f : saturate(float(pr.xp - prevXp) / float(std::max(1, nextXp - prevXp)));
-            r.fillRect(x + 14 * sc, ly, int(bw * t), 3 * sc, {0.4f, 0.9f, 0.5f});
-            ly += 6 * sc;
+            r.fillRect(bx, ly + 2 * sc, bw, 3 * sc, {0.1f, 0.1f, 0.2f});
+            r.fillRect(bx, ly + 2 * sc, int(bw * t), 3 * sc, {0.4f, 0.9f, 0.5f});
         }
+        ly += 10 * sc;
     }
+    // Status card for the selected creature, with a preview of its next evolution.
     ly += 3 * sc;
-    drawText(r, x + 6 * sc, ly, "TAMED COMPANIONS  (" + std::to_string(save_.thornlings.size()) + "/" +
-                                     std::to_string(kMaxThornlings) + ")", gold, sc);
-    ly += 10 * sc;
-    if (save_.thornlings.empty())
-        drawText(r, x + 6 * sc, ly, "Weaken a wild bramble, then press K as Fenna.", dim, sc);
-    for (size_t i = 0; i < save_.thornlings.size() && ly < y + h - 20 * sc; ++i) {
-        const CreatureProgress& t = save_.thornlings[i];
-        std::string line = std::string(thornlingStageName(t.stage())) + " LV" + std::to_string(t.level()) +
-                           (int(i) < kMaxCompanions ? "  (in party)" : "  (resting)");
-        drawText(r, x + 6 * sc, ly, line, int(i) < kMaxCompanions ? white : dim, sc);
+    int f = FORM_STONEHORN + collectionSel_;
+    if (save_.unlocked[f]) {
+        const FormStats& fs = formStats(Form(f));
+        const CreatureProgress& pr = save_.progress[f];
+        const RosterEntry* re = nullptr;
+        for (const auto& e : roster())
+            if (std::string(e.name) == fs.name) re = &e;
+        drawText(r, x + 6 * sc, ly, std::string(re ? re->stages[pr.stage()] : fs.name) + "  -  " + elementName(fs.element), gold, sc);
         ly += 9 * sc;
+        drawText(r, x + 10 * sc, ly, std::string(fs.basicName) + " / " + fs.specialName, white, sc);
+        ly += 9 * sc;
+        if (re) {
+            drawText(r, x + 10 * sc, ly, re->traversal, dim, sc);
+            ly += 9 * sc;
+        }
+        int st = pr.stage();
+        std::string next = st >= 2 || !re ? "Fully evolved"
+                                         : std::string("Next: ") + re->stages[st + 1] + " at LV" + (st == 0 ? "3" : "6");
+        drawText(r, x + 10 * sc, ly, next, slotCol, sc);
+        ly += 11 * sc;
+    } else {
+        drawText(r, x + 6 * sc, ly, "Not yet rescued. Look for a thorn cage.", dim, sc);
+        ly += 12 * sc;
     }
-    drawText(r, x + 6 * sc, y + h - 11 * sc, "Esc / Enter: back", dim, sc);
+    drawText(r, x + 6 * sc, ly, "COMPANIONS  " + std::to_string(save_.thornlings.size()) + "/" + std::to_string(kMaxThornlings), gold, sc);
+    ly += 9 * sc;
+    if (save_.thornlings.empty()) drawText(r, x + 10 * sc, ly, "Weaken a wild bramble, then use the lantern.", dim, sc);
+    std::string party;
+    for (size_t i = 0; i < save_.thornlings.size(); ++i) {
+        const CreatureProgress& t = save_.thornlings[i];
+        if (!party.empty()) party += ", ";
+        party += std::string(thornlingStageName(t.stage())) + " " + std::to_string(t.level()) + (int(i) < kMaxCompanions ? "*" : "");
+    }
+    if (!party.empty()) drawText(r, x + 10 * sc, ly, party.substr(0, size_t(std::max(10, (w - 16 * sc) / (6 * sc)))), white, sc);
+    drawText(r, x + 6 * sc, y + h - 11 * sc, "Up/Down: select  Z/X/C: equip slot  Esc: back", dim, sc);
 }
 
 }  // namespace k64

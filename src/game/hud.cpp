@@ -256,6 +256,25 @@ void Game::renderHud(Rasterizer& r) {
     drawPanel(r, r.width() - w - 6 * sc, 6 * sc, w, 20 * sc);
     drawText(r, r.width() - w - 2 * sc, 8 * sc, nm, kGold, sc);
     drawText(r, r.width() - w - 2 * sc, 17 * sc, elementName(fs.element), kDim, sc);
+    // quick-swap slots (bottom right): key and creature name, lit when active
+    {
+        std::string keys[3];
+        for (int k = 0; k < 3; ++k) {
+            auto it = settings_.keys.find("slot" + std::to_string(k + 1));
+            keys[k] = it != settings_.keys.end() ? it->second : "?";
+        }
+        int sy = r.height() - 14 * sc - (messageT_ > 0 ? 40 * sc : 0);
+        int sx = r.width() - 6 * sc;
+        for (int k = 2; k >= 0; --k) {
+            int f = save_.slots[k];
+            std::string label = keys[k] + " " + (f > 0 ? formStats(Form(f)).name : "-");
+            int lw = textWidth(label, sc) + 6 * sc;
+            sx -= lw + 2 * sc;
+            bool active = f > 0 && p_.form == f;
+            drawPanel(r, sx, sy, lw, 11 * sc, active ? 0.95f : 0.55f);
+            drawText(r, sx + 3 * sc, sy + 2 * sc, label, active ? kGold : (f > 0 ? kWhite : kDim), sc);
+        }
+    }
     // mote counter
     std::string mc = "* " + std::to_string(motesCollected()) + "/" + std::to_string(world_.motes.size());
     drawText(r, r.width() - textWidth(mc, sc) - 8 * sc, 30 * sc, mc, kGold, sc);

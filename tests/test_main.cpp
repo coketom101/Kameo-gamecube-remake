@@ -908,6 +908,37 @@ TEST(imported_model_overrides_builtin) {
     return ok;
 }
 
+TEST(form_slots_quick_swap) {
+    bool ok = true;
+    Sim s;
+    CHECK(s.g.save().slots[0] == -1);
+    s.g.runCommand("giveall");  // fills the three slots in roster order
+    CHECK(s.g.save().slots[0] == FORM_STONEHORN && s.g.save().slots[1] == FORM_EMBERCLAW && s.g.save().slots[2] == FORM_TIDEFIN);
+    s.place(0, 40, 0);
+    auto tap = [&](Button b) { s.run(3, [b](InputState& in, int i) { in.held[b] = i == 0; }); };
+    tap(BTN_SLOT2);
+    CHECK(s.g.player().form == FORM_EMBERCLAW);
+    tap(BTN_SLOT1);
+    CHECK(s.g.player().form == FORM_STONEHORN);
+    tap(BTN_SLOT1);  // same slot again: back to Fenna
+    CHECK(s.g.player().form == FORM_HEROINE);
+    // Equip Magmaback to slot 3 from the collection screen; Tidefin drops out.
+    s.g.setMode(Mode::Collection);
+    s.g.setCollectionSel(FORM_MAGMABACK - FORM_STONEHORN);
+    tap(BTN_SLOT3);
+    CHECK(s.g.save().slots[2] == FORM_MAGMABACK);
+    // Moving Magmaback to slot 1 swaps it with Stonehorn.
+    tap(BTN_SLOT1);
+    CHECK(s.g.save().slots[0] == FORM_MAGMABACK && s.g.save().slots[2] == FORM_STONEHORN);
+    CHECK(s.g.saveToSlot(5));
+    Sim t;
+    t.g.saveDir = s.g.saveDir;
+    CHECK(t.g.loadFromSlot(5));
+    CHECK(t.g.save().slots[0] == FORM_MAGMABACK && t.g.save().slots[1] == FORM_EMBERCLAW && t.g.save().slots[2] == FORM_STONEHORN);
+    std::filesystem::remove(s.g.savePath(5));
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {
