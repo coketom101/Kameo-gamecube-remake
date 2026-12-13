@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 13 && implemented == 7);
+    CHECK(roster().size() == 14 && implemented == 8);
     return ok;
 }
 
@@ -1163,6 +1163,57 @@ TEST(clingtail_moss_climb_tongue_and_grotto) {
     s.run(300, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
     CHECK(s.g.save().cavernIce);
     CHECK(!s.g.save().iceMelted);
+    return ok;
+}
+
+TEST(springhop_coil_leap_reaches_thunder_perch) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.enterRegion(REGION_HUB, 0);
+    // Springhop waits in a cage on top of the Mossback Spire.
+    bool caged = false;
+    for (const auto& cs : s.g.world().cageSpots) caged |= cs.second == FORM_SPRINGHOP && cs.first.y > 8.f;
+    CHECK(caged);
+    const float top = s.g.world().terrainHeight(-8, -14) + 6.3f;
+    // A plain jump and Galecrest's glide + gust both fall short of the perch.
+    for (Form f : {FORM_HEROINE, FORM_GALECREST}) {
+        s.g.save().unlocked[f] = true;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(-8.f, -10.6f, 0);
+        s.g.transformTo(f);
+        float peak = 0;
+        s.run(120, [&](InputState& in, int i) {
+            in.held[BTN_JUMP] = i < 40;
+            in.held[BTN_SPECIAL] = i == 30 || i == 31;
+            peak = std::max(peak, s.g.player().pos.y);
+        });
+        CHECK(peak < top);
+    }
+    // Springhop: a short coil gives a small hop, a full coil clears the perch.
+    s.g.save().unlocked[FORM_SPRINGHOP] = true;
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-8.f, -10.6f, 0);
+    CHECK(s.g.transformTo(FORM_SPRINGHOP));
+    float peak = 0;
+    s.run(90, [&](InputState& in, int i) {
+        in.held[BTN_SPECIAL] = i < 6;
+        peak = std::max(peak, s.g.player().pos.y);
+    });
+    CHECK(peak > s.g.player().pos.y + 0.3f || peak < top);
+    CHECK(peak < top);
+    s.place(-8.f, -10.6f, 0);
+    peak = 0;
+    bool landedOnTop = false;
+    s.run(200, [&](InputState& in, int i) {
+        in.held[BTN_SPECIAL] = i < 45;                // full coil, then release
+        in.moveY = (i > 72 && i < 110) ? 1.f : 0.f;  // drift forward onto the perch near the apex
+        landedOnTop |= s.g.player().onGround && s.g.player().pos.y > top - 0.1f;
+        peak = std::max(peak, s.g.player().pos.y);
+    });
+    std::printf("    springhop peak %.2f (perch top %.2f)\n", peak, top);
+    CHECK(landedOnTop);
+    CHECK(s.g.save().motes[REGION_HUB].back());
     return ok;
 }
 

@@ -37,6 +37,8 @@ struct Player {
     bool jumpHeld = false;
     bool onGround = false;
     bool gustUsed = false;
+    bool leapStomp = false;  // Springhop: thump the ground when a Coil Leap lands
+    bool leaping = false;    // in a Coil Leap (exempt from the short-hop cut)
 };
 
 struct Enemy {

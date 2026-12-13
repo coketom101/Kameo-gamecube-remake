@@ -206,5 +206,30 @@ int main(int argc, char** argv) {
     g.setMode(Mode::Wheel);
     shot("30_wheel8", 640, 480, false);
     g.setMode(Mode::Playing);
+    // Springhop: caged on the hub spire, then coiling and leaping at the Thunder Perch.
+    g.save().unlocked[FORM_SPRINGHOP] = false;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_HUB, 0);
+    g.runCommand("tp -4 0 24");
+    g.player().yaw = 0.83f;
+    g.setCameraYaw(0.83f);
+    step(g, 60);
+    shot("31_hub_mossback_spire", 640, 480, false);
+    g.save().unlocked[FORM_SPRINGHOP] = true;
+    g.runCommand("tp -8 0 -9");
+    g.player().yaw = 0;
+    g.setCameraYaw(0.5f);
+    step(g, 30);
+    g.transformTo(FORM_SPRINGHOP);
+    step(g, 30);
+    for (int i = 0; i < 30; ++i) {
+        InputState in;
+        in.held[BTN_SPECIAL] = true;
+        in.pressed[BTN_SPECIAL] = i == 0;
+        g.update(1.f / 60.f, in);
+    }
+    shot("32_springhop_coil", 640, 480, false);
+    step(g, 12);
+    shot("33_springhop_leap", 640, 480, false);
     return 0;
 }

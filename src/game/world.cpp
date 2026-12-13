@@ -314,8 +314,15 @@ void World::buildHub() {
     // Mossback Spire: a rock lookout whose east face only Clingtail can scale.
     addRockBox({-20, -1, 13}, {-14, 9, 19});
     addRockBox({-14, -1, 14}, {-13.6f, 9, 18}, BoxKind::Moss);
-    motes.push_back({-17, 9.8f, 16});
-    food.push_back({-18.5f, 9.3f, 14.5f});
+    motes.push_back({-15.5f, 9.8f, 14.5f});
+    food.push_back({-15.5f, 9.3f, 17.5f});
+    cageSpringhop = {-18, 9, 16.5f};
+    cageSpots = {{cageSpringhop, 8 /* FORM_SPRINGHOP */}};
+    // Thunder Perch: a sheer rock column too tall for a jump or a gust; Springhop leaps it.
+    float py = terrainHeight(-8, -14);
+    addRockBox({-10, -1, -16}, {-6, py + 6.3f, -12});
+    motes.push_back({-8, py + 7.1f, -14});
+    food.push_back({-7, py + 6.6f, -13});
 }
 
 void World::buildCaverns() {

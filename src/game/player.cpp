@@ -43,6 +43,7 @@ bool Game::transformTo(Form f) {
     p_.form = f;
     p_.transformFlash = 1.f;
     p_.attackT = p_.specialT = -1;
+    p_.leaping = p_.leapStomp = false;
     if (inDeep) p_.state = PState::Swim;
     else if (p_.state != PState::Air && p_.state != PState::Glide) p_.state = PState::Ground;
     else p_.state = PState::Air;
@@ -53,6 +54,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_GALECREST ? Vec3{0.85f, 0.95f, 1.0f}
              : f == FORM_MAGMABACK ? Vec3{1.0f, 0.45f, 0.1f}
              : f == FORM_CLINGTAIL ? Vec3{0.55f, 0.85f, 0.35f}
+             : f == FORM_SPRINGHOP ? Vec3{0.75f, 0.85f, 1.0f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -146,7 +148,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
             p_.vel.y -= fs.gravity * dt;
             if (!in.held[BTN_JUMP]) p_.jumpHeld = false;
             // short hop: release jump early to cut the ascent
-            if (!in.held[BTN_JUMP] && p_.vel.y > 0 && p_.state == PState::Air) p_.vel.y -= fs.gravity * dt;
+            if (!in.held[BTN_JUMP] && p_.vel.y > 0 && p_.state == PState::Air && !p_.leaping) p_.vel.y -= fs.gravity * dt;
             if (fs.canGlide && in.held[BTN_JUMP] && p_.vel.y < 0) setState(PState::Glide);
             if (p_.state == PState::Glide) {
                 if (!in.held[BTN_JUMP]) setState(PState::Air);
@@ -330,6 +332,13 @@ void Game::updatePlayer(float dt, const InputState& in) {
                 ground = oldGround;
             }
             if (airborne && p_.vel.y < -8.f) synth_.play(Sfx::Land);
+            if (airborne) p_.leaping = false;
+            if (airborne && p_.leapStomp) {  // Springhop's landing thump
+                p_.leapStomp = false;
+                hitWorldAt(p_.pos + Vec3{0, 0.4f, 0}, 2.6f, Element::Storm, 1.5f * stageMul(save_, FORM_SPRINGHOP, 0.25f));
+                burst(p_.pos + Vec3{0, 0.2f, 0}, {0.7f, 0.85f, 1.0f}, 20, 6.f, 0.3f, 0.5f);
+                if (settings_.screenShake) shake_ = std::max(shake_, 0.2f);
+            }
             if (airborne && p_.vel.y < -6.f) burst(p_.pos, {0.8f, 0.75f, 0.6f}, 6, 2.f, 0.4f, 0.4f);
             p_.pos.y = ground;
             p_.vel.y = 0;
@@ -421,6 +430,12 @@ void Game::playerAttack() {
                        2.5f * (1.f + 0.25f * save_.progress[FORM_MAGMABACK].stage()));
             synth_.play(Sfx::Hit);
             if (settings_.screenShake) shake_ = std::max(shake_, 0.12f);
+            break;
+        case FORM_SPRINGHOP:  // Hop Kick: a quick double-legged kick in front
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.6f, 1.4f, Element::Storm, 1.4f * stageMul(save_, FORM_SPRINGHOP, 0.25f));
+            if (p_.state == PState::Ground) p_.vel += forwardOf(p_.yaw) * 3.f;
+            synth_.play(Sfx::Hit);
             break;
         case FORM_CLINGTAIL:  // Tail Whip: a quick spin that hits all around
             p_.attackT = 0;
@@ -539,6 +554,39 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 p_.energy -= 30;
                 p_.specialT = 0;
                 p_.vel.x = p_.vel.z = 0;
+            }
+            break;
+        case FORM_SPRINGHOP:
+            // Coil Leap: hold to coil the hind legs (Springhop slows down), release to launch.
+            if (p_.specialT >= 0 && p_.state == PState::Ground) {
+                if (held) {
+                    p_.specialT = std::min(1.f, p_.specialT + dt / 0.6f);
+                    p_.vel.x *= std::pow(0.02f, dt);
+                    p_.vel.z *= std::pow(0.02f, dt);
+                    if (int(p_.specialT * 10) != int((p_.specialT - dt / 0.6f) * 10))
+                        burst(p_.pos + Vec3{0, 0.2f, 0}, {0.7f, 0.85f, 1.0f}, 2, 1.5f, 0.3f, 0.3f);
+                } else {
+                    float coil = p_.specialT;
+                    p_.specialT = -1;
+                    if (coil < 0.2f) break;
+                    p_.vel.y = lerp(formStats(FORM_SPRINGHOP).jumpVel, 21.f + 1.f * save_.progress[FORM_SPRINGHOP].stage(), coil);
+                    p_.leapStomp = coil > 0.6f;
+                    p_.leaping = true;
+                    p_.state = PState::Air;
+                    p_.stateT = 0;
+                    p_.jumpHeld = true;
+                    synth_.play(Sfx::Jump);
+                    burst(p_.pos, {0.7f, 0.85f, 1.0f}, 14, 4.f, 0.4f, 0.5f);
+                }
+            } else if (p_.specialT >= 0) {
+                p_.specialT = -1;  // left the ground while coiling
+            } else if (pressed && p_.state == PState::Ground) {
+                if (p_.energy < 15) {
+                    showMessage("Springhop's legs need a rest.", 1.5f);
+                    break;
+                }
+                p_.energy -= 15;
+                p_.specialT = 0;
             }
             break;
         case FORM_CLINGTAIL:

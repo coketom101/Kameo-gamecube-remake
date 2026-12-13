@@ -16,6 +16,7 @@ ModelId modelFor(Form f) {
         case FORM_GALECREST: return MDL_GALECREST;
         case FORM_MAGMABACK: return MDL_MAGMABACK;
         case FORM_CLINGTAIL: return MDL_CLINGTAIL;
+        case FORM_SPRINGHOP: return MDL_SPRINGHOP;
         default: return MDL_FENNA;
     }
 }

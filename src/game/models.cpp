@@ -340,6 +340,48 @@ void buildClingtail(Model& m) {
     addFin(m.parts[C_FRILL2].mesh, {0.15f, 0, 0}, {0.45f, 0.25f, 0.15f}, {0.1f, 0.05f, 0.2f}, col({0.85f, 0.7f, 0.3f}));
 }
 
+// ---------------- Springhop (storm cricket, original design) ----------------
+// A round slate-blue cricket with huge folded hind legs, a yellow zig-zag
+// stripe and spark-tipped feelers. Stage 1 adds wing cases, stage 2 a crest.
+enum { H_BODY, H_HEAD, H_HIND_L, H_HIND_R, H_SHIN_L, H_SHIN_R, H_FRONT_L, H_FRONT_R, H_WINGS, H_CREST };
+void buildSpringhop(Model& m) {
+    const Vec3 shell{0.42f, 0.5f, 0.68f}, belly{0.75f, 0.8f, 0.9f}, bolt{1.0f, 0.88f, 0.25f}, eye{0.2f, 0.95f, 1.0f};
+    addPart(m, {0, 0.6f, 0}, -1);
+    addPart(m, {0, 0.18f, -0.45f}, H_BODY);
+    addPart(m, {-0.32f, 0.05f, 0.15f}, H_BODY);
+    addPart(m, {0.32f, 0.05f, 0.15f}, H_BODY);
+    addPart(m, {0, 0.35f, 0.42f}, H_HIND_L);   // knee: shin hangs from the raised thigh
+    addPart(m, {0, 0.35f, 0.42f}, H_HIND_R);
+    addPart(m, {-0.2f, -0.15f, -0.3f}, H_BODY);
+    addPart(m, {0.2f, -0.15f, -0.3f}, H_BODY);
+    addPart(m, {0, 0.25f, 0.1f}, H_BODY, 1);
+    addPart(m, {0, 0.2f, -0.05f}, H_HEAD, 2);
+    Mesh& b = m.parts[H_BODY].mesh;
+    addSphere(b, 0.4f, 8, 6, col(shell, S(0.85f, 0.75f, 1.1f)));
+    addSphere(b, 0.3f, 6, 4, col(belly, T(0, -0.12f, -0.05f) * S(0.85f, 0.6f, 1.1f)));
+    for (int i = 0; i < 3; ++i)  // zig-zag stripe down the back
+        addBox(b, {0.05f, 0.03f, 0.12f}, col(bolt, T(i % 2 ? 0.07f : -0.07f, 0.29f, -0.22f + 0.2f * i) * Mat4::rotateY(i % 2 ? 0.6f : -0.6f)));
+    Mesh& h = m.parts[H_HEAD].mesh;
+    addSphere(h, 0.24f, 7, 5, col(shell * 1.1f));
+    addSphere(h, 0.08f, 5, 4, col(eye, T(-0.15f, 0.06f, -0.14f)));
+    addSphere(h, 0.08f, 5, 4, col(eye, T(0.15f, 0.06f, -0.14f)));
+    for (int s = 0; s < 2; ++s) {
+        float sx = s ? 1.f : -1.f;
+        addCylinder(h, 0.02f, 0.015f, 0.6f, 3, col(shell * 0.7f, T(sx * 0.08f, 0.18f, -0.1f) * Mat4::rotateX(-0.5f) * Mat4::rotateZ(sx * -0.35f)));
+        addSphere(h, 0.05f, 4, 3, col(bolt, T(sx * 0.3f, 0.7f, -0.38f)));  // spark tips
+        Mesh& thigh = m.parts[H_HIND_L + s].mesh;
+        addSphere(thigh, 0.17f, 6, 4, col(shell * 0.9f, T(0, 0.18f, 0.2f) * S(0.7f, 1.0f, 1.9f) * Mat4::rotateX(0.5f)));
+        Mesh& shin = m.parts[H_SHIN_L + s].mesh;
+        addCylinder(shin, 0.06f, 0.05f, 0.75f, 5, col(shell * 0.75f, Mat4::rotateX(kPi - 0.35f)));
+        addBox(shin, {0.08f, 0.04f, 0.16f}, col(bolt, T(0, -0.72f, 0.2f)));
+        Mesh& fr = m.parts[H_FRONT_L + s].mesh;
+        addCylinder(fr, 0.04f, 0.035f, 0.45f, 4, col(shell * 0.8f, Mat4::rotateX(kPi)));
+    }
+    addFin(m.parts[H_WINGS].mesh, {-0.05f, 0, -0.2f}, {-0.35f, 0.02f, 0.55f}, {-0.02f, 0, 0.5f}, col({0.6f, 0.75f, 0.95f}));
+    addFin(m.parts[H_WINGS].mesh, {0.05f, 0, -0.2f}, {0.35f, 0.02f, 0.55f}, {0.02f, 0, 0.5f}, col({0.6f, 0.75f, 0.95f}));
+    addFin(m.parts[H_CREST].mesh, {0, 0, 0.05f}, {0, 0.3f, 0.15f}, {0, 0.02f, 0.25f}, col(bolt));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -358,11 +400,12 @@ void ModelBank::build() {
     buildGalecrest(models_[MDL_GALECREST]);
     buildMagmaback(models_[MDL_MAGMABACK]);
     buildClingtail(models_[MDL_CLINGTAIL]);
+    buildSpringhop(models_[MDL_SPRINGHOP]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop"};
     return kNames[id];
 }
 
@@ -618,6 +661,22 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             if (a.specialT >= 0) local[C_HEAD] = Mat4::rotateX(-0.35f * std::sin(a.specialT * kPi));
             break;
         }
+        case MDL_SPRINGHOP: {
+            // hops along; coiling squats the body and folds the shins; airborne legs trail straight
+            bool air = a.mode == AnimMode::Air || a.mode == AnimMode::Glide;
+            float coil = a.specialT >= 0 ? a.specialT : 0.f;
+            float hop = a.mode == AnimMode::Ground ? std::fabs(std::sin(cyc * 0.5f)) * sp : 0.f;
+            float knee = air ? 0.9f : -0.3f - 0.6f * coil + 0.5f * hop;
+            local[H_HIND_L] = local[H_HIND_R] = Mat4::rotateX(air ? -0.4f : 0.2f * coil);
+            local[H_SHIN_L] = local[H_SHIN_R] = Mat4::rotateX(knee);
+            local[H_FRONT_L] = Mat4::rotateX(std::sin(cyc) * 0.4f * sp + (air ? -0.6f : 0.f));
+            local[H_FRONT_R] = Mat4::rotateX(-std::sin(cyc) * 0.4f * sp + (air ? -0.6f : 0.f));
+            local[H_HEAD] = Mat4::rotateY(std::sin(t * 1.1f) * 0.15f);
+            rootOffset.y = 0.35f * hop - 0.22f * coil + std::sin(t * 2.f) * 0.02f;
+            rootPitch = air ? 0.25f : -0.15f * coil;
+            if (a.attackT >= 0) local[H_HIND_L] = local[H_HIND_R] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
+            break;
+        }
         case MDL_MOTE: case MDL_HEARTSTONE:
             local[0] = Mat4::rotateY(t * 2.5f);
             rootOffset.y = std::sin(t * 3.f) * 0.12f;
@@ -644,7 +703,8 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
         bool thin = (id == MDL_FENNA && (i == F_WING_L || i == F_WING_R)) ||
                     (id == MDL_TIDEFIN && i != T_BODY && i != T_HEAD) || (id == MDL_EMBERCLAW && i == E_MANE2) ||
                     (id == MDL_GALECREST && (i == G_WING_L || i == G_WING_R || i == G_TAIL || i == G_CREST || i == G_TAIL2)) ||
-                    (id == MDL_THORNROOT && i == R_BLOOM) || (id == MDL_CLINGTAIL && (i == C_FRILL1 || i == C_FRILL2));
+                    (id == MDL_THORNROOT && i == R_BLOOM) || (id == MDL_CLINGTAIL && (i == C_FRILL1 || i == C_FRILL2)) ||
+                    (id == MDL_SPRINGHOP && (i == H_WINGS || i == H_CREST));
         dp.cull = !thin;
         dp.blend = (id == MDL_FENNA && thin) ? Blend::Alpha : Blend::Opaque;
         dp.depthWrite = dp.blend == Blend::Opaque;

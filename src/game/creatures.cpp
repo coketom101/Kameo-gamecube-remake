@@ -21,6 +21,8 @@ const FormStats& formStats(Form f) {
          "Hammer Fist", "Quake Slam"},
         {"Clingtail", Element::Earth, 4.2f, 8.5f, 45.f, 9.0f, 28.f, 0.5f, 0.9f, false, false, false, true, 0.f,
          "Tail Whip", "Tongue Snap"},
+        {"Springhop", Element::Storm, 3.8f, 7.5f, 35.f, 12.0f, 30.f, 0.5f, 1.1f, false, false, false, false, 0.f,
+         "Hop Kick", "Coil Leap"},
     };
     return kStats[f];
 }
@@ -49,8 +51,8 @@ const char* elementName(Element e) {
     return "?";
 }
 
-const std::array<RosterEntry, 13>& roster() {
-    static const std::array<RosterEntry, 13> r = {{
+const std::array<RosterEntry, 14>& roster() {
+    static const std::array<RosterEntry, 14> r = {{
         {"Emberclaw", Element::Fire, "Fast melee predator, flame breath", "Pounce jump, sprint", "Melts ice, burns brambles",
          {"Emberkit", "Emberclaw", "Infernoclaw"}, true},
         {"Magmaback", Element::Fire, "Armoured volcanic tank", "Walks on cooled lava crust", "Shatters obsidian barriers",
@@ -73,6 +75,8 @@ const std::array<RosterEntry, 13>& roster() {
          {"Stickling", "Clingtail", "Cragclinger"}, true},
         {"Stormtail", Element::Storm, "Lightning dasher", "Chain-dash between rods", "Powers machinery",
          {"Zapkit", "Stormtail", "Tempesttail"}, false},
+        {"Springhop", Element::Storm, "Bouncy striker, landing thump", "Coiled super-leap", "Reaches high perches",
+         {"Hopling", "Springhop", "Thunderhop"}, true},
         {"Galecrest", Element::Air, "Wind manipulator", "Long glide, gust jump", "Turns windmills, clears fog",
          {"Breezling", "Galecrest", "Cyclonecrest"}, true},
         {"Lumisprite", Element::Light, "Light support, healing", "Lights dark rooms", "Reveals hidden platforms",
