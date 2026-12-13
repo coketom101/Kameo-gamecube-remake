@@ -665,6 +665,7 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
         t.tex = tex.get(TEX_BARK);
         r.draw(bigTree_, t);
         t.tex = tex.get(TEX_LEAVES);
+        t.tint = lerp(Vec3{0.6f, 0.62f, 0.48f}, Vec3{1.1f, 1.18f, 1.0f}, treeVigor);  // greens up as it wakes
         r.draw(bigCanopy_, t);
     }
     // Glowing crystal clusters (self-lit, gently pulsing)

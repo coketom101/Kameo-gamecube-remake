@@ -1064,6 +1064,30 @@ TEST(prism_golem_armour_and_stun) {
     return ok;
 }
 
+TEST(hub_celebrates_returned_heartstones) {
+    bool ok = true;
+    Sim s;
+    CHECK(s.g.heartstoneCount() == 0);
+    s.g.save().heartstone = true;
+    s.g.enterRegion(REGION_HUB, 0);
+    CHECK(s.g.lastMessage().find("Great Tree") != std::string::npos);
+    CHECK(s.g.save().heartstonesHome == 1);
+    CHECK(s.g.world().treeVigor > 0.2f);
+    // Coming back with no new Heartstone does not repeat the celebration.
+    s.g.enterRegion(REGION_GLADE, 0);
+    s.g.enterRegion(REGION_HUB, 0);
+    CHECK(s.g.lastMessage().find("Great Tree") == std::string::npos);
+    s.g.save().cavernHeartstone = true;
+    s.g.enterRegion(REGION_HUB, 0);
+    CHECK(s.g.save().heartstonesHome == 2);
+    CHECK(s.g.saveToSlot(7));
+    Sim t;
+    CHECK(t.g.loadFromSlot(7));
+    CHECK(t.g.save().heartstonesHome == 2);
+    CHECK(t.g.heartstoneCount() == 2);
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {

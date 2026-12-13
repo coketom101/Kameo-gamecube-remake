@@ -52,7 +52,7 @@ void Game::updatePortals(float dt) {
                 synth_.play(Sfx::Transform);
                 enterRegion(to, arr);
                 burst(p_.pos + Vec3{0, 1, 0}, {0.5f, 0.9f, 1.0f}, 40, 6.f, 0.5f, 0.8f);
-                showMessage(regionName(to), 3.f);
+                if (message_.empty()) showMessage(regionName(to), 3.f);
                 autosave();
                 return;
             }
@@ -70,8 +70,10 @@ bool Game::talkToNpc() {
         };
         if (!save_.heartstone)
             lines.push_back("Warden Olm: The east gate sleeps. Bring back the Forest Heartstone from the Bramble Matriarch.");
-        else
+        else if (!save_.cavernHeartstone)
             lines.push_back("Warden Olm: The east gate hums again! Beyond it lie the Crystal Caverns. Mind the dark.");
+        else
+            lines.push_back("Warden Olm: Two Heartstones home, and the old tree is waking! Listen... the leaves are humming.");
         if (!save_.thornlings.empty())
             lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
         lines.push_back("Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
@@ -126,6 +128,16 @@ void Game::renderRegionProps(Rasterizer& r) {
         d.model = Mat4::translate(at) * Mat4::rotateY(time_);
         r.draw(gem, d);
         r.billboard(at, 1.6f, {0.4f, 1, 0.6f}, 0.4f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Blossoms open on the Great Tree as Heartstones return.
+    if (region_ == REGION_HUB) {
+        int n = heartstoneCount() * 10;
+        for (int i = 0; i < n; ++i) {
+            float a = i * 2.39996f, rr = 4.f + float((i * 37) % 60) / 10.f;
+            Vec3 q{std::cos(a) * rr, 19.f + float((i * 53) % 50) / 10.f, std::sin(a) * rr};
+            float tw = 0.75f + 0.25f * std::sin(time_ * 2.f + i);
+            r.billboard(q, 1.1f, Vec3{1.0f, 0.75f, 0.85f} * tw, 0.7f, Blend::Additive, tex_.get(TEX_SPARK));
+        }
     }
     // Keeper NPC
     for (const Npc& n : world_.npcs) {

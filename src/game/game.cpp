@@ -102,6 +102,15 @@ void Game::enterRegion(int region, int arrival) {
     messageT_ = 0;
     companions_.clear();
     spawnCompanions();
+    world_.treeVigor = std::min(1.f, heartstoneCount() / 4.f);
+    if (region == REGION_HUB && heartstoneCount() > save_.heartstonesHome) {
+        // A new Heartstone comes home: the Great Tree stirs.
+        save_.heartstonesHome = heartstoneCount();
+        burst(Vec3{0, 14, 0}, {0.6f, 1.0f, 0.6f}, 80, 10.f, 0.8f, 2.0f);
+        synth_.play(Sfx::Heartstone);
+        showMessage("The Great Tree stirs! " + std::to_string(save_.heartstonesHome) + (save_.heartstonesHome == 1 ? " of 8 Heartstones is home." : " of 8 Heartstones are home."), 5.f);
+        regionBannerT_ = 0;
+    }
     logf("entered region %s (%zu boxes, %zu motes, %zu portals)", regionName(region), world_.boxes.size(),
          world_.motes.size(), world_.portals.size());
 }
@@ -158,6 +167,8 @@ void Game::equipSlot(int slot, int form) {
         if (save_.slots[k] == form) save_.slots[k] = save_.slots[slot];  // swap places
     save_.slots[slot] = form;
 }
+
+int Game::heartstoneCount() const { return int(save_.heartstone) + int(save_.cavernHeartstone); }
 
 int Game::totalMotes() const {
     int n = 0;
@@ -619,7 +630,7 @@ bool Game::saveToSlot(int slot) const {
     for (size_t i = 0; i < save_.tempers.size(); ++i) f << save_.tempers[i] << (i + 1 < save_.tempers.size() ? "," : "");
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\nobsidian=" << save_.obsidianBroken
-      << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated;
+      << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -670,6 +681,7 @@ bool Game::loadFromSlot(int slot) {
             } else if (k == "slots") std::sscanf(v.c_str(), "%d,%d,%d", &save_.slots[0], &save_.slots[1], &save_.slots[2]);
             else if (k == "cavernheart") save_.cavernHeartstone = v == "1";
             else if (k == "golem") save_.golemDefeated = v == "1";
+            else if (k == "home") save_.heartstonesHome = std::stoi(v);
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
             else if (k == "heartstone") save_.heartstone = v == "1";

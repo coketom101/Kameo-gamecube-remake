@@ -77,6 +77,7 @@ public:
     Vec3 skyTop{0.28f, 0.48f, 0.88f}, horizon{0.78f, 0.86f, 0.95f};
     float fogNear = 45, fogFar = 140;
     bool underground = false;
+    float treeVigor = 0;  // 0..1, how awake the Great Tree is (Heartstones returned)
 
     void render(Rasterizer& r, const TextureBank& tex, float time) const;       // opaque + cutout
     void renderWater(Rasterizer& r, const TextureBank& tex, float time) const;  // translucent, draw last

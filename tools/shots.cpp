@@ -179,5 +179,12 @@ int main(int argc, char** argv) {
     g.golem().beamT = -1;
     step(g, 20);
     shot("26_golem_toppled", 640, 480, false);
+    // Hub after both Heartstones are home: livelier canopy and blossoms.
+    g.transformTo(FORM_HEROINE);
+    g.save().heartstone = true;
+    g.save().cavernHeartstone = true;
+    g.enterRegion(REGION_HUB, 0);
+    step(g, 40);
+    shot("27_hub_two_heartstones", 640, 480, false);
     return 0;
 }

@@ -143,6 +143,7 @@ struct SaveData {
     int region = REGION_GLADE;
     bool cavernWall = false;  // Crystal Caverns side gallery opened
     bool obsidianBroken = false, cavernHeartstone = false, golemDefeated = false;
+    int heartstonesHome = 0;  // Heartstones the Great Tree has already celebrated
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -180,6 +181,7 @@ public:
     void enterRegion(int region, int arrival);  // arrival < 0: region spawn point
     int region() const { return region_; }
     int totalMotes() const;
+    int heartstoneCount() const;
     bool transformTo(Form f);
     std::string runCommand(const std::string& cmd);
     int motesCollected() const;
