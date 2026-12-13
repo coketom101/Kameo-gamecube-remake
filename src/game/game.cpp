@@ -51,6 +51,7 @@ void Game::enterRegion(int region, int arrival) {
     region_ = region;
     save_.region = region;
     world_.build(tex_, Region(region));
+    foodTaken_.assign(world_.food.size(), false);
     std::vector<bool>& mt = save_.motes[region];
     mt.resize(world_.motes.size(), false);
     if (arrival >= 0 && arrival < int(world_.arrivals.size())) {
@@ -117,6 +118,35 @@ void Game::fillSlots() {
         for (int& s : save_.slots)
             if (s < 0) { s = f; break; }
     }
+}
+
+void Game::giveFormXp(int form, int xp) {
+    if (form <= FORM_HEROINE || form >= FORM_COUNT) return;
+    CreatureProgress& pr = save_.progress[form];
+    int before = pr.stage(), lv = pr.level();
+    pr.xp += xp;
+    const char* nm = formStats(Form(form)).name;
+    if (pr.stage() > before) {
+        for (const auto& r : roster())
+            if (std::string(r.name) == nm) showMessage(std::string("Evolution! ") + nm + " became " + r.stages[pr.stage()] + "!", 4.f);
+        if (p_.form == form) p_.transformFlash = 1;
+        synth_.play(Sfx::Transform);
+    } else if (pr.level() > lv) {
+        showMessage(std::string(nm) + " reached level " + std::to_string(pr.level()) + "!");
+    }
+}
+
+bool Game::feedCreature(int form) {
+    if (form <= FORM_HEROINE || form >= FORM_COUNT || !save_.unlocked[form]) return false;
+    if (save_.food <= 0) {
+        showMessage("No glowgrubs in the pouch.", 1.5f);
+        return false;
+    }
+    --save_.food;
+    showMessage(std::string(formStats(Form(form)).name) + " munches a glowgrub. +" + std::to_string(kFoodXp) + " XP", 2.f);
+    giveFormXp(form, kFoodXp);
+    synth_.play(Sfx::Collect);
+    return true;
 }
 
 void Game::equipSlot(int slot, int form) {
@@ -498,6 +528,22 @@ void Game::updatePickups(float) {
             }
         }
     }
+    for (size_t i = 0; i < world_.food.size(); ++i) {
+        if (foodTaken_[i] || length(world_.food[i] - c) > 1.0f + fs.radius) continue;
+        if (p_.form != FORM_HEROINE) {  // a transformed creature eats it straight away
+            foodTaken_[i] = true;
+            giveFormXp(p_.form, kFoodXp);
+            synth_.play(Sfx::Collect);
+            burst(world_.food[i], {0.7f, 1, 0.4f}, 12, 3.f, 0.3f, 0.5f);
+            if (messageT_ <= 0) showMessage(std::string(fs.name) + " gobbles a glowgrub! +" + std::to_string(kFoodXp) + " XP", 2.f);
+        } else if (save_.food < kMaxFood) {
+            foodTaken_[i] = true;
+            ++save_.food;
+            synth_.play(Sfx::Collect);
+            burst(world_.food[i], {0.7f, 1, 0.4f}, 10, 3.f, 0.3f, 0.5f);
+            if (messageT_ <= 0) showMessage("Glowgrub! Feed it to a creature from the Creatures screen.", 2.5f);
+        }
+    }
     if (world_.hasHeartbloom && !save_.heartbloom && length(world_.heartbloom - c) < 1.2f + fs.radius) {
         save_.heartbloom = true;
         p_.maxHealth += 2;
@@ -548,6 +594,8 @@ bool Game::saveToSlot(int slot) const {
         f << (r == 0 ? std::string("\nmotes=") : "\nmotes" + std::to_string(r) + "=");
         for (bool b : save_.motes[r]) f << (b ? '1' : '0');
     }
+    f << "\nfood=" << save_.food << "\ntempers=";
+    for (size_t i = 0; i < save_.tempers.size(); ++i) f << save_.tempers[i] << (i + 1 < save_.tempers.size() ? "," : "");
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone;
@@ -592,7 +640,13 @@ bool Game::loadFromSlot(int slot) {
             } else if (k == "region") savedRegion = std::stoi(v);
             else if (k == "cavernwall") save_.cavernWall = v == "1";
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
-            else if (k == "slots") std::sscanf(v.c_str(), "%d,%d,%d", &save_.slots[0], &save_.slots[1], &save_.slots[2]);
+            else if (k == "food") save_.food = std::clamp(std::stoi(v), 0, kMaxFood);
+            else if (k == "tempers") {
+                std::stringstream ss(v);
+                std::string tok;
+                while (std::getline(ss, tok, ','))
+                    if (!tok.empty()) save_.tempers.push_back(std::clamp(std::stoi(tok), 0, TEMPER_COUNT - 1));
+            } else if (k == "slots") std::sscanf(v.c_str(), "%d,%d,%d", &save_.slots[0], &save_.slots[1], &save_.slots[2]);
             else if (k == "cavernheart") save_.cavernHeartstone = v == "1";
             else if (k == "wall") save_.wallBroken = v == "1";
             else if (k == "ice") save_.iceMelted = v == "1";
@@ -610,6 +664,7 @@ bool Game::loadFromSlot(int slot) {
         }
     }
     save_.unlocked[FORM_HEROINE] = true;
+    save_.tempers.resize(save_.thornlings.size(), TEMPER_BRAVE);
     for (int& sl : save_.slots)
         if (sl <= 0 || sl >= FORM_COUNT || !save_.unlocked[sl]) sl = -1;
     fillSlots();
@@ -649,6 +704,7 @@ void Game::updateMenus(const InputState& in) {
                 int f = FORM_STONEHORN + collectionSel_;
                 if (save_.unlocked[f]) { equipSlot(k, f); synth_.play(Sfx::MenuSelect); }
             }
+        if (in.pressed[BTN_SPECIAL]) feedCreature(FORM_STONEHORN + collectionSel_);
         if (in.pressed[BTN_PAUSE] || in.pressed[BTN_BACK] || in.pressed[BTN_CONFIRM]) { mode_ = Mode::Paused; menuIndex_ = 1; }
         return;
     }
@@ -693,7 +749,15 @@ std::string Game::runCommand(const std::string& cmd) {
         for (const auto& l : models_.overrideLog) logf("models: %s", l.c_str());
         return std::to_string(n) + " imported model(s) loaded";
     }
-    if (c == "tame") { save_.thornlings.push_back({}); spawnCompanions(); return "thornling added"; }
+    if (c == "tame") {
+        int t = TEMPER_BRAVE;
+        ss >> t;
+        save_.thornlings.push_back({});
+        save_.tempers.push_back(std::clamp(t, 0, TEMPER_COUNT - 1));
+        spawnCompanions();
+        return std::string("thornling added (") + temperName(save_.tempers.back()) + ")";
+    }
+    if (c == "food") { int n = 1; ss >> n; save_.food = std::clamp(save_.food + n, 0, kMaxFood); return "food " + std::to_string(save_.food); }
     if (c == "god") { god_ = !god_; return god_ ? "god mode on" : "god mode off"; }
     if (c == "giveall") {
         for (int i = 0; i < FORM_COUNT; ++i) save_.unlocked[i] = true;

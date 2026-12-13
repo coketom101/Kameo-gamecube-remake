@@ -209,6 +209,7 @@ void World::build(const TextureBank& tex, Region r) {
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
     crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear();
+    food.clear();
     if (r == REGION_HUB) buildHub();
     else if (r == REGION_CAVERNS) buildCaverns();
     else buildGlade();
@@ -309,6 +310,7 @@ void World::buildHub() {
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
+    food = {{-18, terrainHeight(-18, -4) + 0.3f, -4}, {12, terrainHeight(12, 16) + 0.3f, 16}};
 }
 
 void World::buildCaverns() {
@@ -355,6 +357,7 @@ void World::buildCaverns() {
         addCylinder(crystalMesh_, 0.45f, 0.0f, 2.2f + 0.5f * k, 5, c, false);
     }
     auto onGround = [&](float x, float z, float lift = 0.8f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    food = {onGround(24, 4, 0.3f), onGround(-8, 4, 0.3f), onGround(38, -30, 0.3f), onGround(-24, -8, 0.3f)};
     motes = {onGround(30, -2), onGround(20, -2), onGround(5, -2), {13, 3.2f, -11}, {-3, 4.8f, -13}, {-19, 6.4f, -15},
              {1, 9.8f, 13}, onGround(32, -30), {-30, -2.0f, 20}};
     enemySpawns = {onGround(10, 6, 0), onGround(-12, -6, 0), onGround(-20, 30, 0)};
@@ -397,6 +400,8 @@ void World::buildBoxMeshes() {
 void World::gladeSpots() {
     auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
     cageStonehorn = onGround(-12, 22);
+    food = {onGround(6, 34, 0.3f), onGround(-20, 40, 0.3f), onGround(14, 12, 0.3f), onGround(-8, -14, 0.3f),
+            onGround(24, -10, 0.3f), onGround(-22, 14, 0.3f)};
     cageEmberclaw = onGround(-34, -50);
     cageTidefin = {-45, 1.4f, 0};
     heartstone = onGround(54, 10, 1.2f);

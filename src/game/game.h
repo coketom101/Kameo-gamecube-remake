@@ -110,12 +110,19 @@ struct Companion {
 constexpr int kMaxCompanions = 2;
 constexpr int kMaxThornlings = 6;
 const char* thornlingStageName(int stage);
+// Companion temperament (documented Aug 2001 concept; original tuning).
+enum Temper { TEMPER_BRAVE = 0, TEMPER_AGGRESSIVE, TEMPER_TIMID, TEMPER_PASSIVE, TEMPER_COUNT };
+const char* temperName(int t);
+constexpr int kMaxFood = 9;
+constexpr int kFoodXp = 15;
 
 struct SaveData {
     bool unlocked[FORM_COUNT] = {true};
     std::array<CreatureProgress, FORM_COUNT> progress{};
     std::array<std::vector<bool>, REGION_COUNT> motes;  // per region
     int slots[3] = {-1, -1, -1};  // forms on the quick-swap buttons
+    int food = 0;                  // glowgrubs carried in Fenna's pouch
+    std::vector<int> tempers;      // per thornling: Temper
     int region = REGION_GLADE;
     bool cavernWall = false;  // Crystal Caverns side gallery opened
     bool obsidianBroken = false, cavernHeartstone = false;
@@ -148,6 +155,8 @@ public:
     void startNewGame();
     void fillSlots();                 // put newly rescued forms into empty slots
     void equipSlot(int slot, int form);
+    bool feedCreature(int form);       // uses one glowgrub from the pouch
+    std::vector<bool>& foodTaken() { return foodTaken_; }
     int collectionSel() const { return collectionSel_; }
     void setCollectionSel(int i) { collectionSel_ = i; }
     void enterRegion(int region, int arrival);  // arrival < 0: region spawn point
@@ -252,6 +261,8 @@ private:
     float regionBannerT_ = 0;
     int talkLine_ = 0;
     int collectionSel_ = 0;  // selected creature row in the collection screen
+    std::vector<bool> foodTaken_;
+    void giveFormXp(int form, int xp);
     void applyPresentation();
 };
 

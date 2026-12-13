@@ -939,6 +939,55 @@ TEST(form_slots_quick_swap) {
     return ok;
 }
 
+TEST(glowgrub_feeding_gives_xp) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("giveall");
+    const Vec3 g0 = s.g.world().food[0], g1 = s.g.world().food[1];
+    // As Fenna: the grub goes into the pouch.
+    s.place(g0.x, g0.z + 0.3f, 0);
+    s.run(5);
+    CHECK(s.g.save().food == 1);
+    CHECK(s.g.foodTaken()[0]);
+    // As a creature: eaten on the spot for XP.
+    int before = s.g.save().progress[FORM_EMBERCLAW].xp;
+    s.g.transformTo(FORM_EMBERCLAW);
+    s.place(g1.x, g1.z + 0.3f, 0);
+    s.run(5);
+    CHECK(s.g.save().progress[FORM_EMBERCLAW].xp == before + kFoodXp);
+    CHECK(s.g.save().food == 1);
+    // Feeding from the Creatures screen: one press, one grub.
+    s.g.setMode(Mode::Collection);
+    s.g.setCollectionSel(FORM_TIDEFIN - FORM_STONEHORN);
+    s.run(3, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i == 0; });
+    CHECK(s.g.save().progress[FORM_TIDEFIN].xp == kFoodXp);
+    CHECK(s.g.save().food == 0);
+    // Grubs come back on the next visit to the region.
+    s.g.enterRegion(REGION_GLADE, 0);
+    CHECK(!s.g.foodTaken()[0]);
+    return ok;
+}
+
+TEST(companion_temperaments_change_engagement) {
+    bool ok = true;
+    // An enemy 8 m from Fenna: an Aggressive Thornling goes for it, a Passive one stays put.
+    for (int temper : {int(TEMPER_AGGRESSIVE), int(TEMPER_PASSIVE)}) {
+        Sim s;
+        s.g.runCommand("god");
+        s.g.runCommand("tame " + std::to_string(temper));
+        CHECK(s.g.save().tempers.size() == 1 && s.g.save().tempers[0] == temper);
+        for (size_t i = 1; i < s.g.enemies().size(); ++i) s.g.enemies()[i].alive = false;
+        Enemy& e = s.g.enemies()[0];
+        s.place(e.pos.x, e.pos.z + 8.f, 0);
+        s.g.companions()[0].pos = s.g.player().pos + Vec3{1, 0, 1};
+        s.run(240, [&](InputState&, int) { s.g.enemies()[0].pos = s.g.enemies()[0].home; s.g.enemies()[0].vel = {}; });
+        float d = length(s.g.companions()[0].pos - s.g.enemies()[0].pos);
+        if (temper == TEMPER_AGGRESSIVE) CHECK(d < 3.f || !s.g.enemies()[0].alive);
+        else CHECK(d > 5.f && s.g.enemies()[0].alive);
+    }
+    return ok;
+}
+
 int main(int argc, char** argv) {
     std::string filter = argc > 1 ? argv[1] : "";
     for (auto& t : registry()) {

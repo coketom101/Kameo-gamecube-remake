@@ -112,6 +112,14 @@ void Game::render(Rasterizer& r) {
     }
     renderBoss(r);
     renderRegionProps(r);
+    for (size_t i = 0; i < world_.food.size(); ++i) {  // glowgrubs
+        if (i < foodTaken_.size() && foodTaken_[i]) continue;
+        AnimState a;
+        a.time = time_ * 0.6f + i;
+        Vec3 at = world_.food[i] + Vec3{0, 0.1f * std::sin(time_ * 3 + i), 0};
+        models_.draw(r, tex_, MDL_MOTE, Mat4::translate(at) * Mat4::scale({0.6f, 0.45f, 0.6f}), a, {0.6f, 1.2f, 0.4f});
+        r.billboard(at, 0.9f, {0.6f, 1, 0.4f}, 0.45f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
     if (world_.hasHeartbloom && !save_.heartbloom) {
         AnimState a;
         a.time = time_;

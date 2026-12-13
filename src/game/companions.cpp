@@ -14,6 +14,11 @@ void capCenter(Rasterizer& r, int y, const std::string& s, const Vec3& c, int sc
 }
 }  // namespace
 
+const char* temperName(int t) {
+    static const char* n[TEMPER_COUNT] = {"Brave", "Aggressive", "Timid", "Passive"};
+    return n[std::clamp(t, 0, TEMPER_COUNT - 1)];
+}
+
 const char* thornlingStageName(int stage) {
     static const char* n[3] = {"Thornling", "Briarguard", "Rosewarden"};
     return n[std::clamp(stage, 0, 2)];
@@ -86,9 +91,11 @@ void Game::finishCapture(bool success) {
     }
     e.alive = false;
     save_.thornlings.push_back(CreatureProgress{});
+    static Rng trng(0x7E3);
+    save_.tempers.push_back(int(trng.next() % TEMPER_COUNT));
     burst(e.pos + Vec3{0, 0.8f, 0}, {0.8f, 0.6f, 1}, 40, 5.f, 0.5f, 1.0f);
     synth_.play(Sfx::Rescue);
-    showMessage("Captured a wild bramble! It's now a tamed Thornling and will fight beside you.", 4.f);
+    showMessage(std::string("Captured a wild bramble! Your new Thornling seems ") + temperName(save_.tempers.back()) + ".", 4.f);
     spawnCompanions();
     logf("captured thornling (%zu total)", save_.thornlings.size());
 }
@@ -165,14 +172,18 @@ void Game::updateCompanions(float dt) {
         c.animTime += dt;
         c.attackCd = std::max(0.f, c.attackCd - dt);
         CreatureProgress& prog = save_.thornlings[c.index];
-        // pick a target: nearest live enemy close to Fenna
+        int temper = c.index < int(save_.tempers.size()) ? save_.tempers[c.index] : TEMPER_BRAVE;
+        // Temperament sets how far from Fenna it will pick a fight (Passive only defends her).
+        const float engage[TEMPER_COUNT] = {10.f, 14.f, 6.f, 3.f};
         Enemy* target = nullptr;
-        float best = 10.f;
+        float best = engage[temper];
         for (Enemy& e : enemies_) {
             if (!e.alive) continue;
             float d = length(e.pos - p_.pos);
             if (d < best) { best = d; target = &e; }
         }
+        // Timid companions back off to Fenna once hurt enemies get close to them.
+        if (target && temper == TEMPER_TIMID && target->hp > 2.f && length(target->pos - c.pos) < 2.f) target = nullptr;
         Vec3 goal;
         float speed;
         if (target) {
@@ -202,8 +213,10 @@ void Game::updateCompanions(float dt) {
             c.vel = {};
         }
         if (target && d < 1.4f && c.attackCd <= 0) {
-            c.attackCd = 1.0f;
-            float dmg = 1.f + 0.5f * prog.stage();
+            const float cooldown[TEMPER_COUNT] = {1.0f, 0.8f, 1.3f, 1.1f};
+            const float power[TEMPER_COUNT] = {1.0f, 1.25f, 0.9f, 1.0f};
+            c.attackCd = cooldown[temper];
+            float dmg = (1.f + 0.5f * prog.stage()) * power[temper];
             int before = prog.stage();
             damageEnemy(*target, dmg, Element::Plant, c.pos);
             if (!target->alive) {
@@ -281,10 +294,21 @@ void Game::renderCollection(Rasterizer& r) {
     for (size_t i = 0; i < save_.thornlings.size(); ++i) {
         const CreatureProgress& t = save_.thornlings[i];
         if (!party.empty()) party += ", ";
-        party += std::string(thornlingStageName(t.stage())) + " " + std::to_string(t.level()) + (int(i) < kMaxCompanions ? "*" : "");
+        party += std::string(thornlingStageName(t.stage())) + " " + std::to_string(t.level()) + " " +
+                 (i < save_.tempers.size() ? temperName(save_.tempers[i]) : "") + (int(i) < kMaxCompanions ? "*" : "");
     }
-    if (!party.empty()) drawText(r, x + 10 * sc, ly, party.substr(0, size_t(std::max(10, (w - 16 * sc) / (6 * sc)))), white, sc);
-    drawText(r, x + 6 * sc, y + h - 11 * sc, "Up/Down: select  Z/X/C: equip slot  Esc: back", dim, sc);
+    {
+        size_t cols = size_t(std::max(10, (w - 16 * sc) / (6 * sc)));
+        while (!party.empty() && ly < y + h - 22 * sc) {
+            size_t cut = party.size() <= cols ? party.size() : party.rfind(", ", cols);
+            if (cut == std::string::npos || cut == 0) cut = std::min(cols, party.size());
+            drawText(r, x + 10 * sc, ly, party.substr(0, cut), white, sc);
+            party = cut < party.size() ? party.substr(std::min(party.size(), cut + 2)) : "";
+            ly += 9 * sc;
+        }
+    }
+    drawText(r, x + 6 * sc, y + h - 21 * sc, "Glowgrubs: " + std::to_string(save_.food) + "/" + std::to_string(kMaxFood) + "  (K: feed)", gold, sc);
+    drawText(r, x + 6 * sc, y + h - 11 * sc, "Up/Down: select  Z/X/C: equip  K: feed  Esc: back", dim, sc);
 }
 
 }  // namespace k64

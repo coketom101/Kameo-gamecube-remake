@@ -66,6 +66,7 @@ public:
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
     Vec3 cageMagmaback;
+    std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
     std::vector<Portal> portals;
     std::vector<std::pair<Vec3, float>> arrivals;  // position, yaw
