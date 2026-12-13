@@ -186,5 +186,25 @@ int main(int argc, char** argv) {
     g.enterRegion(REGION_HUB, 0);
     step(g, 40);
     shot("27_hub_two_heartstones", 640, 480, false);
+    // Clingtail on the mossy pillar in the caverns, then on the hub spire's face.
+    g.save().unlocked[FORM_CLINGTAIL] = true;
+    g.enterRegion(REGION_CAVERNS, 0);
+    g.runCommand("tp 28 0 23");
+    g.player().yaw = kPi / 2;
+    g.transformTo(FORM_CLINGTAIL);
+    g.setCameraYaw(kPi / 2);
+    step(g, 20);
+    step(g, 75, 1.f);
+    g.setCameraYaw(kPi / 2 + 0.7f);
+    step(g, 10);
+    shot("28_clingtail_moss_climb", 640, 480, false);
+    g.runCommand("tp 39 0 22");
+    g.player().yaw = kPi;
+    g.setCameraYaw(kPi);
+    step(g, 200);
+    shot("29_caverns_grotto_ice", 640, 480, false);
+    g.setMode(Mode::Wheel);
+    shot("30_wheel8", 640, 480, false);
+    g.setMode(Mode::Playing);
     return 0;
 }

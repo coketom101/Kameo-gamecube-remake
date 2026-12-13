@@ -52,6 +52,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_THORNROOT ? Vec3{0.4f, 0.9f, 0.3f}
              : f == FORM_GALECREST ? Vec3{0.85f, 0.95f, 1.0f}
              : f == FORM_MAGMABACK ? Vec3{1.0f, 0.45f, 0.1f}
+             : f == FORM_CLINGTAIL ? Vec3{0.55f, 0.85f, 0.35f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -190,8 +191,13 @@ void Game::updatePlayer(float dt, const InputState& in) {
         case PState::Climb: {
             p_.vel = {0, 0, 0};
             const Box& b = world_.boxes[p_.climbBox];
-            p_.pos.y += in.moveY * 2.6f * dt;
-            p_.pos.x = clampf(p_.pos.x + in.moveX * 2.0f * dt * std::cos(p_.yaw), b.mn.x + 0.3f, b.mx.x - 0.3f);
+            // Climb on any axis-aligned face: yaw points into the wall, `side` runs along it.
+            float climbSp = p_.form == FORM_CLINGTAIL ? 1.5f * stageMul(save_, FORM_CLINGTAIL, 0.1f) : 1.f;
+            p_.pos.y += in.moveY * 2.6f * climbSp * dt;
+            Vec3 side{std::cos(p_.yaw), 0, -std::sin(p_.yaw)};
+            p_.pos += side * (in.moveX * 2.0f * climbSp * dt);
+            if (std::fabs(side.x) > 0.5f) p_.pos.x = clampf(p_.pos.x, b.mn.x + 0.3f, b.mx.x - 0.3f);
+            else p_.pos.z = clampf(p_.pos.z, b.mn.z + 0.3f, b.mx.z - 0.3f);
             p_.speed01 = std::fabs(in.moveY) + std::fabs(in.moveX) * 0.5f;
             if (p_.pos.y >= b.mx.y - 0.4f) {
                 // clamber over the top onto the plateau
@@ -269,15 +275,27 @@ void Game::updatePlayer(float dt, const InputState& in) {
             setState(PState::Hurt);
         }
     }
-    // Walk into the vine as the heroine -> start climbing
-    if (touched >= 0 && isVine(world_.boxes[touched].kind) && fs.canClimb &&
+    // Walk into a vine (Fenna, Clingtail) or a mossy wall (Clingtail only) -> start climbing
+    bool gripMoss = p_.form == FORM_CLINGTAIL;
+    if (touched >= 0 && fs.canClimb &&
+        (isVine(world_.boxes[touched].kind) || (gripMoss && world_.boxes[touched].kind == BoxKind::Moss)) &&
         (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide) && in.moveY > 0.3f) {
         const Box& b = world_.boxes[touched];
+        Vec3 c = (b.mn + b.mx) * 0.5f, h = (b.mx - b.mn) * 0.5f;
+        float rx = (p_.pos.x - c.x) / std::max(0.01f, h.x), rz = (p_.pos.z - c.z) / std::max(0.01f, h.z);
+        Vec3 n = std::fabs(rx) > std::fabs(rz) ? Vec3{rx > 0 ? 1.f : -1.f, 0, 0} : Vec3{0, 0, rz > 0 ? 1.f : -1.f};
         p_.climbBox = touched;
-        p_.yaw = 0;  // vine faces +Z, climb facing -Z
-        p_.pos.z = b.mx.z + fs.radius;
+        p_.yaw = std::atan2(n.x, n.z);  // face into the wall
+        if (n.x > 0) p_.pos.x = b.mx.x + fs.radius;
+        else if (n.x < 0) p_.pos.x = b.mn.x - fs.radius;
+        else if (n.z > 0) p_.pos.z = b.mx.z + fs.radius;
+        else p_.pos.z = b.mn.z - fs.radius;
         p_.vel = {0, 0, 0};
         setState(PState::Climb);
+    }
+    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Moss && !gripMoss && messageT_ <= 0) {
+        showMessage(save_.unlocked[FORM_CLINGTAIL] ? "Thick, damp moss. Clingtail's sticky toes could scale it."
+                                                   : "A wall of thick, damp moss. Something with sticky feet might climb it.");
     }
     if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Cracked && p_.state != PState::Charge &&
         messageT_ <= 0) {
@@ -334,7 +352,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
             burst(Vec3{p_.pos.x, wl, p_.pos.z}, {0.7f, 0.85f, 1}, 12, 3.f, 0.4f, 0.6f);
         } else {
             synth_.play(Sfx::Splash);
-            showMessage(std::string(fs.name) + (p_.form == FORM_EMBERCLAW ? " hates water!" : " is too heavy to swim!"));
+            showMessage(std::string(fs.name) + (p_.form == FORM_EMBERCLAW ? " hates water!" : p_.form == FORM_CLINGTAIL ? " can't swim!" : " is too heavy to swim!"));
             hurtPlayer(1, p_.pos);
             p_.pos = p_.lastSafe;
             p_.vel = {0, 0, 0};
@@ -403,6 +421,12 @@ void Game::playerAttack() {
                        2.5f * (1.f + 0.25f * save_.progress[FORM_MAGMABACK].stage()));
             synth_.play(Sfx::Hit);
             if (settings_.screenShake) shake_ = std::max(shake_, 0.12f);
+            break;
+        case FORM_CLINGTAIL:  // Tail Whip: a quick spin that hits all around
+            p_.attackT = 0;
+            hitWorldAt(p_.pos + Vec3{0, 0.4f, 0}, 1.6f, Element::Earth, 1.2f * stageMul(save_, FORM_CLINGTAIL, 0.25f));
+            burst(p_.pos + Vec3{0, 0.3f, 0}, {0.6f, 0.8f, 0.4f}, 6, 3.f, 0.3f, 0.25f);
+            synth_.play(Sfx::Hit);
             break;
         case FORM_TIDEFIN:
             p_.attackT = 0;
@@ -517,12 +541,65 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 p_.vel.x = p_.vel.z = 0;
             }
             break;
+        case FORM_CLINGTAIL:
+            if (p_.specialT >= 0) {
+                p_.specialT += dt / 0.3f;
+                if (p_.specialT >= 1.f) p_.specialT = -1;
+            } else if (pressed && p_.state != PState::Swim) {
+                if (p_.energy < 10) {
+                    showMessage("Clingtail's tongue is tired.", 1.5f);
+                    break;
+                }
+                p_.energy -= 10;
+                p_.specialT = 0;
+                tongueSnap();
+            }
+            break;
         case FORM_TIDEFIN:
             if (pressed && p_.state != PState::Swim && p_.state != PState::Dive)
                 showMessage("Tidefin can only dive in deep water.", 1.5f);
             break;
         default: break;
     }
+}
+
+// Tongue Snap: a long sticky tongue that snatches motes and glowgrubs from afar,
+// or flicks the nearest enemy in front of Clingtail.
+int Game::tongueSnap() {
+    const float range = 7.f + 1.f * save_.progress[FORM_CLINGTAIL].stage();
+    Vec3 f = forwardOf(p_.yaw);
+    if (p_.state == PState::Climb) f = Vec3{0, 1, 0};  // on a wall the tongue flicks upward
+    Vec3 mouth = p_.pos + Vec3{0, 0.5f, 0};
+    Vec3 grab = p_.pos + Vec3{0, formStats(p_.form).height * 0.5f, 0};
+    auto inCone = [&](const Vec3& at) {
+        Vec3 d = at - mouth;
+        float l = length(d);
+        return l < range && l > 0.01f && dot(d / l, f) > 0.8f;
+    };
+    int caught = 0;
+    Vec3 tip = mouth + f * range;
+    for (size_t i = 0; i < world_.motes.size(); ++i)
+        if (!save_.motes[region_][i] && inCone(world_.motes[i])) { tip = world_.motes[i]; world_.motes[i] = grab; ++caught; }
+    for (size_t i = 0; i < world_.food.size(); ++i)
+        if (!foodTaken_[i] && inCone(world_.food[i])) { tip = world_.food[i]; world_.food[i] = grab; ++caught; }
+    if (!caught) {
+        Enemy* best = nullptr;
+        float bd = range;
+        for (Enemy& e : enemies_) {
+            if (!e.alive || !inCone(e.pos + Vec3{0, 0.5f, 0})) continue;
+            float d = length(e.pos - p_.pos);
+            if (d < bd) { bd = d; best = &e; }
+        }
+        if (best) {
+            tip = best->pos + Vec3{0, 0.5f, 0};
+            damageEnemy(*best, 1.f * stageMul(save_, FORM_CLINGTAIL, 0.25f), Element::Earth, p_.pos);
+            ++caught;
+        }
+    }
+    for (int i = 0; i <= 10; ++i)  // the tongue itself, drawn as a line of sparks
+        burst(lerp(mouth, tip, i / 10.f), {1.0f, 0.5f, 0.55f}, 1, 0.2f, 0.15f, 0.25f);
+    synth_.play(Sfx::Spit);
+    return caught;
 }
 
 void Game::quakeSlam() {

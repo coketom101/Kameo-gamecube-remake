@@ -146,6 +146,7 @@ struct SaveData {
     std::vector<int> tempers;      // per thornling: Temper
     int region = REGION_GLADE;
     bool cavernWall = false;  // Crystal Caverns side gallery opened
+    bool cavernIce = false;   // Crystal Caverns north-east grotto thawed
     bool obsidianBroken = false, cavernHeartstone = false, golemDefeated = false;
     int heartstonesHome = 0;  // Heartstones the Great Tree has already celebrated
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
@@ -218,6 +219,7 @@ private:
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
+    int tongueSnap();
     void updateBoss(float dt);
     void updateCompanions(float dt);
     void spawnCompanions();

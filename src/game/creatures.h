@@ -10,7 +10,7 @@ namespace k64 {
 enum class Element { Magic, Fire, Water, Earth, Plant, Air, Light, Ice, Storm };
 
 // Playable forms currently implemented. Order matters for the save format.
-enum Form : int { FORM_HEROINE = 0, FORM_STONEHORN, FORM_EMBERCLAW, FORM_TIDEFIN, FORM_THORNROOT, FORM_GALECREST, FORM_MAGMABACK, FORM_COUNT };
+enum Form : int { FORM_HEROINE = 0, FORM_STONEHORN, FORM_EMBERCLAW, FORM_TIDEFIN, FORM_THORNROOT, FORM_GALECREST, FORM_MAGMABACK, FORM_CLINGTAIL, FORM_COUNT };
 
 struct FormStats {
     const char* name;
@@ -30,7 +30,7 @@ const FormStats& formStats(Form f);
 float elementMultiplier(Element attacker, Element defender);
 const char* elementName(Element e);
 
-// Full planned roster (12 creatures). `implemented` marks which are playable today.
+// Full planned roster (13 creatures). `implemented` marks which are playable today.
 struct RosterEntry {
     const char* name;
     Element element;
@@ -40,7 +40,7 @@ struct RosterEntry {
     const char* stages[3];
     bool implemented;
 };
-const std::array<RosterEntry, 12>& roster();
+const std::array<RosterEntry, 13>& roster();
 
 // Creature progression (XP -> level -> evolution stage).
 struct CreatureProgress {

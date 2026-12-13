@@ -19,6 +19,8 @@ const FormStats& formStats(Form f) {
          "Wing Slash", "Gust Jump"},
         {"Magmaback", Element::Fire, 2.6f, 4.8f, 14.f, 6.0f, 38.f, 1.0f, 2.2f, false, false, false, false, 0.f,
          "Hammer Fist", "Quake Slam"},
+        {"Clingtail", Element::Earth, 4.2f, 8.5f, 45.f, 9.0f, 28.f, 0.5f, 0.9f, false, false, false, true, 0.f,
+         "Tail Whip", "Tongue Snap"},
     };
     return kStats[f];
 }
@@ -47,8 +49,8 @@ const char* elementName(Element e) {
     return "?";
 }
 
-const std::array<RosterEntry, 12>& roster() {
-    static const std::array<RosterEntry, 12> r = {{
+const std::array<RosterEntry, 13>& roster() {
+    static const std::array<RosterEntry, 13> r = {{
         {"Emberclaw", Element::Fire, "Fast melee predator, flame breath", "Pounce jump, sprint", "Melts ice, burns brambles",
          {"Emberkit", "Emberclaw", "Infernoclaw"}, true},
         {"Magmaback", Element::Fire, "Armoured volcanic tank", "Walks on cooled lava crust", "Shatters obsidian barriers",
@@ -67,6 +69,8 @@ const std::array<RosterEntry, 12>& roster() {
          {"Sproutling", "Thornroot", "Elderroot"}, true},
         {"Burrowfang", Element::Earth, "Ambush digger", "Tunnels under walls", "Dig spots, buried switches",
          {"Diglet", "Burrowfang", "Quakefang"}, false},
+        {"Clingtail", Element::Earth, "Nimble climber, tongue snap", "Scales mossy walls", "Reaches high alcoves, snatches items",
+         {"Stickling", "Clingtail", "Cragclinger"}, true},
         {"Stormtail", Element::Storm, "Lightning dasher", "Chain-dash between rods", "Powers machinery",
          {"Zapkit", "Stormtail", "Tempesttail"}, false},
         {"Galecrest", Element::Air, "Wind manipulator", "Long glide, gust jump", "Turns windmills, clears fog",

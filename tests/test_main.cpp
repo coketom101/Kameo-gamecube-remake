@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 12 && implemented == 6);
+    CHECK(roster().size() == 13 && implemented == 7);
     return ok;
 }
 
@@ -1123,6 +1123,46 @@ TEST(companion_orders_follow_attack_hold) {
         s.run(240);
         CHECK(length(s.g.companions()[0].pos - s.g.player().pos) < 4.f);
     }
+    return ok;
+}
+
+TEST(clingtail_moss_climb_tongue_and_grotto) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.enterRegion(REGION_CAVERNS, 0);
+    auto forward = [](InputState& in, int) { in.moveY = 1; };
+    // Fenna can't grip the moss on the pillar's east face.
+    s.place(28.f, 23.f, kPi / 2);
+    s.run(90, forward);
+    CHECK(s.g.player().state != PState::Climb);
+    CHECK(s.g.lastMessage().find("moss") != std::string::npos);
+    // Clingtail scales it, clambers over the top and picks up the mote there.
+    s.g.save().unlocked[FORM_CLINGTAIL] = true;
+    s.place(28.f, 23.f, kPi / 2);
+    CHECK(s.g.transformTo(FORM_CLINGTAIL));
+    bool climbed = false;
+    float topY = 0;
+    s.run(420, [&](InputState& in, int) {
+        in.moveY = 1;
+        climbed |= s.g.player().state == PState::Climb;
+        topY = std::max(topY, s.g.player().pos.y);
+    });
+    CHECK(climbed);
+    CHECK(topY > 6.9f);
+    CHECK(s.g.save().motes[REGION_CAVERNS][9]);
+    // Tongue Snap pulls in a glowgrub from 5 m away.
+    s.place(24.f, 9.f, 0);
+    s.run(10, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.foodTaken()[0]);
+    // The grotto's ice melts under Emberclaw's breath and is remembered for the caverns only.
+    s.g.transformTo(FORM_HEROINE);
+    s.g.save().unlocked[FORM_EMBERCLAW] = true;
+    s.place(39.f, 28.6f, kPi);
+    CHECK(s.g.transformTo(FORM_EMBERCLAW));
+    s.run(300, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(s.g.save().cavernIce);
+    CHECK(!s.g.save().iceMelted);
     return ok;
 }
 

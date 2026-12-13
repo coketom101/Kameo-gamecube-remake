@@ -83,7 +83,7 @@ void Game::enterRegion(int region, int arrival) {
     for (Box& b : world_.boxes) {
         bool broken = region == REGION_CAVERNS ? save_.cavernWall : save_.wallBroken;
         if (b.kind == BoxKind::Cracked && broken) b.alive = false;
-        if (b.kind == BoxKind::Ice && save_.iceMelted) b.alive = false;
+        if (b.kind == BoxKind::Ice && (region == REGION_CAVERNS ? save_.cavernIce : save_.iceMelted)) b.alive = false;
         if (b.kind == BoxKind::Obsidian && save_.obsidianBroken) b.alive = false;
         if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
     }
@@ -403,6 +403,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
                 const char* hint = c.creature == FORM_STONEHORN ? "Its Boulder Charge (K) smashes cracked rock."
                                    : c.creature == FORM_EMBERCLAW ? "Hold K to breathe fire and melt ice."
                                    : c.creature == FORM_MAGMABACK ? "Its Quake Slam (K) shatters obsidian."
+                                   : c.creature == FORM_CLINGTAIL ? "It scales mossy walls, and its Tongue Snap (K) grabs things from afar."
                                                                   : "Tidefin swims fast. Hold K in deep water to dive.";
                 showMessage(std::string("You rescued ") + formStats(c.creature).name + "! Hold Q to transform. " + hint, 6.f);
                 autosave();
@@ -419,7 +420,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
                 if (particles_.size() < 500) burst(cl, {0.8f, 0.9f, 1}, 1, 2.f, 0.6f, 0.6f);
                 if (b.hp <= 0) {
                     b.alive = false;
-                    save_.iceMelted = true;
+                    (region_ == REGION_CAVERNS ? save_.cavernIce : save_.iceMelted) = true;
                     showMessage("The ice barrier melts away!");
                     burst((b.mn + b.mx) * 0.5f, {0.7f, 0.9f, 1}, 40, 5.f, 0.8f, 1.2f);
                     autosave();
@@ -633,7 +634,7 @@ bool Game::saveToSlot(int slot) const {
     f << "\nfood=" << save_.food << "\ntempers=";
     for (size_t i = 0; i < save_.tempers.size(); ++i) f << save_.tempers[i] << (i + 1 < save_.tempers.size() ? "," : "");
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
-    f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\nobsidian=" << save_.obsidianBroken
+    f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\ncavernice=" << save_.cavernIce << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
@@ -675,6 +676,7 @@ bool Game::loadFromSlot(int slot) {
                 }
             } else if (k == "region") savedRegion = std::stoi(v);
             else if (k == "cavernwall") save_.cavernWall = v == "1";
+            else if (k == "cavernice") save_.cavernIce = v == "1";
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
             else if (k == "food") save_.food = std::clamp(std::stoi(v), 0, kMaxFood);
             else if (k == "tempers") {
@@ -803,7 +805,7 @@ std::string Game::runCommand(const std::string& cmd) {
         fillSlots();
         return "all creatures unlocked";
     }
-    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-6"; }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-7"; }
     if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
     if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
     if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }

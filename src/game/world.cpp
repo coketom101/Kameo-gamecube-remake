@@ -311,6 +311,11 @@ void World::buildHub() {
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
     food = {{-18, terrainHeight(-18, -4) + 0.3f, -4}, {12, terrainHeight(12, 16) + 0.3f, 16}};
+    // Mossback Spire: a rock lookout whose east face only Clingtail can scale.
+    addRockBox({-20, -1, 13}, {-14, 9, 19});
+    addRockBox({-14, -1, 14}, {-13.6f, 9, 18}, BoxKind::Moss);
+    motes.push_back({-17, 9.8f, 16});
+    food.push_back({-18.5f, 9.3f, 14.5f});
 }
 
 void World::buildCaverns() {
@@ -325,6 +330,14 @@ void World::buildCaverns() {
     addRockBox({-22, -1, -18}, {-16, 5.6f, -12}, BoxKind::Ledge);
     addRockBox({-2, -1, 10}, {4, 9, 16});
     addRockBox({20, -1, 20}, {26, 7, 26});
+    addRockBox({26, -1, 21}, {26.4f, 7, 25}, BoxKind::Moss);  // Clingtail can scale it
+    // North-east grotto sealed with ice (Emberclaw). Clingtail is caged inside.
+    addRockBox({30, -1, 30}, {32, 8, 46});
+    addRockBox({46, -1, 30}, {48, 8, 46});
+    addRockBox({30, -1, 46}, {48, 8, 48});
+    addRockBox({32, -1, 30}, {37, 8, 32});
+    addRockBox({37, -1, 30}, {41, 7.5f, 32}, BoxKind::Ice);
+    addRockBox({41, -1, 30}, {46, 8, 32});
     // South-east side gallery sealed by cracked rock (Stonehorn). Magmaback is caged inside.
     addRockBox({28, -1, -16}, {36, 8, -14});
     addRockBox({36, -1, -16}, {40, 7.5f, -14}, BoxKind::Cracked);
@@ -333,7 +346,8 @@ void World::buildCaverns() {
     addRockBox({46, -1, -36}, {48, 8, -16});
     addRockBox({28, -1, -38}, {48, 8, -36});
     cageMagmaback = {38, terrainHeight(38, -27), -27};
-    cageSpots = {{cageMagmaback, 6 /* FORM_MAGMABACK */}};
+    cageClingtail = {39, terrainHeight(39, 39), 39};
+    cageSpots = {{cageMagmaback, 6 /* FORM_MAGMABACK */}, {cageClingtail, 7 /* FORM_CLINGTAIL */}};
     // North-west Heartstone chamber sealed by an obsidian barrier (only a Quake Slam breaks it).
     addRockBox({-48, -1, -30}, {-40, 9, -28});
     addRockBox({-40, -1, -30}, {-36, 8.5f, -28}, BoxKind::Obsidian);
@@ -360,13 +374,13 @@ void World::buildCaverns() {
     auto onGround = [&](float x, float z, float lift = 0.8f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
     food = {onGround(24, 4, 0.3f), onGround(-8, 4, 0.3f), onGround(38, -30, 0.3f), onGround(-24, -8, 0.3f)};
     motes = {onGround(30, -2), onGround(20, -2), onGround(5, -2), {13, 3.2f, -11}, {-3, 4.8f, -13}, {-19, 6.4f, -15},
-             {1, 9.8f, 13}, onGround(32, -30), {-30, -2.0f, 20}};
+             {1, 9.8f, 13}, onGround(32, -30), {-30, -2.0f, 20}, {23, 7.8f, 23}, onGround(43, 42)};
     enemySpawns = {onGround(10, 6, 0), onGround(-12, -6, 0), onGround(-20, 30, 0)};
 }
 
 void World::buildBoxMeshes() {
     // Meshes for static boxes / destructibles
-    rocks_.clear(); ledges_.clear(); vines_.clear();
+    rocks_.clear(); ledges_.clear(); vines_.clear(); moss_.clear();
     destructibleMeshes_.clear();
     for (size_t i = 0; i < boxes.size(); ++i) {
         Box& b = boxes[i];
@@ -379,6 +393,7 @@ void World::buildBoxMeshes() {
             case BoxKind::Solid: p.color = {0.95f, 0.9f, 0.85f}; addBox(rocks_, h, p); break;
             case BoxKind::Ledge: p.color = {0.75f, 0.6f, 0.45f}; addBox(ledges_, h, p); break;
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
+            case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
             case BoxKind::Ice:
             case BoxKind::Obsidian:
             case BoxKind::GrownVine:
@@ -396,6 +411,7 @@ void World::buildBoxMeshes() {
     bakeLighting(rocks_, kSun, kSunCol, kAmb);
     bakeLighting(ledges_, kSun, kSunCol, kAmb);
     bakeLighting(vines_, kSun, kSunCol, kAmb);
+    bakeLighting(moss_, kSun, kSunCol, kAmb);
 }
 
 void World::gladeSpots() {
@@ -618,7 +634,7 @@ float World::cameraRay(const Vec3& from, const Vec3& dir, float maxDist) const {
         Vec3 p = from + dir * t;
         if (p.y < terrainHeight(p.x, p.z) + 0.4f) return std::max(0.8f, t - 0.5f);
         for (const Box& b : boxes) {
-            if (!b.alive || isVine(b.kind)) continue;
+            if (!b.alive || isVine(b.kind) || b.kind == BoxKind::Moss) continue;
             if (b.mx.x - b.mn.x < 1.0f) continue;  // ignore thin tree trunks
             if (p.x > b.mn.x - 0.2f && p.x < b.mx.x + 0.2f && p.y > b.mn.y - 0.2f && p.y < b.mx.y + 0.2f &&
                 p.z > b.mn.z - 0.2f && p.z < b.mx.z + 0.2f)
@@ -724,6 +740,9 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
     v.tex = tex.get(TEX_VINE);
     v.alphaTest = true;
     r.draw(vines_, v);
+    DrawParams mo;
+    mo.tex = tex.get(TEX_MOSS);
+    r.draw(moss_, mo);
     DrawParams g;
     g.tex = tex.get(TEX_LEAVES);
     g.alphaTest = true;

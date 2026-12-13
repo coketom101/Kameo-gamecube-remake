@@ -296,6 +296,50 @@ void buildMagmaback(Model& m) {
                     col(i % 2 ? seam : rock * 0.6f, T(-0.45f + 0.3f * i, 0, 0.1f * (i % 2)) * Mat4::rotateZ(0.25f * (i - 1.5f))));
 }
 
+// ---------------- Clingtail (moss gecko climber, original design) ----------------
+// A low, flat-bodied cave gecko: mottled moss-green hide, amber toe pads,
+// a curled tail and a leafy frill that grows with each evolution stage.
+enum { C_BODY, C_HEAD, C_LEG_FL, C_LEG_FR, C_LEG_BL, C_LEG_BR, C_TAIL, C_FRILL1, C_FRILL2 };
+void buildClingtail(Model& m) {
+    const Vec3 hide{0.42f, 0.58f, 0.36f}, belly{0.78f, 0.8f, 0.55f}, pad{1.0f, 0.65f, 0.2f}, eye{0.95f, 0.85f, 0.2f};
+    addPart(m, {0, 0.32f, 0}, -1);
+    addPart(m, {0, 0.06f, -0.62f}, C_BODY);
+    addPart(m, {-0.3f, -0.02f, -0.3f}, C_BODY);
+    addPart(m, {0.3f, -0.02f, -0.3f}, C_BODY);
+    addPart(m, {-0.3f, -0.02f, 0.3f}, C_BODY);
+    addPart(m, {0.3f, -0.02f, 0.3f}, C_BODY);
+    addPart(m, {0, 0.02f, 0.5f}, C_BODY);
+    addPart(m, {0, 0.2f, 0.0f}, C_BODY, 1);
+    addPart(m, {0, 0.12f, -0.1f}, C_HEAD, 2);
+    Mesh& b = m.parts[C_BODY].mesh;
+    addSphere(b, 0.42f, 8, 5, col(hide, S(0.75f, 0.42f, 1.3f)));
+    addSphere(b, 0.3f, 6, 4, col(belly, T(0, -0.08f, 0) * S(0.8f, 0.3f, 1.2f)));
+    for (int i = 0; i < 4; ++i)  // darker mottling along the back
+        addSphere(b, 0.09f, 4, 3, col(hide * 0.65f, T(i % 2 ? 0.12f : -0.12f, 0.15f, -0.3f + 0.2f * i) * S(1, 0.4f, 1)));
+    Mesh& h = m.parts[C_HEAD].mesh;
+    addSphere(h, 0.26f, 7, 5, col(hide * 1.08f, S(1.0f, 0.6f, 1.15f)));
+    addSphere(h, 0.09f, 5, 4, col(eye, T(-0.17f, 0.1f, -0.05f)));
+    addSphere(h, 0.09f, 5, 4, col(eye, T(0.17f, 0.1f, -0.05f)));
+    addSphere(h, 0.04f, 4, 3, col({0.08f, 0.08f, 0.1f}, T(-0.2f, 0.12f, -0.11f)));
+    addSphere(h, 0.04f, 4, 3, col({0.08f, 0.08f, 0.1f}, T(0.2f, 0.12f, -0.11f)));
+    for (int i = 0; i < 4; ++i) {
+        float sx = (i % 2) ? 1.f : -1.f;
+        Mesh& leg = m.parts[C_LEG_FL + i].mesh;
+        addCylinder(leg, 0.07f, 0.06f, 0.32f, 5, col(hide, Mat4::rotateZ(sx * -1.9f)));
+        addSphere(leg, 0.1f, 5, 3, col(pad, T(sx * 0.3f, -0.12f, 0) * S(1, 0.4f, 1)));  // sticky toe pad
+    }
+    Mesh& tl = m.parts[C_TAIL].mesh;
+    for (int i = 0; i < 5; ++i) {  // tapering tail that curls up at the tip
+        float k = i / 4.f;
+        addSphere(tl, 0.16f * (1.f - 0.7f * k), 5, 4, col(i % 2 ? hide : hide * 0.75f, T(0, 0.1f * k * k * 3.f, 0.22f * i)));
+    }
+    for (int i = 0; i < 3; ++i)  // stage 1: a ridge of leafy frills down the back
+        addFin(m.parts[C_FRILL1].mesh, {0, 0, -0.3f + 0.3f * i}, {0, 0.22f, -0.2f + 0.3f * i}, {0, 0, -0.1f + 0.3f * i},
+               col({0.55f, 0.85f, 0.35f}));
+    addFin(m.parts[C_FRILL2].mesh, {-0.15f, 0, 0}, {-0.45f, 0.25f, 0.15f}, {-0.1f, 0.05f, 0.2f}, col({0.85f, 0.7f, 0.3f}));
+    addFin(m.parts[C_FRILL2].mesh, {0.15f, 0, 0}, {0.45f, 0.25f, 0.15f}, {0.1f, 0.05f, 0.2f}, col({0.85f, 0.7f, 0.3f}));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -313,11 +357,12 @@ void ModelBank::build() {
     buildThornroot(models_[MDL_THORNROOT]);
     buildGalecrest(models_[MDL_GALECREST]);
     buildMagmaback(models_[MDL_MAGMABACK]);
+    buildClingtail(models_[MDL_CLINGTAIL]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail"};
     return kNames[id];
 }
 
@@ -385,8 +430,7 @@ void ModelBank::drawImported(Rasterizer& r, ModelId id, const Mat4& root, const 
     const ImportedModel& m = *overrides_[id];
     float t;
     int clip = pickClip(m, a, t);
-    bool creature = id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN || id == MDL_THORNROOT ||
-                    id == MDL_GALECREST || id == MDL_MAGMABACK;
+    bool creature = isCreatureModel(id);
     float s = creature ? 0.8f + 0.2f * a.stage : 1.f;
     DrawParams dp;
     dp.dynamicLight = true;
@@ -556,6 +600,24 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             if (a.attackT >= 0) local[M_ARM_R] = Mat4::rotateX(-1.8f * std::sin(a.attackT * kPi));
             break;
         }
+        case MDL_CLINGTAIL: {
+            // skittering diagonal gait; on a wall the root pitches up so the belly hugs it
+            bool wall = a.mode == AnimMode::Climb;
+            float amt = (a.mode == AnimMode::Ground || wall) ? 0.8f * std::max(sp, wall ? 0.4f : 0.f) : 0.2f;
+            float sw = std::sin(cyc * 0.9f) * amt;
+            local[C_LEG_FL] = local[C_LEG_BR] = Mat4::rotateY(sw);
+            local[C_LEG_FR] = local[C_LEG_BL] = Mat4::rotateY(-sw);
+            local[C_TAIL] = Mat4::rotateY(std::sin(cyc * 0.45f) * 0.35f * (0.3f + sp)) * Mat4::rotateX(wall ? 0.4f : 0.f);
+            local[C_HEAD] = Mat4::rotateY(std::sin(t * 1.3f) * 0.2f);
+            rootRoll = std::sin(cyc * 0.9f) * 0.08f * sp;
+            if (wall) {
+                rootPitch = kPi / 2;  // nose up, belly against the wall (model forward is -Z)
+                rootOffset = {0, 0.6f, -0.3f};
+            }
+            if (a.attackT >= 0) local[C_TAIL] = Mat4::rotateY(2.2f * std::sin(a.attackT * kPi));
+            if (a.specialT >= 0) local[C_HEAD] = Mat4::rotateX(-0.35f * std::sin(a.specialT * kPi));
+            break;
+        }
         case MDL_MOTE: case MDL_HEARTSTONE:
             local[0] = Mat4::rotateY(t * 2.5f);
             rootOffset.y = std::sin(t * 3.f) * 0.12f;
@@ -564,7 +626,7 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
     }
 
     // Evolution stage visibly scales the creature.
-    bool creature = id == MDL_STONEHORN || id == MDL_EMBERCLAW || id == MDL_TIDEFIN || id == MDL_THORNROOT || id == MDL_GALECREST || id == MDL_MAGMABACK;
+    bool creature = isCreatureModel(id);
     float stageScale = creature ? 0.8f + 0.2f * a.stage : 1.f;
     Mat4 base = root * Mat4::translate(rootOffset) * Mat4::scale({stageScale, stageScale, stageScale}) *
                 Mat4::rotateX(rootPitch) * Mat4::rotateZ(rootRoll);
@@ -582,7 +644,7 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
         bool thin = (id == MDL_FENNA && (i == F_WING_L || i == F_WING_R)) ||
                     (id == MDL_TIDEFIN && i != T_BODY && i != T_HEAD) || (id == MDL_EMBERCLAW && i == E_MANE2) ||
                     (id == MDL_GALECREST && (i == G_WING_L || i == G_WING_R || i == G_TAIL || i == G_CREST || i == G_TAIL2)) ||
-                    (id == MDL_THORNROOT && i == R_BLOOM);
+                    (id == MDL_THORNROOT && i == R_BLOOM) || (id == MDL_CLINGTAIL && (i == C_FRILL1 || i == C_FRILL2));
         dp.cull = !thin;
         dp.blend = (id == MDL_FENNA && thin) ? Blend::Alpha : Blend::Opaque;
         dp.depthWrite = dp.blend == Blend::Opaque;

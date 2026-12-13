@@ -8,7 +8,8 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss };
+// Moss: a thin climbable face that only Clingtail can grip.
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
 struct Box {
@@ -65,7 +66,7 @@ public:
     Vec3 playerSpawn;
     Vec3 cageStonehorn, cageEmberclaw, cageTidefin, heartstone, bossPos;
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
-    Vec3 cageMagmaback, golemPos;
+    Vec3 cageMagmaback, cageClingtail, golemPos;
     std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
     std::vector<Portal> portals;
@@ -102,7 +103,7 @@ private:
     float waterLevel_ = 0.f;
 
     Mesh terrainGrass_, terrainPath_, terrainSand_;
-    Mesh rocks_, trunks_, canopies_, water_, mountains_, vines_, ledges_, grassTufts_, crystalMesh_, bigTree_, bigCanopy_;
+    Mesh rocks_, trunks_, canopies_, water_, mountains_, vines_, moss_, ledges_, grassTufts_, crystalMesh_, bigTree_, bigCanopy_;
     float waterX0_ = 20, waterX1_ = 64, waterZ0_ = -14, waterZ1_ = 34;
     std::vector<Mesh> destructibleMeshes_;
 };
