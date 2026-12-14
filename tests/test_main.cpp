@@ -985,6 +985,7 @@ TEST(blender_models_ship_complete) {
     int glowing = 0;
     for (const char* n : names) {
         std::string path = std::string(K64_SOURCE_DIR) + "/assets/models/" + n + ".glb";
+        if (!std::filesystem::exists(path)) path = std::string("assets/models/") + n + ".glb";  // CI runs from a copy
         ImportedModel m;
         std::string err;
         bool loaded = loadModel(path, m, &err);
