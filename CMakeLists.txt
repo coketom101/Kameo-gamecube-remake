@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Kameo64Reconstruction VERSION 0.1.0 LANGUAGES C CXX)
+project(Shapebloom VERSION 0.18.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -40,6 +40,7 @@ add_library(k64core STATIC
     src/game/gloomeel.cpp
 )
 target_include_directories(k64core PUBLIC src)
+target_compile_definitions(k64core PUBLIC K64_VERSION="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 # Vendored single-header libraries (cgltf: MIT, stb_image: MIT/public domain). See third_party/README.md.
 target_include_directories(k64core PRIVATE third_party)
 if(NOT MSVC)
@@ -74,12 +75,12 @@ if(K64_BUILD_GAME)
     FetchContent_MakeAvailable(SDL3)
   endif()
 
-  add_executable(kameo64 WIN32 src/platform/main_sdl.cpp)
-  target_link_libraries(kameo64 PRIVATE k64core SDL3::SDL3)
+  add_executable(shapebloom WIN32 src/platform/main_sdl.cpp)
+  target_link_libraries(shapebloom PRIVATE k64core SDL3::SDL3)
   if(MINGW)
-    target_link_options(kameo64 PRIVATE -static -static-libgcc -static-libstdc++)
+    target_link_options(shapebloom PRIVATE -static -static-libgcc -static-libstdc++)
   endif()
-  install(TARGETS kameo64 RUNTIME DESTINATION .)
+  install(TARGETS shapebloom RUNTIME DESTINATION .)
   install(FILES README.md BUILD.md KNOWN_ISSUES.md DESTINATION .)
 endif()
 

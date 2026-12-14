@@ -3,6 +3,7 @@
 #include <SDL3/SDL_main.h>
 
 #include <cstring>
+#include <filesystem>
 #include <string>
 
 #include "core/log.h"
@@ -54,15 +55,27 @@ void ensureTexture(App& a, int w, int h) {
 int main(int argc, char** argv) {
     App app;
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Kameo 64", SDL_GetError(), nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Shapebloom", SDL_GetError(), nullptr);
         return 1;
     }
-    char* pref = SDL_GetPrefPath("KameoReconstruction", "Kameo64");
+    char* pref = SDL_GetPrefPath("Shapebloom", "Shapebloom");
     app.prefPath = pref ? pref : "./";
     SDL_free(pref);
-    logInit(app.prefPath + "kameo64.log", app.prefPath + "crash.log");
+    // Builds before 0.18 used the working title's data folder; bring saves and settings across once.
+    int migrated = 0;
+    if (pref) {
+        std::error_code ec;
+        std::filesystem::path now(app.prefPath), old = now.parent_path().parent_path().parent_path() / "KameoReconstruction" / "Kameo64";
+        if (std::filesystem::is_directory(old, ec) && !std::filesystem::exists(now / "save0.sav", ec))
+            for (const auto& e : std::filesystem::directory_iterator(old, ec))
+                if (e.is_regular_file(ec) && e.path().extension() != ".log" &&
+                    std::filesystem::copy_file(e.path(), now / e.path().filename(), std::filesystem::copy_options::skip_existing, ec))
+                    ++migrated;
+    }
+    logInit(app.prefPath + "shapebloom.log", app.prefPath + "crash.log");
     installCrashHandler();
-    logf("Kameo 64: Recompiled & Restored (fan reconstruction) starting");
+    logf("Shapebloom %s (fan-made homage) starting", K64_VERSION);
+    if (migrated) logf("copied %d files from the old Kameo64 data folder", migrated);
     logf("data folder: %s", app.prefPath.c_str());
 
     Settings settings;
@@ -77,7 +90,7 @@ int main(int argc, char** argv) {
         if (!std::strcmp(argv[i], "--fullscreen")) settings.fullscreen = true;
     }
 
-    app.window = SDL_CreateWindow("Kameo 64: Recompiled & Restored (fan reconstruction)", settings.windowWidth,
+    app.window = SDL_CreateWindow("Shapebloom (fan-made homage)", settings.windowWidth,
                                   settings.windowHeight, SDL_WINDOW_RESIZABLE | (settings.fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
     if (!app.window) {
         logf("window failed: %s", SDL_GetError());

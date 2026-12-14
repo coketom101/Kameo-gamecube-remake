@@ -1,11 +1,13 @@
-# Kameo 64: Recompiled & Restored (fan reconstruction)
+# Shapebloom: Fenna and the Great Tree
+
+_Working title until 0.18 was "Kameo 64: Recompiled & Restored". Thomas approved the rename on 2026-12-14 so the game carries an original name._
 
 A non-commercial fan homage that imagines the creature-transformation adventure Rare was developing around 1999 to 2002. It is built as a native PC game, styled after the GameCube era, with an optional N64-style "retro" look.
 
 **Important:**
 - This project contains **no** original Rare or Microsoft code, data, art, audio or characters. No N64 or GameCube build of Kameo is publicly available, so nothing is recompiled. See HISTORICAL_EVIDENCE.md.
 - The heroine (Fenna), all creatures, the world, the story, the textures, the models, the sound and the music are **original** work for this project. Only publicly documented *game mechanics* (capturing, evolving, companions, transformation) inform the design.
-- Not affiliated with or endorsed by Rare or Microsoft. A public release should use an original title.
+- Not affiliated with or endorsed by Rare or Microsoft.
 
 ## Status (prototype 0.1)
 Playable today, built and tested headless:

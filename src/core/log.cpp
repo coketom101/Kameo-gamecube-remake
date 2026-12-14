@@ -18,7 +18,7 @@ constexpr size_t kTailMax = 64;
 void writeCrash(const char* reason) {
     FILE* f = std::fopen(gCrashPath.c_str(), "w");
     if (!f) return;
-    std::fprintf(f, "Kameo 64 reconstruction crashed: %s\n", reason);
+    std::fprintf(f, "Shapebloom crashed: %s\n", reason);
     std::time_t t = std::time(nullptr);
     std::fprintf(f, "Time: %s\nRecent log:\n", std::ctime(&t));
     for (const auto& l : gTail) std::fprintf(f, "  %s\n", l.c_str());

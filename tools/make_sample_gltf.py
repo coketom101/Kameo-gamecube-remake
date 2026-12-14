@@ -108,7 +108,7 @@ def build():
 
     png = png_rgba(64, 64, texture)
     return {
-        "asset": {"version": "2.0", "generator": "kameo-reconstruction make_sample_gltf.py"},
+        "asset": {"version": "2.0", "generator": "shapebloom make_sample_gltf.py"},
         "scene": 0,
         "scenes": [{"nodes": [0, 1]}],
         "nodes": [

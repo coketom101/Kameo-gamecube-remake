@@ -447,9 +447,9 @@ void Game::renderTitle(Rasterizer& r) {
     int sc = uiScale(r, false);
     int big = sc * 3;
     r.fillRect(0, 0, r.width(), 70 * sc, {0.05f, 0.05f, 0.2f}, 0.35f);
-    centerText(r, 14 * sc, "KAMEO 64", kGold, big);
-    centerText(r, 40 * sc, "RECOMPILED & RESTORED", kWhite, sc);
-    centerText(r, 52 * sc, "FAN RECONSTRUCTION - PROTOTYPE 0.1", kDim, sc);
+    centerText(r, 14 * sc, "SHAPEBLOOM", kGold, big);
+    centerText(r, 40 * sc, "FENNA AND THE GREAT TREE", kWhite, sc);
+    centerText(r, 52 * sc, std::string("FAN-MADE HOMAGE - PROTOTYPE ") + K64_VERSION, kDim, sc);
     std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
     const char* items[] = {"New Game", "Continue", "Settings", "Quit"};
     int y = r.height() / 2 + 4 * sc;
@@ -457,7 +457,8 @@ void Game::renderTitle(Rasterizer& r) {
         bool sel = i == menuIndex_;
         centerText(r, y + i * 11 * sc, (sel ? "> " : "  ") + std::string(items[i]) + (sel ? " <" : "  "), sel ? kGold : kWhite, sc);
     }
-    centerText(r, r.height() - 12 * sc, "Not affiliated with Rare or Microsoft. All assets original.", kDim, sc);
+    centerText(r, r.height() - 22 * sc, "Not affiliated with Rare or Microsoft.", kDim, sc);
+    centerText(r, r.height() - 12 * sc, "All characters and assets are original.", kDim, sc);
     if (messageT_ > 0 && message_ == "No save found.") centerText(r, y - 12 * sc, message_, {1, 0.5f, 0.5f}, sc);
 }
 

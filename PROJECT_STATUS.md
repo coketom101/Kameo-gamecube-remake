@@ -111,8 +111,8 @@ Verified by `k64_tests`, 61/61 passing on Linux.
 - Screenshots reviewed: hub arrival, keeper, east gate, caverns (GameCube and N64 Retro looks), Magmaback, 7-slot wheel, model-checker preview of the sample
 
 ## Built
-- Linux `kameo64`: launched under Xvfb, initialised and ran until stopped. No interactive play-test was possible in this environment.
-- Windows `kameo64.exe`: cross-compiled with MinGW, statically linked PE32+ GUI binary. **Not run**: Wine in the build container crashes on startup, so the Windows build is unverified at runtime.
+- Linux `shapebloom`: launched under Xvfb, initialised and ran until stopped. No interactive play-test was possible in this environment.
+- Windows `shapebloom.exe`: cross-compiled with MinGW, statically linked PE32+ GUI binary. **Not run**: Wine in the build container crashes on startup, so the Windows build is unverified at runtime.
 
 ## Not yet built
 - Map screen

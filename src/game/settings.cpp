@@ -74,7 +74,7 @@ bool Settings::load(const std::string& path) {
 bool Settings::save(const std::string& path) const {
     std::ofstream f(path);
     if (!f) return false;
-    f << "# Kameo 64 reconstruction settings\n[video]\n";
+    f << "# Shapebloom settings\n[video]\n";
     f << "presentation=" << presentation << "\nbloom=" << bloom << "\nenhanced_width=" << enhancedWidth << "\nenhanced_height=" << enhancedHeight
       << "\ncrt=" << crt << "\ndither=" << dither << "\nthree_point_filter=" << threePointFilter
       << "\nfps_cap=" << fpsCap << "\nfullscreen=" << fullscreen << "\nwindow_width=" << windowWidth

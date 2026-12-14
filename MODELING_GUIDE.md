@@ -10,9 +10,9 @@ The importer is in `src/render/modelimport.*`. These are all covered by tests: l
 2. Export with **File > Export > glTF 2.0**, format **glTF Binary (.glb)**.
 3. Name the file after the model it replaces (see the table below), for example `stonehorn.glb`.
 4. Check it: `k64_modelcheck stonehorn.glb --kind creature`. This prints its stats, checks the budget and writes `preview.bmp` with four views.
-5. Copy it into `assets/models/` next to `kameo64.exe`. Start the game, or open the console with the backtick key and type `reloadmodels`.
+5. Copy it into `assets/models/` next to `shapebloom.exe`. Start the game, or open the console with the backtick key and type `reloadmodels`.
 
-If a file fails to load, the game keeps the built-in model and writes the reason to `kameo64.log`.
+If a file fails to load, the game keeps the built-in model and writes the reason to `shapebloom.log`.
 
 ## 2. File names
 

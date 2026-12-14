@@ -9,6 +9,7 @@
     - wind, a vane on the Windward isle (Galecrest glides into the **Gale Spout** wind column to get there, then gusts it)
   - With all three lit, the **Sky Stair** of cloud-stone steps rises to the Crown and the **Sky Heartstone**, the eighth. It fills the empty hub pedestal.
 - Wind columns carry a gliding Galecrest, as well as Pyrowing.
+- **New name: Shapebloom: Fenna and the Great Tree.** "Kameo 64" was only the working title. Renamed so the game doesn't use Rare's trademark (Thomas approved). The exe is now `shapebloom.exe` and the data folder is `%APPDATA%\Shapebloom\Shapebloom\`; old saves are copied across on first start. The title screen shows the real version number.
 - 64 headless tests.
 
 ## 0.17.0 (2026-12-14)
