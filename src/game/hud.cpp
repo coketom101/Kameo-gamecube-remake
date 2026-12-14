@@ -4,6 +4,8 @@
 #include "core/log.h"
 #include "render/font.h"
 
+#include <sstream>
+
 namespace k64 {
 namespace {
 const Vec3 kGold{1.0f, 0.85f, 0.35f}, kWhite{1, 1, 1}, kDim{0.7f, 0.7f, 0.8f};
@@ -308,6 +310,8 @@ void Game::render(Rasterizer& r) {
         case Mode::Wheel: renderHud(r); renderWheel(r); break;
         case Mode::Capture: renderCapture(r); break;
         case Mode::BossIntro: renderBossIntro(r); break;
+        case Mode::Prologue: renderPrologue(r); break;
+        case Mode::Credits: renderCredits(r); break;
         case Mode::Complete: renderHud(r); renderPause(r); break;
         case Mode::Collection: renderHud(r); renderCollection(r); break;
         case Mode::Settings:
@@ -450,6 +454,7 @@ void Game::renderTitle(Rasterizer& r) {
     int big = sc * 3;
     r.fillRect(0, 0, r.width(), 70 * sc, {0.05f, 0.05f, 0.2f}, 0.35f);
     centerText(r, 14 * sc, "SHAPEBLOOM", kGold, big);
+    if (save_.thornwardenDefeated) centerText(r, 4 * sc, "* CLEARED *", kGold, sc);
     centerText(r, 40 * sc, "FENNA AND THE GREAT TREE", kWhite, sc);
     centerText(r, 52 * sc, std::string("FAN-MADE HOMAGE - PROTOTYPE ") + K64_VERSION, kDim, sc);
     std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
@@ -462,6 +467,71 @@ void Game::renderTitle(Rasterizer& r) {
     centerText(r, r.height() - 22 * sc, "Not affiliated with Rare or Microsoft.", kDim, sc);
     centerText(r, r.height() - 12 * sc, "All characters and assets are original.", kDim, sc);
     if (messageT_ > 0 && message_ == "No save found.") centerText(r, y - 12 * sc, message_, {1, 0.5f, 0.5f}, sc);
+}
+
+// Word-wrap a line of text to fit `width` pixels at scale sc.
+static std::vector<std::string> wrapText(const std::string& s, int width, int sc) {
+    std::vector<std::string> lines;
+    std::string line, word;
+    std::stringstream ss(s);
+    while (ss >> word) {
+        std::string trial = line.empty() ? word : line + " " + word;
+        if (textWidth(trial, sc) > width && !line.empty()) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = trial;
+        }
+    }
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
+const char* storyCardText(int i);
+
+void Game::renderPrologue(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    int bar = r.height() / 6;
+    r.fillRect(0, 0, r.width(), bar, {0, 0, 0}, 1.f);
+    r.fillRect(0, r.height() - bar, r.width(), bar, {0, 0, 0}, 1.f);
+    r.fillRect(0, bar, r.width(), r.height() - 2 * bar, {0.05f, 0.02f, 0.08f}, 0.55f);
+    float fade = std::min(1.f, std::min(storyT_ * 2.f, (6.f - storyT_) * 2.f));
+    Vec3 c = kWhite * std::max(0.f, fade);
+    std::vector<std::string> lines = wrapText(storyCardText(storyCard_), r.width() * 3 / 4, sc);
+    int y = r.height() / 2 - int(lines.size()) * 6 * sc;
+    for (size_t i = 0; i < lines.size(); ++i) centerText(r, y + int(i) * 12 * sc, lines[i], c, sc);
+    drawText(r, r.width() - textWidth("Next: Enter   Skip: Esc", sc) - 6 * sc, r.height() - bar / 2 - 3 * sc,
+             "Next: Enter   Skip: Esc", kDim, sc);
+}
+
+void Game::renderCredits(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    r.fillRect(0, 0, r.width(), r.height(), {0.03f, 0.02f, 0.06f}, 0.75f);
+    static const char* const kLines[] = {
+        "#SHAPEBLOOM", "Fenna and the Great Tree", "", "",
+        "#Project lead", "Thomas", "",
+        "#Design, code, models and music", "Claude (Anthropic), working with Thomas", "",
+        "#Engine", "Custom software rasteriser in C++20", "",
+        "#Libraries", "SDL3 (zlib licence)", "cgltf (MIT licence)", "",
+        "#Inspiration", "The creature-transformation adventures", "of the early 2000s", "",
+        "All characters, creatures, worlds, art,", "sound and music are original.", "",
+        "Not affiliated with or endorsed by", "Rare or Microsoft.", "", "",
+        "#Thank you for playing!",
+    };
+    int n = int(sizeof(kLines) / sizeof(kLines[0]));
+    int lineH = 11 * sc;
+    int y0 = r.height() - int(creditsT_ * 14.f * sc);
+    // Hold the last block in the middle of the screen once it scrolls up there.
+    int minY0 = r.height() / 2 - (n - 1) * lineH;
+    if (y0 < minY0) y0 = minY0;
+    for (int i = 0; i < n; ++i) {
+        int y = y0 + i * lineH;
+        if (y < -lineH || y > r.height()) continue;
+        const char* t = kLines[i];
+        if (t[0] == '#') centerText(r, y, t + 1, kGold, sc);
+        else centerText(r, y, t, kWhite, sc);
+    }
+    drawText(r, 6 * sc, r.height() - 10 * sc, "Back: Esc", kDim, sc);
 }
 
 void Game::renderPause(Rasterizer& r) {

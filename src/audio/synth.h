@@ -13,10 +13,15 @@ enum class Sfx {
     MenuSelect, Charge, Flame, Spit, Heartstone, Count
 };
 
+struct Tune;
+
 class Synth {
 public:
     void play(Sfx s);
-    void setMusic(int track);  // -1 off, 0 title, 1 glade
+    // -1 off, 0 title, 1 + region for each region's theme, kTrackBoss, kTrackEnding.
+    void setMusic(int track);
+    int music() const { return track_; }
+    static constexpr int kTrackBoss = 20, kTrackEnding = 21;
     void setVolumes(float master, float music, float sfx);
     // Render `frames` stereo float frames at `rate` Hz.
     void mix(float* out, int frames, int rate);
@@ -39,6 +44,7 @@ private:
     void add(Wave w, float f0, float f1, float dur, float vol, float delay = 0, float duty = 0.5f, bool music = false,
              float pan = 0);
     void scheduleMusic();
+    void scheduleTune(const Tune& t, float beat);
 
     std::mutex m_;
     std::vector<Voice> voices_;

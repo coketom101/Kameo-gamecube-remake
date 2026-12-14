@@ -193,7 +193,7 @@ struct Thornwarden {
                            kSpikeR = 1.8f;
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro, Prologue, Credits };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
 // steer the lantern bubble into the vortex's heart while the creature tugs it away.
@@ -254,6 +254,7 @@ struct SaveData {
     bool skyHeartstone = false;
     bool veilwingDefeated = false;
     bool thornwardenDefeated = false;
+    int hints = 0;  // tutorial hints already shown (bitmask)
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
@@ -287,6 +288,9 @@ public:
     Gloomeel& gloomeel() { return eel_; }
     Veilwing& veilwing() { return veil_; }
     Thornwarden& thornwarden() { return warden_; }
+    bool bossActive() const;
+    int storyCard() const { return storyCard_; }
+    void startCredits(Mode back);
     bool hitThornwarden(const Vec3& pt, float radius, Element el, float dmg);
     bool hitVeilwing(const Vec3& pt, float radius, Element el, float dmg);
     bool hitGloomeel(const Vec3& pt, float radius, Element el, float dmg);
@@ -331,7 +335,11 @@ public:
     std::vector<std::pair<std::string, std::string>> settingsRows() const;
     void adjustSetting(int row, int dir);
     std::string lastMessage() const { return message_; }
-    void setMode(Mode m) { mode_ = m; }
+    void setMode(Mode m) {
+        mode_ = m;
+        if (m == Mode::Title) menuIndex_ = 0;
+    }
+    float messageTime() const { return messageT_; }
     void setCameraYaw(float y) { camYaw_ = y; }
     float time() const { return time_; }
 
@@ -404,6 +412,14 @@ private:
     Gloomeel eel_;
     Veilwing veil_;
     Thornwarden warden_;
+    int storyCard_ = 0;
+    float storyT_ = 0, creditsT_ = 0;
+    Mode creditsReturn_ = Mode::Title;
+    void updatePrologue(float dt, const InputState& in);
+    void renderPrologue(Rasterizer& r);
+    void updateCredits(float dt, const InputState& in);
+    void renderCredits(Rasterizer& r);
+    void updateHints();
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);

@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <csignal>
 // Headless unit and gameplay tests. Run via `ctest` or directly.
 #include <cstdio>
 #include <filesystem>
@@ -35,6 +37,7 @@ struct Sim {
     Sim() {
         s.setDefaultKeys();
         s.bossIntros = false;  // scripted tests skip the face-off; boss_face_off_intro covers it
+        s.tutorialHints = false;  // tutorial_hints_show_once covers them
         g.saveDir = std::filesystem::temp_directory_path().string();
         g.init();
         g.startNewGame();
@@ -620,7 +623,7 @@ TEST(settings_menu_changes_values) {
     press(BTN_LEFT);
     CHECK(std::fabs(s.s.masterVolume - (v - 0.1f)) < 0.01f);
     // Controls: rebind jump
-    for (int i = 0; i < 12; ++i) press(BTN_DOWN);  // row 17 = Controls...
+    for (int i = 0; i < 14; ++i) press(BTN_DOWN);  // row 19 = Controls...
     press(BTN_CONFIRM);
     CHECK(s.g.mode() == Mode::Controls);
     for (int i = 0; i < 4; ++i) press(BTN_DOWN);  // jump
@@ -2405,10 +2408,94 @@ TEST(briarhold_trials_and_thornwarden) {
     return ok;
 }
 
+TEST(every_region_has_its_own_music) {
+    bool ok = true;
+    // Mix 4 s of each theme: it must play (not silent), stay finite and never clip hard.
+    std::vector<int> tracks = {0, Synth::kTrackBoss, Synth::kTrackEnding};
+    for (int r = 0; r < REGION_COUNT; ++r) tracks.push_back(1 + r);
+    std::vector<float> buf(2 * 1024);
+    double firstRms = -1;
+    bool allSame = true;
+    for (int t : tracks) {
+        Synth sy;
+        sy.setVolumes(1.f, 1.f, 1.f);
+        sy.setMusic(t);
+        double sum = 0, peak = 0;
+        size_t n = 0;
+        bool finite = true;
+        for (int block = 0; block < 44100 * 4 / 1024; ++block) {
+            sy.mix(buf.data(), 1024, 44100);
+            for (float v : buf) {
+                finite &= std::isfinite(v);
+                sum += double(v) * v;
+                peak = std::max(peak, double(std::fabs(v)));
+                ++n;
+            }
+        }
+        double rms = std::sqrt(sum / double(n));
+        if (firstRms < 0) firstRms = rms;
+        else if (std::fabs(rms - firstRms) > 1e-4) allSame = false;
+        if (!(finite && rms > 0.01 && peak < 0.999)) std::printf("    track %d: rms %.3f peak %.3f\n", t, rms, peak);
+        CHECK(finite && rms > 0.01 && peak < 0.999);
+    }
+    CHECK(!allSame);
+    return ok;
+}
+
+TEST(new_game_storybook_credits_and_hints) {
+    bool ok = true;
+    Sim s;
+    s.s.tutorialHints = true;
+    auto press = [&](Button b) {
+        s.run(2, [&](InputState& in, int i) { in.held[b] = i == 0; });
+        s.run(30);
+    };
+    // New Game opens the storybook; Enter steps through its four cards into the glade.
+    s.g.setMode(Mode::Title);
+    press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Prologue && s.g.storyCard() == 0);
+    for (int i = 0; i < 4 && s.g.mode() == Mode::Prologue; ++i) press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Playing && s.g.region() == REGION_GLADE);
+    // Escape skips the whole storybook.
+    s.g.setMode(Mode::Title);
+    press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Prologue);
+    press(BTN_BACK);
+    CHECK(s.g.mode() == Mode::Playing);
+    // The first hint (moving) shows once the opening message has faded, and only once.
+    s.run(400);
+    CHECK((s.g.save().hints & 1) && s.g.lastMessage().find("Move with") != std::string::npos);
+    s.run(400);
+    CHECK(s.g.lastMessage().find("Move with") == std::string::npos || s.g.messageTime() <= 0);
+    // Credits from the title screen, and back.
+    s.g.setMode(Mode::Title);
+    for (int i = 0; i < 3; ++i) press(BTN_DOWN);
+    press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Credits);
+    press(BTN_BACK);
+    CHECK(s.g.mode() == Mode::Title);
+    return ok;
+}
+
+static const char* gCurrentTest = "";
+static void onTestCrash(int sig) {
+    std::fprintf(stdout, "\n*** CRASH (signal %d) in test %s\n", sig, gCurrentTest);
+    std::fflush(stdout);
+    std::_Exit(3);
+}
+
 int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // keep every line even if a test crashes
+    std::signal(SIGSEGV, onTestCrash);
+    std::signal(SIGABRT, onTestCrash);
+    std::signal(SIGFPE, onTestCrash);
+    std::signal(SIGILL, onTestCrash);
     std::string filter = argc > 1 ? argv[1] : "";
+    bool verbose = std::getenv("K64_TEST_VERBOSE") != nullptr;
     for (auto& t : registry()) {
         if (!filter.empty() && std::string(t.name).find(filter) == std::string::npos) continue;
+        gCurrentTest = t.name;
+        if (verbose) std::printf("[RUN ] %s\n", t.name);
         bool ok = t.fn();
         std::printf("[%s] %s\n", ok ? "PASS" : "FAIL", t.name);
         (ok ? gPassed : gFailed)++;

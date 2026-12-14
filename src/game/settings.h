@@ -34,6 +34,7 @@ struct Settings {
     bool highContrastHud = false;
     float gameSpeed = 1.0f;       // accessibility slow-mode (0.5 .. 1.0)
     bool holdToGlide = true;
+    bool tutorialHints = true;  // first-time control hints
     // Key bindings (action -> SDL key name), editable in settings.ini
     std::map<std::string, std::string> keys;
 

@@ -240,10 +240,21 @@ void Game::burst(const Vec3& at, const Vec3& color, int count, float speed, floa
     }
 }
 
+bool Game::bossActive() const {
+    auto on = [](const auto& b) { return b.awake && !b.defeated; };
+    return on(boss_) || on(golem_) || on(hydra_) || on(hail_) || on(wyrm_) || on(sene_) || on(eel_) || on(veil_) || on(warden_);
+}
+
 void Game::update(float dt, const InputState& in) {
     dt *= settings_.gameSpeed;
     time_ += dt;
     synth_.setVolumes(settings_.masterVolume, settings_.musicVolume, settings_.sfxVolume);
+    // Each region has its own theme; a boss fight and the ending have theirs.
+    if (mode_ == Mode::Playing || mode_ == Mode::Paused || mode_ == Mode::Wheel || mode_ == Mode::Capture ||
+        mode_ == Mode::BossIntro || mode_ == Mode::Complete)
+        synth_.setMusic(region_ == REGION_CITADEL && save_.thornwardenDefeated ? Synth::kTrackEnding
+                        : bossActive()                                         ? Synth::kTrackBoss
+                                                                               : 1 + region_);
     if (in.pressed[BTN_CONSOLE]) consoleOpen = !consoleOpen;
     if (consoleOpen) {
         updateConsole(in);
@@ -267,6 +278,12 @@ void Game::update(float dt, const InputState& in) {
             break;
         case Mode::Capture:
             updateCapture(dt, in);
+            break;
+        case Mode::Prologue:
+            updatePrologue(dt, in);
+            break;
+        case Mode::Credits:
+            updateCredits(dt, in);
             break;
         case Mode::BossIntro: {
             // Face-off: the world holds still while the boss shows off.
@@ -328,6 +345,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     save_.playTime += dt;
     world_.revealPhantoms = p_.form == FORM_LUMISPRITE;
     messageT_ -= dt;
+    if (settings_.tutorialHints) updateHints();
     shake_ = std::max(0.f, shake_ - dt);
     if (in.pressed[BTN_LOCK]) {
         if (lockTarget_ >= 0) lockTarget_ = -1;
@@ -810,7 +828,7 @@ bool Game::saveToSlot(int slot) const {
       << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\ngloomeel=" << save_.gloomeelDefeated << "\nplates=" << save_.sanctumPlates
-      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone << "\nveilwing=" << save_.veilwingDefeated << "\nthornwarden=" << save_.thornwardenDefeated;
+      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone << "\nveilwing=" << save_.veilwingDefeated << "\nthornwarden=" << save_.thornwardenDefeated << "\nhints=" << save_.hints;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -869,6 +887,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "skyheart") save_.skyHeartstone = v == "1";
             else if (k == "veilwing") save_.veilwingDefeated = v == "1";
             else if (k == "thornwarden") save_.thornwardenDefeated = v == "1";
+            else if (k == "hints") save_.hints = std::stoi(v);
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);
             else if (k == "tideheart") save_.tideHeartstone = v == "1";
             else if (k == "dug") {
@@ -927,9 +946,10 @@ void Game::autosave() {
 // ---------------- Menus ----------------
 void Game::updateMenus(const InputState& in) {
     std::vector<std::string> items;
-    if (mode_ == Mode::Title) items = {"new", "continue", "settings", "quit"};
+    if (mode_ == Mode::Title) items = {"new", "continue", "settings", "credits", "quit"};
     else if (mode_ == Mode::Paused) items = {"resume", "creatures", "save", "settings", "title"};
     else if (mode_ == Mode::Collection) items = {"back"};
+    else if (region_ == REGION_CITADEL && save_.thornwardenDefeated) items = {"explore", "credits", "title"};
     else items = {"explore", "title"};
     int n = int(items.size());
     if (in.pressed[BTN_UP]) { menuIndex_ = (menuIndex_ + n - 1) % n; synth_.play(Sfx::MenuMove); }
@@ -951,7 +971,13 @@ void Game::updateMenus(const InputState& in) {
     if (!in.pressed[BTN_CONFIRM] && !in.pressed[BTN_JUMP]) return;
     synth_.play(Sfx::MenuSelect);
     const std::string& it = items[menuIndex_];
-    if (it == "new") { startNewGame(); mode_ = Mode::Playing; synth_.setMusic(1); }
+    if (it == "new") {
+        startNewGame();
+        mode_ = Mode::Prologue;
+        storyCard_ = 0;
+        storyT_ = 0;
+        synth_.setMusic(Synth::kTrackEnding);  // the gentle theme under the storybook
+    } else if (it == "credits") startCredits(mode_);
     else if (it == "continue") {
         if (loadFromSlot(0) || loadFromSlot(1)) { mode_ = Mode::Playing; synth_.setMusic(1); }
         else showMessage("No save found.", 2.f);
@@ -1014,6 +1040,82 @@ std::string Game::runCommand(const std::string& cmd) {
     if (c == "save") return saveToSlot(1) ? "saved slot 1" : "save failed";
     if (c == "load") return loadFromSlot(1) ? "loaded slot 1" : "load failed";
     return "unknown command: " + c;
+}
+
+// ---------------- Opening storybook, credits and tutorial hints (original text) ----------------
+namespace {
+const char* const kStory[] = {
+    "Long ago the Great Tree kept the whole realm in bloom, and elemental creatures lived freely in its shade.",
+    "Then the Hollow Bloom crept in: a blight of thorns that sealed the creatures in cages and scattered the tree's eight Heartstones.",
+    "Fenna, a young sprite of the Hollow, still carries a spirit lantern. It can break the thorns, and let her borrow the shapes of the creatures she frees.",
+    "Free the creatures. Bring the Heartstones home. Wake the Great Tree.",
+};
+constexpr int kStoryCards = 4;
+constexpr float kCardTime = 6.f;
+}  // namespace
+
+const char* storyCardText(int i) { return i >= 0 && i < kStoryCards ? kStory[i] : ""; }
+
+void Game::updatePrologue(float dt, const InputState& in) {
+    storyT_ += dt;
+    camYaw_ += dt * 0.06f;
+    p_.animTime += dt;
+    bool next = storyT_ > 0.4f && (in.pressed[BTN_CONFIRM] || in.pressed[BTN_JUMP] || in.pressed[BTN_ATTACK]);
+    if (storyT_ > kCardTime || next) {
+        ++storyCard_;
+        storyT_ = 0;
+    }
+    if (storyCard_ >= kStoryCards || in.pressed[BTN_BACK] || in.pressed[BTN_PAUSE]) {
+        mode_ = Mode::Playing;
+        showMessage("Whisperwood Glade. Free the creatures trapped in thorn cages!", 5.f);
+    }
+}
+
+void Game::startCredits(Mode back) {
+    creditsReturn_ = back;
+    creditsT_ = 0;
+    mode_ = Mode::Credits;
+}
+
+void Game::updateCredits(float dt, const InputState& in) {
+    creditsT_ += dt;
+    camYaw_ += dt * 0.05f;
+    if (creditsT_ > 0.5f && (in.pressed[BTN_BACK] || in.pressed[BTN_PAUSE] || in.pressed[BTN_CONFIRM]) || creditsT_ > 60.f) {
+        mode_ = creditsReturn_;
+        menuIndex_ = 0;
+    }
+}
+
+// First-time hints, each shown once per save, never over another message.
+void Game::updateHints() {
+    if (messageT_ > 0 || mode_ != Mode::Playing) return;
+    auto key = [&](const char* a) {
+        auto it = settings_.keys.find(a);
+        return it == settings_.keys.end() ? std::string("?") : it->second;
+    };
+    auto once = [&](int bit, const std::string& text) {
+        if (save_.hints & bit) return false;
+        save_.hints |= bit;
+        showMessage(text, 5.f);
+        return true;
+    };
+    if (once(1, "Move with " + key("move_forward") + key("move_left") + key("move_back") + key("move_right") +
+                    " and look around with the mouse. " + key("jump") + " jumps; hold it in the air to glide."))
+        return;
+    for (const Enemy& e : enemies_)
+        if (e.alive && length(e.pos - p_.pos) < 10.f &&
+            once(2, "A thornling! Attack with " + key("attack") + ". " + key("dodge") + " dodges, " + key("lock_on") + " locks on."))
+            return;
+    for (const Cage& c : cages_)
+        if (!c.open && length(c.pos - p_.pos) < 6.f && once(4, "A thorn cage! Hit it a few times to set the creature inside free."))
+            return;
+    int freed = 0;
+    for (int f = FORM_STONEHORN; f < FORM_COUNT; ++f) freed += save_.unlocked[f];
+    if (freed >= 2 && once(8, "Hold " + key("wheel") + " to pick a creature on the wheel, or tap " + key("slot1") + key("slot2") +
+                                  key("slot3") + " for your three quick slots."))
+        return;
+    if (region_ == REGION_HUB && once(16, "Talk to Warden Olm with " + key("attack") + ". His advice changes as Heartstones come home."))
+        return;
 }
 
 }  // namespace k64
