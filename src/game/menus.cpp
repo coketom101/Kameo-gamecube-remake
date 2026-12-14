@@ -40,6 +40,7 @@ std::vector<std::pair<std::string, std::string>> Game::settingsRows() const {
         {"See-through transform", onOff(s.ghostShell)},
         {"Hold jump to glide", onOff(s.holdToGlide)},
         {"Tutorial hints", onOff(s.tutorialHints)},
+        {"Difficulty", s.difficultyName()},
         {"Controls...", ""},
         {"Back", ""},
     };
@@ -73,6 +74,7 @@ void Game::adjustSetting(int row, int dir) {
         case 16: s.ghostShell = !s.ghostShell; break;
         case 17: s.holdToGlide = !s.holdToGlide; break;
         case 18: s.tutorialHints = !s.tutorialHints; break;
+        case 19: s.difficulty = (s.difficulty + (dir < 0 ? 2 : 1)) % 3; break;
         default: return;
     }
     settingsDirty = true;

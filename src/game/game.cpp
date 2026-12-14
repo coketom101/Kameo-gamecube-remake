@@ -77,6 +77,7 @@ void Game::enterRegion(int region, int arrival) {
     for (const Vec3& sp : world_.enemySpawns) {
         Enemy e;
         e.pos = e.home = sp;
+        e.hp *= settings_.enemyHealthScale();
         enemies_.push_back(e);
     }
     cages_.clear();
@@ -467,7 +468,7 @@ void Game::hurtPlayer(float dmg, const Vec3& from) {
         p_.invuln = 0.3f;
         return;
     }
-    p_.health -= dmg;
+    p_.health -= dmg * settings_.damageTakenScale();
     p_.invuln = 1.0f;
     Vec3 away = p_.pos - from;
     away.y = 0;

@@ -409,6 +409,23 @@ TEST(synth_produces_audio) {
     return ok;
 }
 
+TEST(difficulty_scales_damage_and_enemy_health) {
+    bool ok = true;
+    float taken[3], hp[3];
+    for (int d = 0; d < 3; ++d) {
+        Sim s;
+        s.s.difficulty = d;
+        s.g.enterRegion(REGION_GLADE, -1);
+        hp[d] = s.g.enemies().empty() ? 0 : s.g.enemies()[0].hp;
+        float before = s.g.player().health;
+        s.g.hurtPlayerForTest(1.f);
+        taken[d] = before - s.g.player().health;
+    }
+    CHECK(std::fabs(taken[0] - 0.5f) < 0.01f && std::fabs(taken[1] - 1.f) < 0.01f && std::fabs(taken[2] - 1.5f) < 0.01f);
+    CHECK(hp[0] > 0 && hp[0] < hp[1] && hp[1] < hp[2]);
+    return ok;
+}
+
 TEST(every_sound_effect_is_audible) {
     bool ok = true;
     for (int i = 0; i < int(Sfx::Count); ++i) {
@@ -640,7 +657,7 @@ TEST(settings_menu_changes_values) {
     press(BTN_LEFT);
     CHECK(std::fabs(s.s.masterVolume - (v - 0.1f)) < 0.01f);
     // Controls: rebind jump
-    for (int i = 0; i < 14; ++i) press(BTN_DOWN);  // row 19 = Controls...
+    for (int i = 0; i < 15; ++i) press(BTN_DOWN);  // row 20 = Controls...
     press(BTN_CONFIRM);
     CHECK(s.g.mode() == Mode::Controls);
     for (int i = 0; i < 4; ++i) press(BTN_DOWN);  // jump

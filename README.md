@@ -19,12 +19,14 @@ Playable today, built and tested headless:
 - Brambleblight enemies with elemental weaknesses
 - Creature XP, levels and evolution stages
 - Glimmer-mote collectibles and a Heartstone goal
-- Saves and autosave, main and pause menus, a debug console
+- Three save files plus autosave, a Load Game menu, main and pause menus, a debug console
+- A region map, villager side quests, 27 hidden Bloom Seeds
+- Difficulty (Gentle, Normal, Fierce) and gamepad remapping
 - Three presentation modes
 
 See PROJECT_STATUS.md for the full status.
 
-## Controls (defaults, rebindable in settings.ini)
+## Controls (defaults; rebind keys and gamepad buttons in Settings > Controls)
 | Action | Keyboard / mouse | Gamepad |
 |---|---|---|
 | Move / camera | WASD / mouse or arrow keys | Left / right stick |
@@ -36,6 +38,8 @@ See PROJECT_STATUS.md for the full status.
 | Transformation wheel (hold, point, release) | Q | RB |
 | Quick-swap form slots | Z / X / C | D-pad left / Y / D-pad right |
 | Companion order (Follow, Attack, Hold) | V | Back |
+| Region map | M | Right stick click |
+| Walk | Left Ctrl | Left stick click |
 | Direct transform | 1 Fenna, 2 Stonehorn, 3 Emberclaw, 4 Tidefin, 5 Thornroot, 6 Galecrest, 7 Magmaback, 8 Clingtail, 9 Springhop, 0 Lumisprite, - Frostmaw, = Pyrowing, [ Burrowfang, ] Stormtail, \\ Abysshell | |
 | Pause | Esc | Start |
 | Presentation / CRT / dither / filter | F2 / F3 / F4 / F5 | |

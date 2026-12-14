@@ -35,6 +35,10 @@ struct Settings {
     float gameSpeed = 1.0f;       // accessibility slow-mode (0.5 .. 1.0)
     bool holdToGlide = true;
     bool tutorialHints = true;  // first-time control hints
+    int difficulty = 1;         // 0 Gentle, 1 Normal, 2 Fierce
+    const char* difficultyName() const { return difficulty == 0 ? "Gentle" : difficulty == 2 ? "Fierce" : "Normal"; }
+    float damageTakenScale() const { return difficulty == 0 ? 0.5f : difficulty == 2 ? 1.5f : 1.f; }
+    float enemyHealthScale() const { return difficulty == 0 ? 0.75f : difficulty == 2 ? 1.5f : 1.f; }
     // Key bindings (action -> SDL key name), editable in settings.ini
     std::map<std::string, std::string> keys;
     // Gamepad bindings (action -> button name: A B X Y LB RB LT RT LS RS Back Start DUp DDown DLeft DRight)

@@ -1,5 +1,6 @@
 #include "game/settings.h"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 
@@ -66,6 +67,7 @@ bool Settings::load(const std::string& path) {
             else if (k == "tutorial_hints") tutorialHints = b();
             else if (k.rfind("key.", 0) == 0) keys[k.substr(4)] = v;
             else if (k.rfind("pad.", 0) == 0) pad[k.substr(4)] = v;
+            else if (k == "difficulty") difficulty = std::clamp(std::stoi(v), 0, 2);
         } catch (...) {
             // ignore malformed values, keep defaults
         }
@@ -87,7 +89,7 @@ bool Settings::save(const std::string& path) const {
       << "\nwindow_height=" << windowHeight << "\nvsync=" << vsync << "\n[audio]\nmaster_volume=" << masterVolume
       << "\nmusic_volume=" << musicVolume << "\nsfx_volume=" << sfxVolume << "\n[controls]\nmouse_sensitivity="
       << mouseSensitivity << "\nstick_sensitivity=" << stickSensitivity << "\ninvert_y=" << invertY
-      << "\nauto_camera=" << autoCamera << "\nhold_to_glide=" << holdToGlide << "\ntutorial_hints=" << tutorialHints
+      << "\nauto_camera=" << autoCamera << "\ndifficulty=" << difficulty << "\nhold_to_glide=" << holdToGlide << "\ntutorial_hints=" << tutorialHints
       << "\n[accessibility]\nscreen_shake=" << screenShake << "\nlarge_text=" << largeText
       << "\nhigh_contrast_hud=" << highContrastHud << "\nboss_intros=" << bossIntros << "\nghost_shell=" << ghostShell << "\ngame_speed=" << gameSpeed << "\n[keys]\n";
     for (auto& [k, v] : keys) f << "key." << k << "=" << v << "\n";

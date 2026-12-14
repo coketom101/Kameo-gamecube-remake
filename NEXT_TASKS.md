@@ -51,6 +51,14 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
   - real hand-made models through the import pipeline
   - an interactive play-test on a Windows PC
 
+## Phase 8 status after 0.22
+- Done: map screen, villager side quests, Bloom Seeds, gamepad remapping, difficulty, SFX pass, evolution burst.
+- Still to do:
+  - a scripted full-campaign route test (each region is tested on its own today)
+  - a balance pass from real play, tuned with the new difficulty setting
+  - hand-made GameCube-quality models through the import pipeline (the current models are procedural)
+  - a map fog-of-war option
+
 ## Keep limited
 - No free flight: Galecrest stays at glide plus gust jump.
 - Raising stays light: no hunger, cleaning or timers.

@@ -282,6 +282,7 @@ public:
     Player& player() { return p_; }
     World& world() { return world_; }
     std::vector<Enemy>& enemies() { return enemies_; }
+    void hurtPlayerForTest(float dmg) { p_.invuln = 0; hurtPlayer(dmg, p_.pos + Vec3{0, 0, 1}); }
     std::vector<Cage>& cages() { return cages_; }
     Boss& boss() { return boss_; }
     Golem& golem() { return golem_; }

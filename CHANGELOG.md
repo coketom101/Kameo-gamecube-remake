@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.22.0 (2026-12-14)
+- **Region map** (M, right stick click or the pause menu) shows:
+  - terrain shaded by height, plus walls, waygates (open or sealed), caged creatures, friends, and Fenna with her facing
+  - a legend with motes, Bloom Seeds, Heartstone, guardian and side-quest status
+  - glimmer motes stay hidden
+- **Side quests**: eight original villagers, one per realm.
+  - Tansy the forager, Grumble the mole miner, Sorrel the scholar, Nib the snow chick, Cinderwick the smith, Tick the clockwork mouse, Pearl the otter and Breeze the sky courier.
+  - Each one lost a keepsake somewhere in their realm. Bring it back for 3 glowgrubs and 60 XP for every freed creature.
+  - A marker floats over a villager until you have helped them.
+- **Bloom Seeds**: 27 hidden collectibles, three per realm, tucked into nooks.
+  - Spots come from a flood fill of the walkable ground from the realm's spawn, so every seed can be reached on foot.
+  - Finding all 27 grants an extra heart.
+- **Gamepad remapping**: Controls shows key and pad bindings side by side. Pick an action and press a key or a pad button. A pad button already in use swaps places with it. Saved under `[gamepad]` in settings.ini.
+- **Difficulty**: Gentle (half damage, softer enemies), Normal, Fierce (1.5× damage, tougher enemies).
+- **Sound pass** (new effects):
+  - footsteps (heavier thuds for big forms)
+  - glide, dodge and lock-on
+  - waygate whoosh, boss roar and villager chatter
+  - seed chime and an evolution fanfare
+- Evolving bursts element-coloured sparks around the creature.
+- Checked: all 14 creatures show three distinct evolution stages (size plus stage-1 and stage-2 parts).
+- 75 headless tests.
+
 ## 0.21.0 (2026-12-14)
 - **Windows exe verified on real Windows.** The GitHub Actions `windows-check` workflow cross-builds with MinGW, then runs on a windows-latest machine:
   - all headless tests passed

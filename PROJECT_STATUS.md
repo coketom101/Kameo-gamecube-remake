@@ -118,6 +118,15 @@ Verified by `k64_tests`, 61/61 passing on Linux.
   - Save files: Pause > Save Game writes the chosen file, and autosaves then go to it. Saving over another playthrough's file needs a second press. Title > Load Game opens the file list. Continue loads the newest save. Each file's summary is read back correctly.
   - Post-game: the full-bloom homecoming happens once and survives save/load; Warden Olm's thank-you and mote-count lines appear.
   - New Game opens the storybook (Enter steps through it, Esc skips it); credits open from the title menu; tutorial hints show once each; every region has its own music track.
+- **0.22 additions (tested):**
+  - The map opens and closes from play and from the pause menu, and the world waits while it is open.
+  - Bloom Seeds: in every realm the spots are stable between visits, on dry ground and spread apart. Walking onto them collects them; all 27 give a heart; they survive save/load.
+  - Each villager's quest runs from ask to keepsake to reward, and survives save/load.
+  - Pad bindings can be rebound (a button in use swaps) and persist in settings.ini.
+  - Difficulty scales damage taken (0.5×/1×/1.5×) and enemy health.
+  - Every sound effect produces audio.
+- Gamepad remapping and the new sound effects have not been tried with a real pad or speakers; only the logic is tested.
+- Screenshots reviewed (0.22): region maps (glade, highlands), villager Tansy, a Bloom Seed in a nook, and an evolution lineup of all 14 creatures at stages 1 to 3.
 - Screenshots reviewed (0.21): storybook card, credits, Load Game menu, the hub in full bloom.
 
 ## Built
