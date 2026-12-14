@@ -147,6 +147,7 @@ int main(int argc, char** argv) {
                     if (ev.key.scancode == SDL_SCANCODE_EQUALS && !game.consoleOpen) in.formSelect = 11;  // Pyrowing
                     if (ev.key.scancode == SDL_SCANCODE_LEFTBRACKET && !game.consoleOpen) in.formSelect = 12;  // Burrowfang
                     if (ev.key.scancode == SDL_SCANCODE_RIGHTBRACKET && !game.consoleOpen) in.formSelect = 13;  // Stormtail
+                    if (ev.key.scancode == SDL_SCANCODE_BACKSLASH && !game.consoleOpen) in.formSelect = 14;  // Abysshell
                     if (ev.key.scancode >= SDL_SCANCODE_1 && ev.key.scancode <= SDL_SCANCODE_0 && !game.consoleOpen)
                         in.formSelect = ev.key.scancode - SDL_SCANCODE_1;
                     if (ev.key.scancode == SDL_SCANCODE_F2) settings.cyclePresentation();

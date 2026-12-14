@@ -23,6 +23,7 @@ ModelId modelFor(Form f) {
         case FORM_PYROWING: return MDL_PYROWING;
         case FORM_BURROWFANG: return MDL_BURROWFANG;
         case FORM_STORMTAIL: return MDL_STORMTAIL;
+        case FORM_ABYSSHELL: return MDL_ABYSSHELL;
         default: return MDL_FENNA;
     }
 }

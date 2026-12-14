@@ -599,6 +599,47 @@ void buildStormtail(Model& m) {
     addCylinder(m.parts[K_TAILTIP].mesh, 0.07f, 0.0f, 0.3f, 4, col(glow, Mat4::rotateX(kPi / 2 + 0.4f)));
 }
 
+// ---------------- Abysshell (armoured underwater guardian, original design) ----------------
+// A squat deep-water walker under a heavy bell-shaped dome of teal shell, ridged like cast
+// bronze and freckled with pale glowing spots, on four stubby pillar legs with a hooked beak.
+enum { A_BODY, A_HEAD, A_LEG_FL, A_LEG_FR, A_LEG_BL, A_LEG_BR, A_SPOTS, A_CREST };
+void buildAbysshell(Model& m) {
+    const Vec3 shell{0.2f, 0.42f, 0.45f}, rim{0.6f, 0.5f, 0.32f}, skin{0.55f, 0.6f, 0.52f}, glow{0.75f, 1.0f, 0.95f},
+        beak{0.35f, 0.32f, 0.28f};
+    addPart(m, {0, 0.55f, 0}, -1);
+    addPart(m, {0, 0.05f, -0.85f}, A_BODY);
+    addPart(m, {-0.55f, -0.2f, -0.45f}, A_BODY);
+    addPart(m, {0.55f, -0.2f, -0.45f}, A_BODY);
+    addPart(m, {-0.55f, -0.2f, 0.45f}, A_BODY);
+    addPart(m, {0.55f, -0.2f, 0.45f}, A_BODY);
+    addPart(m, {0, 0.0f, 0}, A_BODY, 1);
+    addPart(m, {0, 0.75f, 0}, A_BODY, 2);
+    Mesh& b = m.parts[A_BODY].mesh;
+    addSphere(b, 0.85f, 10, 6, col(shell, T(0, 0.1f, 0) * S(1.0f, 0.75f, 1.05f)));  // the bell dome
+    addCylinder(b, 0.92f, 0.95f, 0.18f, 12, col(rim, T(0, -0.12f, 0)));               // bronze-coloured rim
+    for (int i = 0; i < 6; ++i) {                                                    // ridges down the dome
+        float a = i * kPi / 3;
+        addBox(b, {0.05f, 0.3f, 0.06f}, col(shell * 0.8f, T(std::cos(a) * 0.72f, 0.3f, std::sin(a) * 0.72f) *
+                                                              Mat4::rotateY(-a) * Mat4::rotateZ(0.6f)));
+    }
+    addSphere(b, 0.6f, 7, 4, col(skin, T(0, -0.2f, 0) * S(1.1f, 0.4f, 1.1f)));  // underside
+    Mesh& h = m.parts[A_HEAD].mesh;
+    addSphere(h, 0.3f, 7, 5, col(skin, S(1.0f, 0.85f, 1.1f)));
+    addCylinder(h, 0.13f, 0.0f, 0.22f, 5, col(beak, T(0, -0.06f, -0.28f) * Mat4::rotateX(-kPi / 2 - 0.5f)));  // hooked beak
+    addSphere(h, 0.06f, 4, 3, col(glow, T(-0.16f, 0.1f, -0.2f)));
+    addSphere(h, 0.06f, 4, 3, col(glow, T(0.16f, 0.1f, -0.2f)));
+    for (int i = 0; i < 4; ++i) {
+        addCylinder(m.parts[A_LEG_FL + i].mesh, 0.2f, 0.22f, 0.35f, 6, col(skin, Mat4::rotateX(kPi)));  // pillar legs
+        addCylinder(m.parts[A_LEG_FL + i].mesh, 0.24f, 0.24f, 0.06f, 6, col(beak, T(0, -0.38f, 0)));
+    }
+    for (int i = 0; i < 9; ++i) {  // pale glowing spots, which multiply as it evolves
+        float a = i * 2.39996f, rr = 0.35f + 0.05f * (i % 3);
+        addSphere(m.parts[A_SPOTS].mesh, 0.07f, 4, 3, col(glow, T(std::cos(a) * rr, 0.62f + 0.04f * (i % 2), std::sin(a) * rr)));
+    }
+    for (int i = 0; i < 3; ++i)  // a crown of short spines on top of the dome
+        addCylinder(m.parts[A_CREST].mesh, 0.08f, 0.0f, 0.3f, 4, col(rim, T((i - 1) * 0.22f, 0, 0) * Mat4::rotateZ((1 - i) * 0.3f)));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -623,11 +664,12 @@ void ModelBank::build() {
     buildPyrowing(models_[MDL_PYROWING]);
     buildBurrowfang(models_[MDL_BURROWFANG]);
     buildStormtail(models_[MDL_STORMTAIL]);
+    buildAbysshell(models_[MDL_ABYSSHELL]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing", "burrowfang", "stormtail"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing", "burrowfang", "stormtail", "abysshell"};
     return kNames[id];
 }
 
@@ -909,6 +951,21 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             local[W_HEAD] = Mat4::rotateY(std::sin(t * 1.1f) * 0.12f);
             if (a.specialT >= 0) local[W_HEAD] = Mat4::rotateX(0.25f);
             if (a.attackT >= 0) local[W_LEG_FR] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_ABYSSHELL: {
+            // slow, heavy plod; Shell Guard pulls the head and legs in under the dome
+            float amt = a.mode == AnimMode::Ground ? 0.45f * sp : 0.f;
+            local[A_LEG_FL] = local[A_LEG_BR] = Mat4::rotateX(std::sin(cyc * 0.6f) * amt);
+            local[A_LEG_FR] = local[A_LEG_BL] = Mat4::rotateX(-std::sin(cyc * 0.6f) * amt);
+            rootRoll = std::sin(cyc * 0.6f) * 0.05f * sp;
+            local[A_HEAD] = Mat4::rotateY(std::sin(t * 0.8f) * 0.15f);
+            if (a.attackT >= 0) rootPitch = -0.35f * std::sin(a.attackT * kPi);
+            if (a.specialT >= 0) {
+                local[A_HEAD] = Mat4::translate({0, -0.1f, 0.45f}) * Mat4::scale({0.6f, 0.6f, 0.6f});
+                for (int i = 0; i < 4; ++i) local[A_LEG_FL + i] = Mat4::translate({0, 0.25f, 0});
+                rootOffset.y = -0.25f;
+            }
             break;
         }
         case MDL_STORMTAIL: {

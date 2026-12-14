@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 (2026-12-14)
+- **Abysshell** (original, Water): a squat bell-shelled deep-water walker. Select it with the \\ key. The roster is complete: all 14 creatures are playable.
+  - Too heavy to float, it sinks and walks the lake bed, climbs steep underwater slopes and shrugs off currents.
+  - Shell Bash (J); Shell Guard (hold K) turns blows aside.
+- **Tidewell Sanctum** (original region) behind the hub's new north-east waygate, which opens once the Clockwork Heartstone is home.
+  - Tidefin dives to free Abysshell from a cage on the lake bed (Tidefin can now attack while diving).
+  - Abysshell presses three heavy bed plates, one at the end of the Undertow channel whose current hurls swimmers back out. Then the temple's Tide Gate opens on the **Tide Heartstone** (seven in all).
+- 60 headless tests.
+
 ## 0.13.0 (2026-12-14)
 - **Stormtail** (original, Storm): a sleek storm marten with a zigzag tail. Select it with the ] key.
   - **Bolt Dash** (K) snaps along a line of lightning to the nearest copper rod ahead and perches on its tip; jump to let go. With no rod in reach it streaks forward, shocking what it passes.

@@ -23,6 +23,7 @@ bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_FROSTFALL) return s.frostHeartstone;
     if (region == REGION_HIGHLANDS) return s.emberHeartstone;
     if (region == REGION_KEEP) return s.gearHeartstone;
+    if (region == REGION_SANCTUM) return s.tideHeartstone;
     return false;
 }
 
@@ -181,8 +182,10 @@ bool Game::talkToNpc() {
             lines.push_back("Warden Olm: The south-east gate glows like a coal. The Molten Highlands lie beyond. Only wings of fire ride the heat there.");
         else if (!save_.gearHeartstone)
             lines.push_back("Warden Olm: The north-west gate crackles. Clockspire Keep's old machines sleep for want of lightning.");
+        else if (!save_.tideHeartstone)
+            lines.push_back("Warden Olm: The north-east gate smells of salt. Tidewell Sanctum lies drowned beyond it. Something heavy must walk its floor.");
         else
-            lines.push_back("Warden Olm: Six Heartstones home! The old tree is more awake than it has been in an age.");
+            lines.push_back("Warden Olm: Seven Heartstones home! The old tree is nearly awake. One realm remains.");
         if (!save_.thornlings.empty())
             lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
         if (!save_.ruinsHeartstone)
@@ -319,6 +322,31 @@ void Game::renderRegionProps(Rasterizer& r) {
             float t = i / 6.f;
             Vec3 q = lerp(a, b, t) + Vec3{std::sin(time_ * 40.f + i * 2.f) * 0.2f, std::cos(time_ * 33.f + i) * 0.2f, 0};
             r.billboard(q, 0.5f, {0.7f, 0.95f, 1.0f}, 0.9f, Blend::Additive, tex_.get(TEX_SPARK));
+        }
+    }
+    // Sanctum bed plates (sunken once pressed) and the undertow's streaming bubbles.
+    static Mesh plate;
+    if (plate.verts.empty()) {
+        addCylinder(plate, 1.1f, 1.0f, 0.35f, 10, col({0.55f, 0.62f, 0.6f}));
+        addCylinder(plate, 0.5f, 0.5f, 0.38f, 8, col({0.4f, 0.75f, 0.85f}));
+    }
+    for (size_t i = 0; i < world_.plates.size(); ++i) {
+        bool down = save_.sanctumPlates & (1 << i);
+        DrawParams d;
+        d.dynamicLight = true;
+        d.model = Mat4::translate(world_.plates[i] + Vec3{0, down ? -0.25f : 0.f, 0});
+        r.draw(plate, d);
+        if (!down)
+            r.billboard(world_.plates[i] + Vec3{0, 0.6f + 0.2f * std::sin(time_ * 2.f + i), 0}, 1.4f, {0.5f, 0.9f, 1.0f}, 0.4f,
+                        Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    for (const Current& cu : world_.currents) {
+        Vec3 dir = normalize(cu.push), sz = cu.mx - cu.mn;
+        for (int i = 0; i < 18; ++i) {
+            float ph = std::fmod(time_ * 0.8f + i * 0.37f, 1.f);
+            float fx = dir.x < 0 ? 1.f - ph : ph;
+            Vec3 q{cu.mn.x + sz.x * fx, cu.mn.y + 1.f + std::fmod(i * 0.53f, 1.f) * (sz.y - 1.5f), cu.mn.z + sz.z * std::fmod(i * 0.71f, 1.f)};
+            r.billboard(q, 0.5f, {0.8f, 0.95f, 1.0f}, 0.6f, Blend::Additive, tex_.get(TEX_SPARK));
         }
     }
     // Blossoms open on the Great Tree as Heartstones return.

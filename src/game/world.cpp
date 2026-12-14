@@ -30,6 +30,7 @@ const char* regionName(int r) {
         case REGION_FROSTFALL: return "Frostfall Shelf";
         case REGION_HIGHLANDS: return "Molten Highlands";
         case REGION_KEEP: return "Clockspire Keep";
+        case REGION_SANCTUM: return "Tidewell Sanctum";
         default: return "???";
     }
 }
@@ -54,6 +55,12 @@ float World::waterFactor(float x, float z) const {
         }
         case REGION_HIGHLANDS: {  // a lava river running wall to wall below the Ember Mesa
             return smoothstep(1.0f, 0.85f, std::fabs(z + 14.f) / 12.f);
+        }
+        case REGION_SANCTUM: {  // a deep flooded basin around the temple island
+            float d = std::max(std::fabs(x) / 44.f, std::fabs(z + 6.f) / 30.f);
+            float lake = smoothstep(1.0f, 0.85f, d);
+            float isl = smoothstep(12.f, 6.f, std::sqrt(x * x + (z + 30.f) * (z + 30.f)));
+            return lake * (1.f - isl);
         }
         case REGION_RUINS: {  // flooded east cistern
             float d = std::max(std::fabs(x - 32.f) / 12.f, std::fabs(z + 1.f) / 11.f);
@@ -87,6 +94,17 @@ float World::rawHeight(float x, float z) const {
         h = lerp(h, 11.f + 0.2f * std::sin(x * 0.3f), smoothstep(-28.f, -31.f, z));
         float r = std::max(std::fabs(x), std::fabs(z));
         if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.8f;  // smoking crater walls
+        return h;
+    }
+    if (region == REGION_SANCTUM) {
+        float h = 0.7f + 0.3f * std::sin(x * 0.2f) * std::cos(z * 0.16f);
+        float lake = smoothstep(1.0f, 0.85f, std::max(std::fabs(x) / 44.f, std::fabs(z + 6.f) / 30.f));
+        // a deep bed with gentle ripples, so Abysshell has somewhere to walk
+        h = lerp(h, -6.f + 0.4f * std::sin(x * 0.3f + z * 0.2f), lake);
+        float isl = smoothstep(12.f, 6.f, std::sqrt(x * x + (z + 30.f) * (z + 30.f)));
+        h = lerp(h, 1.2f, isl);
+        float r = std::max(std::fabs(x), std::fabs(z));
+        if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.6f;
         return h;
     }
     if (region == REGION_KEEP) {
@@ -277,6 +295,16 @@ void World::build(const TextureBank& tex, Region r) {
         fogNear = 35;
         fogFar = 115;
         waterX0_ = -56; waterX1_ = 56; waterZ0_ = -27; waterZ1_ = -1;
+    } else if (r == REGION_SANCTUM) {
+        // cool sea light filtering through spray
+        sun_ = normalize(Vec3{0.3f, 0.8f, 0.4f});
+        sunCol_ = {0.7f, 0.82f, 0.85f};
+        amb_ = {0.4f, 0.52f, 0.58f};
+        skyTop = {0.2f, 0.45f, 0.6f};
+        horizon = {0.7f, 0.85f, 0.88f};
+        fogNear = 35;
+        fogFar = 120;
+        waterX0_ = -48; waterX1_ = 48; waterZ0_ = -38; waterZ1_ = 26;
     } else if (r == REGION_KEEP) {
         // a grey, thundery sky over a ruined clockwork castle
         sun_ = normalize(Vec3{-0.4f, 0.75f, 0.45f});
@@ -306,7 +334,7 @@ void World::build(const TextureBank& tex, Region r) {
     boxes.clear();
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
-    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear(); rods.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear(); rods.clear(); currents.clear(); plates.clear();
     liftBox = -1;
     lava = r == REGION_HIGHLANDS;
     food.clear();
@@ -316,6 +344,7 @@ void World::build(const TextureBank& tex, Region r) {
     else if (r == REGION_FROSTFALL) buildFrostfall();
     else if (r == REGION_HIGHLANDS) buildHighlands();
     else if (r == REGION_KEEP) buildKeep();
+    else if (r == REGION_SANCTUM) buildSanctum();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -411,12 +440,14 @@ void World::buildHub() {
     addGate({-26, 0, 0}, kPi / 2, REGION_FROSTFALL, 0, REGION_RUINS);
     addGate({18.4f, 0, 18.4f}, kPi / 4, REGION_HIGHLANDS, 0, REGION_FROSTFALL);  // south-east
     addGate({-18.4f, 0, -18.4f}, kPi / 4, REGION_KEEP, 0, REGION_HIGHLANDS);      // north-west
+    addGate({18.4f, 0, -18.4f}, -kPi / 4, REGION_SANCTUM, 0, REGION_KEEP);        // north-east
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
     arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
     arrivals.push_back({{-21, terrainHeight(-21, 0), 0}, -kPi / 2});       // from frostfall (face east)
     arrivals.push_back({{15.5f, terrainHeight(15.5f, 15.5f), 15.5f}, kPi / 4});  // from highlands (face the tree)
     arrivals.push_back({{-15.5f, terrainHeight(-15.5f, -15.5f), -15.5f}, -3 * kPi / 4});  // from the keep
+    arrivals.push_back({{13, terrainHeight(13, -19.5f), -19.5f}, kPi - 0.6f});  // from the sanctum (clear of the pond)
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -684,6 +715,45 @@ void World::buildKeep() {
     food = {onGround(16, 32, 0.3f), onGround(-22, -8, 0.3f), onGround(4, -44, 0.3f)};
     enemySpawns = {onGround(12, 18), onGround(-14, 8), onGround(18, -6)};
     digSpots = {onGround(-31.5f, 18.5f), onGround(26, 24)};
+}
+
+void World::buildSanctum() {
+    // Tidewell Sanctum (original): a drowned temple basin. Three heavy plates on the lake bed
+    // open the Tide Gate; only Abysshell is heavy enough to walk the bed and press them.
+    hasHeartstone = true;
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 38);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 44}, 0.f, REGION_HUB, 6, -1);
+    // Drowned colonnade: broken pillars rising out of the water.
+    const float cols[][2] = {{-14, 6}, {14, 6}, {-14, -12}, {14, -12}, {-26, -2}, {26, -2}};
+    for (const auto& c : cols) addRockBox({c[0] - 0.8f, -7, c[1] - 0.8f}, {c[0] + 0.8f, 1.5f + 0.5f * float(int(c[0]) % 3), c[1] + 0.8f});
+    // The Undertow: a walled channel to the east with a fierce current flowing out of it.
+    addRockBox({24, -7, -16.6f}, {40, 3, -16}, BoxKind::Solid);
+    addRockBox({24, -7, -12}, {40, 3, -11.4f}, BoxKind::Solid);
+    addRockBox({40, -7, -16.6f}, {40.6f, 3, -11.4f}, BoxKind::Solid);
+    currents.push_back({{24, -8, -16}, {40, 1.5f, -12}, {-16, 0, 0}});
+    // Heavy plates on the bed: open water, the west hollow, the end of the Undertow.
+    plates = {onGround(12, -2), onGround(-24, -14), onGround(37.5f, -14)};
+    // The temple on the island: tall walls and the Tide Gate facing south.
+    float iy = terrainHeight(0, -30);
+    const float wy = -7.f, wt = iy + 9;  // footed on the lake bed so nothing slips underneath
+    addRockBox({-6, wy, -36.4f}, {6, wt, -35.6f});
+    addRockBox({-6.4f, wy, -36}, {-5.6f, wt, -26}, BoxKind::Solid);
+    addRockBox({5.6f, wy, -36}, {6.4f, wt, -26}, BoxKind::Solid);
+    addRockBox({-6, wy, -26.4f}, {-2, wt, -25.6f});
+    addRockBox({2, wy, -26.4f}, {6, wt, -25.6f});
+    addRockBox({-2, iy + 6.f, -26.4f}, {2, wt, -25.6f});
+    addRockBox({-2, wy, -26.2f}, {2, iy + 6.f, -25.8f}, BoxKind::Gate);
+    heartstone = {0, iy + 1.2f, -31};
+    // Abysshell's cage sits on the bed in a sunken alcove; Tidefin dives down to free it.
+    cageSpots = {{onGround(-12, 12), 14 /* FORM_ABYSSHELL */}};
+    motes = {onGround(0, 32, 0.8f), onGround(-10, 28, 0.8f), onGround(12, 28, 0.8f), onGround(-34, 22, 0.8f),
+             onGround(34, 22, 0.8f),
+             onGround(0, 4, 0.8f), onGround(-20, -20, 0.8f), onGround(32, -14, 0.8f),  // on the lake bed
+             onGround(-4, -22, 0.8f), onGround(4, -22, 0.8f)};                        // the island
+    food = {onGround(18, 34, 0.3f), onGround(-24, 30, 0.3f), onGround(6, -20, 0.3f)};
+    enemySpawns = {onGround(12, 30), onGround(-16, 32), onGround(24, 28)};
 }
 
 void World::buildBoxMeshes() {

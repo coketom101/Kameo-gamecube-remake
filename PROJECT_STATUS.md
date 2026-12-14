@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.13._
+_Updated 2026-12-14. Prototype 0.14._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 59/59 passing on Linux.
+Verified by `k64_tests`, 60/60 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -65,6 +65,12 @@ Verified by `k64_tests`, 59/59 passing on Linux.
   - in Frostfall, Fenna can't swim the lake and is sent back with a "too cold" message
   - Frostmaw breathes a walkway of floes from the shore to the island
   - Fenna walks it and collects the Frost Heartstone, which makes four
+- **0.14 additions (tested):**
+  - the hub's north-east gate stays shut until the Clockwork Heartstone is home
+  - Tidefin dives and bubbles open Abysshell's cage on the bed; it is too light for a plate; the Undertow pushes it back out of the channel
+  - Abysshell walks the bed (never swims), presses all three plates including the one at the end of the Undertow; the gate stays shut until the third
+  - Abysshell climbs from the bed onto the island and into the temple for the Tide Heartstone (seven in all); plates and Heartstone survive save and load
+- Screenshots reviewed (0.14): the sanctum basin, Abysshell beside a bed plate underwater, the temple gate from the water.
 - **0.13 additions (tested):**
   - the hub's north-west gate stays shut until the Ember Heartstone is home
   - Stormtail's cage is inside the Old Stable stockade; Fenna can't climb the rampart

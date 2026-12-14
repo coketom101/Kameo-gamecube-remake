@@ -33,6 +33,8 @@ const FormStats& formStats(Form f) {
          "Claw Rake", "Burrow"},
         {"Stormtail", Element::Storm, 4.2f, 10.0f, 45.f, 10.5f, 30.f, 0.45f, 0.9f, false, false, false, false, 0.f,
          "Spark Snap", "Bolt Dash"},
+        {"Abysshell", Element::Water, 2.4f, 4.2f, 16.f, 6.5f, 34.f, 0.85f, 1.3f, false, false, false, false, 0.f,
+         "Shell Bash", "Shell Guard"},
     };
     return kStats[f];
 }
@@ -74,7 +76,7 @@ const std::array<RosterEntry, 14>& roster() {
         {"Frostmaw", Element::Ice, "Crowd control, freezing breath", "Freezes water into platforms", "Freezes enemies and fans",
          {"Frostcub", "Frostmaw", "Glaciermaw"}, true},
         {"Abysshell", Element::Water, "Armoured underwater guardian", "Walks on lake beds", "Heavy switches underwater",
-         {"Shellet", "Abysshell", "Leviashell"}, false},
+         {"Shellet", "Abysshell", "Leviashell"}, true},
         {"Stonehorn", Element::Earth, "Charging bruiser", "Bulldozes through rubble", "Breaks cracked walls",
          {"Pebblehorn", "Stonehorn", "Mountainhorn"}, true},
         {"Thornroot", Element::Plant, "Snaring support", "Grows climbable vines", "Seed sockets, vine bridges",

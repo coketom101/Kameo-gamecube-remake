@@ -21,7 +21,7 @@ bool Game::transformTo(Form f) {
     }
     const FormStats& to = formStats(f);
     bool inDeep = p_.state == PState::Swim || p_.state == PState::Dive;
-    if (inDeep && !to.canSwim) {
+    if (inDeep && !to.canSwim && f != FORM_ABYSSHELL) {
         showMessage(std::string(to.name) + " can't swim! Get to shore first.");
         return false;
     }
@@ -53,7 +53,7 @@ bool Game::transformTo(Form f) {
     p_.transformFlash = 1.f;
     p_.attackT = p_.specialT = -1;
     p_.leaping = p_.leapStomp = p_.emberDive = false;
-    if (inDeep) p_.state = PState::Swim;
+    if (inDeep) p_.state = f == FORM_ABYSSHELL ? PState::Air : PState::Swim;  // Abysshell sinks to the bed
     else if (p_.state != PState::Air && p_.state != PState::Glide) p_.state = PState::Ground;
     else p_.state = PState::Air;
     Vec3 c = f == FORM_EMBERCLAW ? Vec3{1, 0.5f, 0.2f}
@@ -69,6 +69,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_PYROWING ? Vec3{1.0f, 0.55f, 0.15f}
              : f == FORM_BURROWFANG ? Vec3{0.75f, 0.6f, 0.35f}
              : f == FORM_STORMTAIL ? Vec3{0.5f, 0.85f, 1.0f}
+             : f == FORM_ABYSSHELL ? Vec3{0.3f, 0.6f, 0.65f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -120,6 +121,10 @@ void Game::updatePlayer(float dt, const InputState& in) {
     float topSpeed = walk ? fs.walkSpeed : lerp(fs.walkSpeed, fs.runSpeed, saturate((mag - 0.5f) * 2.f));
     if (p_.form == FORM_EMBERCLAW) topSpeed *= stageMul(save_, FORM_EMBERCLAW, 0.08f);
     if (p_.burrowed) topSpeed *= 1.2f * stageMul(save_, FORM_BURROWFANG, 0.1f);
+    const bool submerged = p_.form == FORM_ABYSSHELL && world_.inWater(p_.pos.x, p_.pos.z) &&
+                           p_.pos.y + fs.height * 0.5f < world_.waterLevel();
+    if (submerged) topSpeed *= 0.8f;
+    if (p_.form == FORM_ABYSSHELL && p_.specialT >= 0) topSpeed *= 0.35f;  // shuffling inside the shell
     float targetSpeed = mag * topSpeed * (strafing ? 0.85f : 1.f);
 
     auto setState = [&](PState s) {
@@ -151,6 +156,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
 
     // Actions available in most states
     bool canAct = p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Swim ||
+                  (p_.state == PState::Dive && p_.form == FORM_TIDEFIN) ||
                   p_.state == PState::Glide;
     if (canAct && in.pressed[BTN_ATTACK] && !p_.burrowed) playerAttack();
     playerSpecial(dt, in.pressed[BTN_SPECIAL], in.held[BTN_SPECIAL]);
@@ -245,7 +251,8 @@ void Game::updatePlayer(float dt, const InputState& in) {
             }
             steerHorizontal(fs.accel * 0.45f, std::max(targetSpeed, p_.state == PState::Glide ? 6.5f * mag : 0.f));
             faceWish(6.f);
-            p_.vel.y -= fs.gravity * dt;
+            p_.vel.y -= fs.gravity * (submerged ? 0.35f : 1.f) * dt;  // Abysshell drifts down through water
+            if (submerged) p_.vel.y = std::max(p_.vel.y, -5.f);
             if (!in.held[BTN_JUMP]) p_.jumpHeld = false;
             // short hop: release jump early to cut the ascent
             if (!in.held[BTN_JUMP] && p_.vel.y > 0 && p_.state == PState::Air && !p_.leaping) p_.vel.y -= fs.gravity * dt;
@@ -461,7 +468,9 @@ void Game::updatePlayer(float dt, const InputState& in) {
         if (p_.pos.y <= ground + (airborne ? 0.f : 0.35f) && p_.vel.y <= 0.01f) {
             // steep-slope limit: can't walk up cliffs made of terrain
             Vec3 n = world_.terrainNormal(p_.pos.x, p_.pos.z);
-            if (groundBox < 0 && n.y < 0.6f && ground > oldGround + 0.02f && !airborne) {
+            // (Abysshell clambers up steep lake beds while it's in the water)
+            bool wading = p_.form == FORM_ABYSSHELL && world_.inWater(p_.pos.x, p_.pos.z) && p_.pos.y < wl + 0.3f;
+            if (groundBox < 0 && n.y < 0.6f && ground > oldGround + 0.02f && !airborne && !wading) {
                 p_.pos.x = old.x;
                 p_.pos.z = old.z;
                 ground = oldGround;
@@ -511,7 +520,9 @@ void Game::updatePlayer(float dt, const InputState& in) {
     if (nowDeep && p_.pos.y < wl - fs.height * 0.5f &&
         (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide ||
          p_.state == PState::Dodge || p_.state == PState::Charge)) {
-        if (fs.canSwim && region_ != REGION_FROSTFALL) {
+        if (p_.form == FORM_ABYSSHELL && !world_.lava) {
+            // too heavy to float: it just keeps walking along the bottom
+        } else if (fs.canSwim && region_ != REGION_FROSTFALL) {
             setState(PState::Swim);
             synth_.play(Sfx::Splash);
             burst(Vec3{p_.pos.x, wl, p_.pos.z}, {0.7f, 0.85f, 1}, 12, 3.f, 0.4f, 0.6f);
@@ -528,6 +539,16 @@ void Game::updatePlayer(float dt, const InputState& in) {
     if (p_.state == PState::Ground && !nowDeep && newDepth <= 0.01f && p_.onGround) {
         if (p_.stateT > 0.3f) p_.lastSafe = p_.pos;
     }
+    // Underwater currents sweep swimmers and divers along; Abysshell's weight anchors it.
+    for (const Current& cu : world_.currents) {
+        if (p_.pos.x < cu.mn.x || p_.pos.x > cu.mx.x || p_.pos.z < cu.mn.z || p_.pos.z > cu.mx.z || p_.pos.y > cu.mx.y ||
+            p_.pos.y + fs.height < cu.mn.y)
+            continue;
+        p_.pos += cu.push * ((p_.form == FORM_ABYSSHELL ? 0.1f : 1.f) * dt);
+        world_.resolveCylinder(p_.pos, fs.radius, fs.height);
+        if (p_.form != FORM_ABYSSHELL && messageT_ <= 0) showMessage("The undertow is far too strong to swim against!", 1.5f);
+    }
+    if (!world_.plates.empty()) pressPlates();
     // Never sink below terrain
     float th = world_.terrainHeight(p_.pos.x, p_.pos.z);
     if (p_.pos.y < th) p_.pos.y = th;
@@ -628,6 +649,13 @@ void Game::playerAttack() {
             hitWorldAt(origin + forwardOf(p_.yaw) * 0.5f, 1.5f, Element::Storm, 1.6f * stageMul(save_, FORM_STORMTAIL, 0.25f));
             burst(origin + forwardOf(p_.yaw) * 0.5f, {0.6f, 0.9f, 1.0f}, 6, 3.f, 0.2f, 0.25f);
             synth_.play(Sfx::Bolt);
+            break;
+        case FORM_ABYSSHELL:  // Shell Bash: a heavy shove with the domed shell
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.8f, 1.8f, Element::Water, 2.2f * stageMul(save_, FORM_ABYSSHELL, 0.25f));
+            burst(origin + forwardOf(p_.yaw) * 0.8f, {0.6f, 0.85f, 0.9f}, 6, 3.f, 0.3f, 0.3f);
+            synth_.play(Sfx::Hit);
+            if (settings_.screenShake) shake_ = std::max(shake_, 0.1f);
             break;
         case FORM_LUMISPRITE:  // Flare: a quick bolt of light
             p_.attackT = 0;
@@ -841,6 +869,13 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 p_.specialT = 0;
                 tongueSnap();
             }
+            break;
+        case FORM_ABYSSHELL:
+            // Shell Guard: hold to pull in under the shell; blows glance off while it lasts.
+            p_.specialT = -1;
+            if (!held || p_.energy <= 0 || (p_.state != PState::Ground && p_.state != PState::Air)) break;
+            p_.specialT = 0.5f;
+            p_.energy -= 12.f * dt;
             break;
         case FORM_STORMTAIL: {
             // Bolt Dash: snap to the nearest lightning rod ahead, or streak forward if there is none.
@@ -1135,6 +1170,37 @@ int Game::boltTarget() const {
         }
     }
     return best;
+}
+
+// Tidewell Sanctum: heavy plates on the lake bed latch down under Abysshell's weight.
+void Game::pressPlates() {
+    const FormStats& fs = formStats(p_.form);
+    for (size_t i = 0; i < world_.plates.size(); ++i) {
+        const Vec3& pl = world_.plates[i];
+        if ((save_.sanctumPlates & (1 << i)) || lenXZ(p_.pos - pl) > 1.3f || std::fabs(p_.pos.y - pl.y) > 0.7f) continue;
+        if (p_.form != FORM_ABYSSHELL || !p_.onGround) {
+            if (messageT_ <= 0) showMessage("A heavy stone plate. " + std::string(fs.name) + " is far too light to press it down.", 2.f);
+            continue;
+        }
+        save_.sanctumPlates |= 1 << i;
+        synth_.play(Sfx::Break);
+        burst(pl + Vec3{0, 0.3f, 0}, {0.7f, 0.9f, 1.0f}, 30, 4.f, 0.6f, 0.8f);
+        if (settings_.screenShake) shake_ = std::max(shake_, 0.3f);
+        int n = 0;
+        for (int k = 0; k < 3; ++k) n += (save_.sanctumPlates >> k) & 1;
+        if (save_.sanctumPlates == 7) {
+            for (Box& b : world_.boxes)
+                if (b.kind == BoxKind::Gate && b.alive) {
+                    b.alive = false;
+                    burst((b.mn + b.mx) * 0.5f, {0.5f, 0.85f, 1.0f}, 60, 6.f, 0.7f, 1.4f);
+                }
+            synth_.play(Sfx::Rescue);
+            showMessage("All three plates are down! With a long groan, the temple's Tide Gate sinks open.", 5.f);
+        } else {
+            showMessage("The plate sinks with a heavy clunk! " + std::to_string(n) + " of 3 pressed.", 3.f);
+        }
+        autosave();
+    }
 }
 
 }  // namespace k64

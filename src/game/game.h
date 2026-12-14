@@ -195,7 +195,9 @@ struct SaveData {
     bool emberHeartstone = false;
     std::array<int, REGION_COUNT> dug{};
     int keepDynamos = 0;           // Clockspire Keep: bitmask of charged dynamos (1 lift, 2 gate)
-    bool gearHeartstone = false;  // per region: bitmask of dig spots already dug up
+    bool gearHeartstone = false;
+    int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
+    bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -289,6 +291,7 @@ private:
     void surface();               // Burrowfang pops back out of the ground
     int boltTarget() const;       // Stormtail: the rod a Bolt Dash would snap to, or -1
     void chargeDynamo(int bit);
+    void pressPlates();
     void updateKeep(float dt);
     float liftT_ = 0, liftWait_ = 0;
     int liftDir_ = 1;

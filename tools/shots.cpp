@@ -441,5 +441,28 @@ int main(int argc, char** argv) {
     g.setCameraYaw(-0.5f);
     step(g, 230);
     shot("54_keep_spire_and_hall", 640, 480, false);
+    // Tidewell Sanctum: the drowned basin, Abysshell on the lake bed, the temple gate.
+    g.save().gearHeartstone = true;
+    g.save().unlocked[FORM_ABYSSHELL] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_SANCTUM, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 0 0 22");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("55_sanctum_basin", 640, 480, false);
+    g.transformTo(FORM_ABYSSHELL);
+    g.player().pos = {12, g.world().terrainHeight(12, 2), 2};
+    g.player().state = PState::Ground;
+    g.player().yaw = 0;
+    g.setCameraYaw(0.4f);
+    step(g, 60, 0.6f);
+    shot("56_abysshell_lake_bed", 640, 480, false);
+    g.runCommand("tp 0 2 -18");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 60);
+    shot("57_sanctum_tide_gate", 640, 480, false);
     return 0;
 }

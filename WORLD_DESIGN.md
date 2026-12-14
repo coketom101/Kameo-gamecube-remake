@@ -8,7 +8,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Crystal Caverns | Glowing crystals, mining trench, underground lake | Magmaback (built); Burrowfang, Lumisprite (planned) | Prism Golem (built) | **First chamber playable** |
 | Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm | **Playable** (0.11), boss planned |
 | Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal | **Playable** (0.13), boss planned |
-| Sunken Sanctuary | Underwater temple | Abysshell | Tide Leviathan | Planned |
+| Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Tide Leviathan | **Playable** (0.14), boss planned |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
 | Celestial Islands | Floating islands, wind | Galecrest | Storm Roc | Planned |
 | The Dark Citadel | Final fortress | (all) | The Thornwarden | Planned |
@@ -40,6 +40,13 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Sanctum interior:** the Amber Heartstone, plus Lumisprite's cage (0.8).
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
+
+## Tidewell Sanctum (implemented in 0.14, original reconstruction)
+- Reached through the hub's north-east waygate once the Clockwork Heartstone is home. A deep, drowned temple basin (bed about 6 m down) under cool sea light, with broken pillars rising from the water.
+- Abysshell's cage lies on the bed in the south-west; Tidefin dives to free it.
+- Three heavy **bed plates**: one in open water, one in the west hollow, one at the far end of **the Undertow**, a walled channel whose current throws swimmers and divers straight back out. Abysshell walks through it.
+- With all three plates down, the temple's **Tide Gate** sinks open on the island, and the **Tide Heartstone** waits inside (seven in all).
+- 10 motes (three on the bed, two on the island), 3 glowgrubs, 3 enemies. Boss (Tide Leviathan) still to do.
 
 ## Clockspire Keep (implemented in 0.13, original reconstruction)
 - Reached through the hub's north-west waygate once the Ember Heartstone is home. A ruined clockwork castle under a grey, thundery sky.

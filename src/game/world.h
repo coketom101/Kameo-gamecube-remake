@@ -26,7 +26,7 @@ struct Box {
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_KEEP, REGION_COUNT };
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_KEEP, REGION_SANCTUM, REGION_COUNT };
 const char* regionName(int r);
 
 // A waygate: walking into it moves Fenna to another region.
@@ -49,6 +49,10 @@ struct Updraft {
 struct Rod {
     Vec3 tip;
     int dynamo = -1;  // -1 none, else bit index in the region's dynamo mask
+};
+// An underwater current: pushes swimmers and divers along `push` (m/s). Abysshell barely feels it.
+struct Current {
+    Vec3 mn, mx, push;
 };
 struct Npc {
     Vec3 pos;
@@ -90,6 +94,9 @@ public:
     bool burrowing = false;  // set each frame: Burrowfang is underground, so Palisades don't block it
     std::vector<Vec3> digSpots;  // soft mounds Burrowfang can dig up
     std::vector<Rod> rods;
+    std::vector<Current> currents;
+    std::vector<Vec3> plates;     // heavy pressure plates on a lake bed (only Abysshell's weight presses them)
+    float bedDepth = 0;           // how far the lake bed drops below the water (for the deep sanctum basin)
     int liftBox = -1;            // index of the Lift box, if any
     float liftLow = 0, liftHigh = 0;  // its top height at rest and fully raised
     bool revealPhantoms = false;  // set each frame: Lumisprite's glow makes Phantom boxes solid  // Mossgate Ruins: rune braziers Emberclaw must light
@@ -119,6 +126,7 @@ private:
     void buildFrostfall();
     void buildHighlands();
     void buildKeep();
+    void buildSanctum();
     void buildBoxMeshes();
     void gladeSpots();
     void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);

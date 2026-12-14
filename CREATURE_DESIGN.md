@@ -9,7 +9,7 @@ All 12 creatures are **new designs** for this project. They are not recovered or
 | 3 | Pyrowing | Fire | Aerial striker | Short flight, updrafts | Lights braziers | Sparkwing → Pyrowing → Phoenixwing | Implemented (0.11) |
 | 4 | Tidefin | Water | Water projectiles | Fast swim, deep dive | Submerged tunnels | Tidepup → Tidefin → Tidelord | **Playable** |
 | 5 | Frostmaw | Ice | Freezing breath | Freezes water into platforms | Freezes enemies and fans | Frostcub → Frostmaw → Glaciermaw | Planned |
-| 6 | Abysshell | Water | Underwater guardian | Walks on lake beds | Heavy switches | Shellet → Abysshell → Leviashell | Planned |
+| 6 | Abysshell | Water | Underwater guardian | Walks on lake beds | Heavy switches | Shellet → Abysshell → Leviashell | Implemented (0.14) |
 | 7 | Stonehorn | Earth | Charging bruiser | Bulldozes rubble | Breaks cracked walls | Pebblehorn → Stonehorn → Mountainhorn | **Playable** |
 | 8 | Thornroot | Plant | Snaring support | Grows climbable vines | Vine bridges | Sproutling → Thornroot → Elderroot | **Playable** |
 | 9 | Burrowfang | Earth | Ambush digger | Tunnels under walls | Buried switches | Diglet → Burrowfang → Quakefang | Implemented (0.12) |
@@ -76,6 +76,12 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Perching on a dynamo's rod charges that machine (Clockspire Keep).
   - Caged in the Old Stable stockade in Clockspire Keep (Burrowfang digs in).
   - Evolution: Zapkit, Stormtail, Tempesttail
+- **Abysshell** (Water, 0.14, original reconstruction): a squat deep-water walker under a heavy bell-shaped dome of teal shell, ridged like cast bronze and freckled with pale glowing spots, on four stubby pillar legs with a hooked beak.
+  - Shell Bash (J): a heavy shove
+  - Shell Guard (hold K): pulls in under the dome. Blows glance off while it lasts, but it shuffles slowly.
+  - Too heavy to float. In deep water it sinks and walks the lake bed, clambers up steep underwater slopes and barely feels currents. Only its weight presses the sanctum's bed plates.
+  - Caged on the bed of Tidewell Sanctum; Tidefin dives down and bubbles the cage open (Tidefin can now attack while diving).
+  - Evolution: Shellet, Abysshell, Leviashell
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)

@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 14 && implemented == 13);
+    CHECK(roster().size() == 14 && implemented == 14);
     return ok;
 }
 
@@ -696,7 +696,7 @@ TEST(waygate_glade_to_hub_and_back) {
     walk(s, 120);
     CHECK(s.g.region() == REGION_HUB);
     CHECK(s.g.world().npcs.size() == 1);
-    CHECK(s.g.world().portals.size() == 6);
+    CHECK(s.g.world().portals.size() == 7);
     CHECK(s.g.world().pedestals.size() == 8);
     // south gate returns to the glade
     s.place(0, 22, kPi);
@@ -1847,6 +1847,96 @@ TEST(gear_lift_carries_fenna) {
     for (int i = 0; i < 900 && w.boxes[w.liftBox].mx.y < 9.1f; ++i) s.run(1);
     s.run(60, [](InputState& in, int) { in.moveY = 1.f; });
     CHECK(s.g.player().pos.y > 8.5f && s.g.player().pos.z < -22.5f);
+    return ok;
+}
+
+TEST(tidewell_sanctum_plates_and_undertow) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    SaveData& sv = s.g.save();
+    // The hub's north-east gate stays dark until the Clockwork Heartstone is home.
+    s.g.enterRegion(REGION_HUB, 0);
+    const float toGate = std::atan2(-5.4f, -1.1f);
+    s.place(13, -19.5f, toGate);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    sv.heartstone = sv.cavernHeartstone = sv.ruinsHeartstone = sv.frostHeartstone = sv.emberHeartstone = sv.gearHeartstone = true;
+    s.place(13, -19.5f, toGate);
+    s.run(130);
+    walk(s, 90);
+    CHECK(s.g.region() == REGION_SANCTUM);
+    if (s.g.region() != REGION_SANCTUM) return ok;
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    const World& w = s.g.world();
+    CHECK(w.plates.size() == 3 && w.currents.size() == 1);
+    CHECK(s.g.cages().size() == 1 && s.g.cages()[0].pos.y < -4.f);  // Abysshell's cage lies on the bed
+    // Tidefin dives to the cage and bubbles it open.
+    sv.unlocked[FORM_TIDEFIN] = true;
+    s.place(-12, 30, 0);
+    CHECK(s.g.transformTo(FORM_TIDEFIN));
+    Player& p = s.g.player();
+    p.pos = {-12, s.g.cages()[0].pos.y + 1.0f, 15.5f};
+    p.state = PState::Dive;
+    p.yaw = 0;
+    s.run(240, [](InputState& in, int i) {
+        in.held[BTN_ATTACK] = i % 16 < 2;
+        in.held[BTN_SPECIAL] = i % 4 == 0;  // keep pressing down against the buoyancy
+    });
+    CHECK(sv.unlocked[FORM_ABYSSHELL]);
+    // Tidefin is too light for a plate...
+    s.run(400);  // let the rescue message clear
+    p.pos = w.plates[0] + Vec3{0, 0.2f, 0};
+    p.state = PState::Dive;
+    s.run(3, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(sv.sanctumPlates == 0);
+    CHECK(s.g.lastMessage().find("too light") != std::string::npos);
+    // ...and the undertow throws it straight back out of the channel.
+    p.pos = {28, s.g.world().waterLevel() - 0.7f, -14};
+    p.state = PState::Swim;
+    s.run(120, [&](InputState& in, int) { steer(s, in, 39, -14); });
+    std::printf("    tidefin in the undertow ended at x %.2f\n", p.pos.x);
+    CHECK(p.pos.x < 26.f);
+    // Abysshell walks the bed and presses all three plates.
+    s.place(10, 22, 0);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(10, 22, 0);
+    CHECK(s.g.transformTo(FORM_ABYSSHELL));
+    float lowest = 100;
+    bool swam = false;
+    auto trek = [&](float x, float z, int frames) {
+        s.run(frames, [&](InputState& in, int) {
+            steer(s, in, x, z, 0.3f);
+            lowest = std::min(lowest, p.pos.y);
+            swam |= p.state == PState::Swim;
+        });
+    };
+    trek(12, -2, 900);
+    CHECK(sv.sanctumPlates & 1);
+    CHECK(lowest < -4.f && !swam);
+    trek(-24, -14, 1200);
+    CHECK(sv.sanctumPlates & 2);
+    bool gate = false;
+    for (const Box& b : w.boxes) gate |= b.kind == BoxKind::Gate && b.alive;
+    CHECK(gate);
+    trek(20, -14, 1200);
+    trek(37.5f, -14, 900);
+    std::printf("    abysshell at (%.2f, %.2f, %.2f), plates %d\n", p.pos.x, p.pos.y, p.pos.z, sv.sanctumPlates);
+    CHECK(sv.sanctumPlates == 7);
+    gate = false;
+    for (const Box& b : w.boxes) gate |= b.kind == BoxKind::Gate && b.alive;
+    CHECK(!gate);
+    // Out of the channel and up onto the island, into the temple for the Tide Heartstone.
+    trek(20, -14, 600);
+    trek(0, -21, 1200);
+    trek(0, -31, 400);
+    std::printf("    abysshell reached (%.2f, %.2f, %.2f)\n", p.pos.x, p.pos.y, p.pos.z);
+    CHECK(sv.tideHeartstone);
+    CHECK(s.g.heartstoneCount() == 7);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().sanctumPlates == 7 && t.g.save().tideHeartstone);
     return ok;
 }
 
