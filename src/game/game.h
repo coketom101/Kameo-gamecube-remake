@@ -373,6 +373,7 @@ public:
     float messageTime() const { return messageT_; }
     void setCameraYaw(float y) { camYaw_ = y; }
     void setCameraPitch(float p) { camPitch_ = p; }
+    void setCameraDistance(float d) { camDist_ = d; }
     float time() const { return time_; }
 
 private:

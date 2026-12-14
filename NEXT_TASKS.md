@@ -51,6 +51,15 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
   - real hand-made models through the import pipeline
   - an interactive play-test on a Windows PC
 
+## Phase 9 status after 0.23
+- Done:
+  - the full-campaign playthrough test
+  - a probe-driven boss damage rebalance
+  - a model pass on Fenna and Stonehorn
+- Still to do:
+  - the same model pass for the other 12 creatures, the bosses and the villagers
+  - human play-testing on Windows for feel and balance
+
 ## Phase 8 status after 0.22
 - Done: map screen, villager side quests, Bloom Seeds, gamepad remapping, difficulty, SFX pass, evolution burst.
 - Still to do:

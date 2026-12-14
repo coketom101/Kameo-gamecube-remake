@@ -118,6 +118,11 @@ Verified by `k64_tests`, 61/61 passing on Linux.
   - Save files: Pause > Save Game writes the chosen file, and autosaves then go to it. Saving over another playthrough's file needs a second press. Title > Load Game opens the file list. Continue loads the newest save. Each file's summary is read back correctly.
   - Post-game: the full-bloom homecoming happens once and survives save/load; Warden Olm's thank-you and mote-count lines appear.
   - New Game opens the storybook (Enter steps through it, Esc skips it); credits open from the title menu; tutorial hints show once each; every region has its own music track.
+- **0.23 additions (tested):**
+  - The full-campaign test passes: New Game to the ending in one save, with no save edits.
+  - Damage per realm for the scripted (non-dodging) run after rebalancing, in hearts: glade 0.5, caverns 3, ruins 4.5, frostfall 4, highlands 5, keep 0, sanctum 1.5, sky 0, citadel 1. The script repositions between rounds in the late fights, so those numbers understate their threat.
+  - Not covered: a human balance pass.
+- Screenshots reviewed (0.23): Fenna before and after the model pass, and the new Stonehorn.
 - **0.22 additions (tested):**
   - The map opens and closes from play and from the pause menu, and the world waits while it is open.
   - Bloom Seeds: in every realm the spots are stable between visits, on dry ground and spread apart. Walking onto them collects them; all 27 give a heart; they survive save/load.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.23.0 (2026-12-14)
+- **Full-campaign playthrough test** (`full_campaign_playthrough`): one save from New Game to the ending.
+  - Every cage, puzzle, boss, Heartstone and hub gate uses real game mechanics, and the test writes nothing into the save. So each realm's needed creatures must really have been freed earlier.
+  - Travel inside a realm uses teleports (each traversal route has its own test).
+  - Result: 8 Heartstones, all 14 creatures, the ending, and the post-game bloom.
+- **Balance pass**, based on a damage probe from that run (god mode now tallies the hits it absorbed):
+  - early bosses hit much harder than late ones, so Mirefang's slam and the Prism Golem's beam drop to half a heart
+  - the Clockwork Seneschal's shock ring, Veilwing's swoop and the Thornwarden's spikes rise to a full heart
+- **Model upgrade, GameCube-era pass** (original designs unchanged):
+  - Fenna now has a readable face (eyes with highlights, brows, cheeks, nose, mouth, ears), a layered copper bob with fringe locks, puffed sleeves, cuffs and hands, a belt with buckle and lantern pouch, a gold skirt hem, rounded boots, and veined two-tone wings. About 4,400 triangles.
+  - Stonehorn has a rounded hide with layered back plates, a brow ridge, muzzle, nostrils, ears, eye highlights, hooves with toes, and a ringed horn.
+- 76 headless tests.
+
 ## 0.22.0 (2026-12-14)
 - **Region map** (M, right stick click or the pause menu) shows:
   - terrain shaded by height, plus walls, waygates (open or sealed), caged creatures, friends, and Fenna with her facing

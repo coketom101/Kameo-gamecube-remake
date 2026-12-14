@@ -30,8 +30,12 @@ int addPart(Model& m, const Vec3& pivot, int parent, int minStage = 0) {
 // ---------------- Fenna (heroine) ----------------
 enum { F_HIPS, F_TORSO, F_HEAD, F_ARM_L, F_ARM_R, F_LEG_L, F_LEG_R, F_WING_L, F_WING_R, F_SKIRT };
 void buildFenna(Model& m) {
+    // Original design: a small forest fairy with a copper bob and a leaf sprig, a sky-blue
+    // tunic with gold trim, brown boots and two pairs of clear dragonfly wings.
+    // GameCube-era pass: rounder forms, a readable face, layered hair and veined wings.
     const Vec3 skin{1.0f, 0.82f, 0.68f}, tunic{0.30f, 0.62f, 0.92f}, trim{0.98f, 0.70f, 0.25f};
     const Vec3 hair{0.85f, 0.38f, 0.16f}, boots{0.45f, 0.28f, 0.18f}, wing{0.75f, 0.95f, 0.9f};
+    const Vec3 leaf{0.32f, 0.78f, 0.3f}, blush{1.0f, 0.62f, 0.6f}, dark{0.08f, 0.1f, 0.18f};
     addPart(m, {0, 0.72f, 0}, -1);         // hips
     addPart(m, {0, 0.08f, 0}, F_HIPS);     // torso
     addPart(m, {0, 0.52f, 0}, F_TORSO);    // head
@@ -42,37 +46,92 @@ void buildFenna(Model& m) {
     addPart(m, {-0.06f, 0.36f, 0.12f}, F_TORSO);
     addPart(m, {0.06f, 0.36f, 0.12f}, F_TORSO);
     addPart(m, {0, 0.05f, 0}, F_HIPS);
-    addCylinder(m.parts[F_TORSO].mesh, 0.17f, 0.21f, 0.46f, 6, col(tunic));
-    addBox(m.parts[F_TORSO].mesh, {0.22f, 0.03f, 0.13f}, col(trim, T(0, 0.02f, 0)));
-    addSphere(m.parts[F_HEAD].mesh, 0.25f, 7, 5, col(skin, T(0, 0.2f, 0)));
-    // copper bob haircut + leaf sprig
-    addSphere(m.parts[F_HEAD].mesh, 0.28f, 7, 4, col(hair, T(0, 0.27f, 0.04f) * S(1.05f, 0.85f, 1.05f)));
-    addCylinder(m.parts[F_HEAD].mesh, 0.05f, 0.0f, 0.35f, 4, col({0.3f, 0.8f, 0.3f}, T(0.08f, 0.48f, 0.05f) * Mat4::rotateZ(-0.5f)));
-    // eyes (front is -Z)
-    addSphere(m.parts[F_HEAD].mesh, 0.045f, 4, 3, col({0.1f, 0.15f, 0.35f}, T(-0.09f, 0.2f, -0.22f)));
-    addSphere(m.parts[F_HEAD].mesh, 0.045f, 4, 3, col({0.1f, 0.15f, 0.35f}, T(0.09f, 0.2f, -0.22f)));
-    for (int side = 0; side < 2; ++side) {
-        Mesh& arm = m.parts[F_ARM_L + side].mesh;
-        addCylinder(arm, 0.06f, 0.07f, 0.42f, 5, col(skin, Mat4::rotateX(kPi)));
-        addSphere(arm, 0.08f, 4, 3, col(trim, T(0, -0.44f, 0)));
-        Mesh& leg = m.parts[F_LEG_L + side].mesh;
-        addCylinder(leg, 0.075f, 0.08f, 0.5f, 5, col(skin, Mat4::rotateX(kPi)));
-        addBox(leg, {0.09f, 0.1f, 0.14f}, col(boots, T(0, -0.62f, -0.03f)));
-        // dragonfly-style twin wings (original design)
-        Mesh& w = m.parts[F_WING_L + side].mesh;
-        float sx = side == 0 ? -1.f : 1.f;
-        Prim wp = col(wing);
-        wp.alpha = 0.7f;
-        addFin(w, {0, 0, 0}, {sx * 0.9f, 0.35f, 0.05f}, {sx * 0.75f, 0.12f, 0.08f}, wp);
-        addFin(w, {0, -0.05f, 0}, {sx * 0.7f, -0.3f, 0.05f}, {sx * 0.55f, -0.12f, 0.08f}, wp);
+    // --- torso: tunic, collar, belt, lantern pouch
+    Mesh& tor = m.parts[F_TORSO].mesh;
+    addCylinder(tor, 0.17f, 0.21f, 0.46f, 10, col(tunic));
+    addSphere(tor, 0.21f, 10, 4, col(tunic, T(0, 0.44f, 0) * S(1.f, 0.35f, 0.85f)));  // rounded shoulders
+    addCylinder(tor, 0.13f, 0.11f, 0.05f, 10, col(trim, T(0, 0.47f, 0)));             // collar
+    addCylinder(tor, 0.075f, 0.07f, 0.09f, 8, col(skin, T(0, 0.5f, 0)));              // neck
+    addCylinder(tor, 0.215f, 0.215f, 0.06f, 10, col(trim * 0.9f, T(0, 0.0f, 0)));      // belt
+    addBox(tor, {0.045f, 0.035f, 0.02f}, col({1.0f, 0.9f, 0.5f}, T(0, 0.03f, -0.21f))); // buckle
+    addBox(tor, {0.06f, 0.07f, 0.04f}, col(boots, T(0.2f, -0.02f, 0.04f)));            // lantern pouch
+    addBox(tor, {0.02f, 0.2f, 0.01f}, col(trim, T(0, 0.24f, -0.2f)));                  // tunic placket
+    // --- head: face, hair, leaf sprig
+    Mesh& hd = m.parts[F_HEAD].mesh;
+    addSphere(hd, 0.25f, 10, 8, col(skin, T(0, 0.2f, 0) * S(1.f, 1.04f, 0.97f)));
+    addSphere(hd, 0.032f, 5, 4, col(skin * 0.95f, T(0, 0.15f, -0.245f)));  // nose
+    for (int sd = -1; sd <= 1; sd += 2) {
+        float x = sd * 0.095f;
+        addSphere(hd, 0.058f, 6, 5, col({0.97f, 0.97f, 1.0f}, T(x, 0.2f, -0.205f) * S(0.85f, 1.15f, 0.5f)));  // eye white
+        addSphere(hd, 0.042f, 6, 5, col({0.12f, 0.32f, 0.55f}, T(x, 0.195f, -0.228f) * S(0.85f, 1.1f, 0.45f)));  // iris
+        addSphere(hd, 0.022f, 4, 3, col(dark, T(x, 0.195f, -0.243f) * S(1.f, 1.f, 0.4f)));                         // pupil
+        addSphere(hd, 0.012f, 3, 3, col({1, 1, 1}, T(x + 0.014f, 0.214f, -0.25f)));                                // highlight
+        addBox(hd, {0.045f, 0.01f, 0.012f}, col(hair * 0.8f, T(x, 0.275f, -0.225f) * Mat4::rotateZ(-sd * 0.15f)));  // brow
+        addSphere(hd, 0.04f, 5, 4, col(blush, T(sd * 0.15f, 0.13f, -0.19f) * S(1.f, 0.6f, 0.4f)));                 // cheek
+        addSphere(hd, 0.06f, 5, 4, col(skin, T(sd * 0.245f, 0.19f, 0.01f) * S(0.5f, 1.f, 0.8f)));                  // ear
     }
-    addCylinder(m.parts[F_SKIRT].mesh, 0.32f, 0.18f, 0.26f, 7, col(tunic * 0.85f, T(0, -0.22f, 0)), false);
+    addBox(hd, {0.035f, 0.008f, 0.01f}, col({0.6f, 0.25f, 0.25f}, T(0, 0.085f, -0.235f)));  // mouth
+    // copper bob: a cap, a fringe of locks across the brow, side locks and a flicked-out back
+    addSphere(hd, 0.28f, 12, 6, col(hair, T(0, 0.27f, 0.04f) * S(1.05f, 0.85f, 1.05f)));
+    for (int k = -2; k <= 2; ++k)
+        addSphere(hd, 0.075f, 6, 4, col(hair * (k % 2 ? 0.94f : 1.f), T(k * 0.07f, 0.33f - std::abs(k) * 0.01f, -0.2f) *
+                                                                         Mat4::rotateZ(k * 0.25f) * S(0.8f, 1.2f, 0.6f)));
+    for (int sd = -1; sd <= 1; sd += 2) {
+        addSphere(hd, 0.1f, 6, 5, col(hair, T(sd * 0.23f, 0.14f, -0.03f) * S(0.55f, 1.3f, 0.9f)));   // side lock
+        addSphere(hd, 0.09f, 6, 4, col(hair * 0.92f, T(sd * 0.14f, 0.06f, 0.2f) * Mat4::rotateZ(sd * 0.6f) * S(1.3f, 0.6f, 0.8f)));  // flick
+    }
+    addSphere(hd, 0.2f, 8, 5, col(hair, T(0, 0.14f, 0.15f) * S(1.15f, 0.9f, 0.7f)));  // back of the bob
+    addCylinder(hd, 0.018f, 0.012f, 0.16f, 5, col(leaf * 0.7f, T(0.06f, 0.5f, 0.04f) * Mat4::rotateZ(-0.35f)));  // sprig stem
+    addFin(hd, {0.1f, 0.64f, 0.04f}, {0.3f, 0.78f, 0.02f}, {0.22f, 0.62f, 0.06f}, col(leaf));
+    addFin(hd, {0.1f, 0.64f, 0.04f}, {0.04f, 0.86f, 0.0f}, {0.15f, 0.76f, 0.06f}, col(leaf * 1.1f));
+    for (int side = 0; side < 2; ++side) {
+        float sx = side == 0 ? -1.f : 1.f;
+        // --- arms: puffed sleeve, forearm, gold cuff, hand
+        Mesh& arm = m.parts[F_ARM_L + side].mesh;
+        addSphere(arm, 0.095f, 8, 6, col(tunic, T(0, -0.04f, 0) * S(1.f, 1.1f, 1.f)));
+        addCylinder(arm, 0.055f, 0.065f, 0.34f, 8, col(skin, T(0, -0.06f, 0) * Mat4::rotateX(kPi)));
+        addCylinder(arm, 0.072f, 0.07f, 0.06f, 8, col(trim, T(0, -0.36f, 0)));
+        addSphere(arm, 0.07f, 7, 5, col(skin, T(0, -0.45f, -0.01f) * S(0.9f, 1.1f, 0.8f)));
+        addSphere(arm, 0.03f, 4, 3, col(skin, T(-sx * 0.05f, -0.42f, -0.05f)));  // thumb
+        // --- legs: stocking, boot with a rolled cuff and rounded toe
+        Mesh& leg = m.parts[F_LEG_L + side].mesh;
+        addCylinder(leg, 0.07f, 0.08f, 0.5f, 8, col(skin, Mat4::rotateX(kPi)));
+        addCylinder(leg, 0.095f, 0.085f, 0.2f, 8, col(boots, T(0, -0.66f, 0)));
+        addCylinder(leg, 0.105f, 0.105f, 0.05f, 8, col(boots * 1.25f, T(0, -0.47f, 0)));
+        addSphere(leg, 0.1f, 8, 5, col(boots, T(0, -0.64f, -0.07f) * S(0.95f, 0.6f, 1.45f)));
+        addBox(leg, {0.09f, 0.015f, 0.13f}, col(boots * 0.6f, T(0, -0.7f, -0.04f)));  // sole
+        // --- dragonfly wings: a clear membrane, a darker leading edge and a few veins
+        Mesh& w = m.parts[F_WING_L + side].mesh;
+        Prim wp = col(wing);
+        wp.alpha = 0.55f;
+        Prim edge = col(wing * Vec3{0.55f, 0.85f, 0.95f});
+        edge.alpha = 0.85f;
+        auto wingShape = [&](float span, float lift, float droop) {
+            Vec3 o{0, droop * 0.15f, 0};
+            Vec3 tip{sx * span, lift, 0.05f}, lead{sx * span * 0.55f, lift * 0.85f + 0.06f, 0.06f};
+            Vec3 trail{sx * span * 0.6f, lift * 0.35f - 0.04f, 0.07f}, back{sx * span * 0.9f, lift * 0.75f, 0.06f};
+            addFin(w, o, lead, trail, wp);
+            addFin(w, lead, tip, back, wp);
+            addFin(w, lead, back, trail, wp);
+            addFin(w, o, lead, lead + Vec3{0, -0.02f, 0}, edge);  // leading-edge vein
+            addFin(w, lead, tip, tip + Vec3{0, -0.02f, 0}, edge);
+            addFin(w, o, back, back + Vec3{0, -0.012f, 0}, edge);  // centre vein
+        };
+        wingShape(0.92f, 0.36f, 0.f);
+        wingShape(0.72f, -0.3f, -0.3f);
+    }
+    // --- skirt with a gold hem
+    addCylinder(m.parts[F_SKIRT].mesh, 0.32f, 0.18f, 0.26f, 12, col(tunic * 0.85f, T(0, -0.22f, 0)), false);
+    addCylinder(m.parts[F_SKIRT].mesh, 0.335f, 0.325f, 0.035f, 12, col(trim, T(0, -0.235f, 0)), false);
 }
 
 // ---------------- Stonehorn ----------------
 enum { S_BODY, S_HEAD, S_LEG0, S_LEG1, S_LEG2, S_LEG3, S_TAIL, S_PLATES1, S_PLATES2 };
 void buildStonehorn(Model& m) {
+    // Original design: a stocky rock-hided rhino-beetle grazer with one ivory horn and amber eyes.
+    // GameCube-era pass: rounded hide, layered armour plates, a face with brow ridge and nostrils.
     const Vec3 hide{0.55f, 0.50f, 0.45f}, belly{0.75f, 0.68f, 0.55f}, horn{0.95f, 0.9f, 0.75f}, moss{0.35f, 0.6f, 0.25f};
+    const Vec3 eye{0.95f, 0.75f, 0.2f}, dark{0.12f, 0.1f, 0.1f};
     addPart(m, {0, 0.95f, 0}, -1);
     addPart(m, {0, 0.15f, -0.85f}, S_BODY);
     const float lx[4] = {-0.45f, 0.45f, -0.45f, 0.45f}, lz[4] = {-0.55f, -0.55f, 0.55f, 0.55f};
@@ -80,22 +139,41 @@ void buildStonehorn(Model& m) {
     addPart(m, {0, 0.1f, 0.85f}, S_BODY);
     addPart(m, {0, 0.45f, 0}, S_BODY, 1);
     addPart(m, {0, 0.55f, 0}, S_BODY, 2);
-    addBox(m.parts[S_BODY].mesh, {0.6f, 0.45f, 0.85f}, col(hide));
-    addBox(m.parts[S_BODY].mesh, {0.5f, 0.1f, 0.7f}, col(belly, T(0, -0.42f, 0)));
-    addBox(m.parts[S_HEAD].mesh, {0.38f, 0.33f, 0.4f}, col(hide, T(0, 0, -0.2f)));
-    addCylinder(m.parts[S_HEAD].mesh, 0.16f, 0.0f, 0.65f, 5, col(horn, T(0, 0.1f, -0.55f) * Mat4::rotateX(-1.2f)));
-    addSphere(m.parts[S_HEAD].mesh, 0.06f, 4, 3, col({0.95f, 0.75f, 0.2f}, T(-0.25f, 0.12f, -0.45f)));
-    addSphere(m.parts[S_HEAD].mesh, 0.06f, 4, 3, col({0.95f, 0.75f, 0.2f}, T(0.25f, 0.12f, -0.45f)));
-    for (int i = 0; i < 4; ++i) {
-        addBox(m.parts[S_LEG0 + i].mesh, {0.17f, 0.4f, 0.17f}, col(hide * 0.85f, T(0, -0.3f, 0)));
-        addBox(m.parts[S_LEG0 + i].mesh, {0.2f, 0.08f, 0.22f}, col(horn * 0.7f, T(0, -0.68f, -0.03f)));
+    Mesh& body = m.parts[S_BODY].mesh;
+    addSphere(body, 0.62f, 12, 8, col(hide, S(1.0f, 0.78f, 1.45f)));
+    addSphere(body, 0.5f, 10, 6, col(belly, T(0, -0.2f, 0) * S(0.95f, 0.55f, 1.35f)));
+    for (int k = 0; k < 4; ++k)  // overlapping back plates, darker toward the rump
+        addSphere(body, 0.36f, 8, 5, col(hide * (0.92f - k * 0.05f), T(0, 0.33f, -0.55f + k * 0.38f) * S(1.3f, 0.45f, 0.75f)));
+    Mesh& hd = m.parts[S_HEAD].mesh;
+    addSphere(hd, 0.36f, 10, 7, col(hide, T(0, 0, -0.18f) * S(1.f, 0.9f, 1.15f)));
+    addSphere(hd, 0.22f, 8, 6, col(belly * 0.95f, T(0, -0.1f, -0.48f) * S(1.1f, 0.85f, 0.9f)));  // muzzle
+    addSphere(hd, 0.3f, 8, 4, col(hide * 0.85f, T(0, 0.17f, -0.25f) * S(1.15f, 0.35f, 0.7f)));    // brow ridge
+    addCylinder(hd, 0.16f, 0.0f, 0.65f, 10, col(horn, T(0, 0.1f, -0.55f) * Mat4::rotateX(-1.2f)));
+    addCylinder(hd, 0.17f, 0.16f, 0.06f, 10, col(horn * 0.8f, T(0, 0.08f, -0.53f) * Mat4::rotateX(-1.2f)));  // horn base ring
+    for (int sd = -1; sd <= 1; sd += 2) {
+        float x = sd * 0.24f;
+        addSphere(hd, 0.07f, 6, 5, col(eye, T(x, 0.1f, -0.42f)));
+        addSphere(hd, 0.035f, 4, 3, col(dark, T(x * 1.02f, 0.1f, -0.48f)));
+        addSphere(hd, 0.015f, 3, 3, col({1, 1, 1}, T(x + 0.02f, 0.13f, -0.49f)));
+        addSphere(hd, 0.035f, 4, 3, col(dark, T(sd * 0.08f, -0.08f, -0.68f) * S(1.f, 0.6f, 0.5f)));  // nostril
+        addSphere(hd, 0.09f, 6, 4, col(hide * 0.9f, T(sd * 0.3f, 0.2f, -0.05f) * S(0.6f, 1.f, 0.5f)));  // ear
     }
-    addCylinder(m.parts[S_TAIL].mesh, 0.1f, 0.03f, 0.6f, 4, col(hide, Mat4::rotateX(1.9f)));
-    // evolution: mossy rock plates, then crystal ridge
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 4; ++i) {
+        Mesh& leg = m.parts[S_LEG0 + i].mesh;
+        addCylinder(leg, 0.17f, 0.15f, 0.55f, 8, col(hide * 0.85f, T(0, 0.05f, 0) * Mat4::rotateX(kPi)));
+        addSphere(leg, 0.2f, 8, 5, col(hide * 0.85f, T(0, 0.0f, 0) * S(1.f, 0.9f, 1.f)));  // shoulder/haunch
+        addSphere(leg, 0.17f, 8, 4, col(horn * 0.7f, T(0, -0.62f, -0.03f) * S(1.1f, 0.5f, 1.2f)));  // hoof
+        for (int t = -1; t <= 1; t += 2) addBox(leg, {0.015f, 0.05f, 0.02f}, col(dark, T(t * 0.05f, -0.62f, -0.2f)));
+    }
+    addCylinder(m.parts[S_TAIL].mesh, 0.1f, 0.03f, 0.6f, 6, col(hide, Mat4::rotateX(1.9f)));
+    addSphere(m.parts[S_TAIL].mesh, 0.07f, 5, 4, col(hide * 0.8f, T(0, -0.2f, 0.57f)));
+    // evolution: mossy rock plates, then a crystal ridge
+    for (int i = 0; i < 3; ++i) {
         addBox(m.parts[S_PLATES1].mesh, {0.32f, 0.12f, 0.2f}, col(moss, T(0, 0, -0.5f + i * 0.5f) * Mat4::rotateX(0.2f)));
+        addSphere(m.parts[S_PLATES1].mesh, 0.12f, 6, 4, col(moss * 1.2f, T(0.18f, 0.08f, -0.45f + i * 0.5f)));
+    }
     for (int i = 0; i < 3; ++i)
-        addCylinder(m.parts[S_PLATES2].mesh, 0.16f, 0.0f, 0.55f, 4, col({0.6f, 0.75f, 1.0f}, T(0, 0, -0.5f + i * 0.5f)));
+        addCylinder(m.parts[S_PLATES2].mesh, 0.16f, 0.0f, 0.55f, 6, col({0.6f, 0.75f, 1.0f}, T(0, 0, -0.5f + i * 0.5f)));
 }
 
 // ---------------- Emberclaw ----------------

@@ -34,6 +34,34 @@ int main(int argc, char** argv) {
         r.saveBMP(p, dither);
         std::printf("%s (%d tris)\n", p.c_str(), r.trianglesDrawn);
     };
+    if (argc > 2 && std::string(argv[2]) == "fenna") {
+        // Close-ups of the heroine for model work: front three-quarter and back.
+        g.startNewGame();
+        g.setMode(Mode::Playing);
+        g.enterRegion(REGION_HUB, 0);
+        for (int k = 0; k < 2; ++k) {
+            g.player().pos = {14, g.world().terrainHeight(14, 0), 0};
+            g.player().vel = {};
+            g.player().yaw = k == 0 ? 2.6f : 0.3f;
+            g.setCameraYaw(0.f);
+            g.setCameraPitch(0.12f);
+            g.setCameraDistance(2.6f);
+            step(g, 400);
+            g.player().yaw = k == 0 ? 2.6f : 0.3f;
+            step(g, 1);
+            shot(k == 0 ? "fenna_front" : "fenna_back", 640, 480, false);
+        }
+        g.save().unlocked[FORM_STONEHORN] = true;
+        g.transformTo(FORM_STONEHORN);
+        s.ghostShell = false;
+        g.player().yaw = 2.4f;
+        g.setCameraDistance(4.f);
+        step(g, 120);
+        g.player().yaw = 2.4f;
+        step(g, 1);
+        shot("stonehorn_close", 640, 480, false);
+        return 0;
+    }
     if (argc > 2 && std::string(argv[2]) == "evo") {
         // Evolution lineup: every creature at stages 0, 1 and 2 (stage XP: level 1, 3 and 6).
         const int xpFor[3] = {0, CreatureProgress::xpForLevel(3), CreatureProgress::xpForLevel(6)};
