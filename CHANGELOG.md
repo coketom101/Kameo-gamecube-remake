@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.24.0 (2026-12-14)
+- **Blender models for Fenna and all 14 creatures** (original reconstruction; same original designs as before, with more detail):
+  - built by Python scripts that drive Blender (`tools/blender/build.py all`); each writes `assets/models/<name>.glb`, which the game loads, and an editable `art/blender/<name>.blend`
+  - rigged, with 9–12 keyframed clips each (idle, walk, run, jump, fall, attack, special, hurt, dodge, plus glide, swim, climb or charge where the form uses them)
+  - painted 256 px atlas, evolution parts on `_stage1` / `_stage2` materials, 1,200–3,000 triangles each, all within the creature budget in `k64_modelcheck`
+  - new toolkit helpers: bendy tubes (`seg`, `chain`) and shared animation sets for four-legged, upright and bird creatures
+- **Glowing parts**: a material whose name contains "glow" (or that has an emissive colour) is now drawn full-bright. Eyes, magma seams, embers, Lumisprite's light and Stormtail's charged tail use it.
+- Stonehorn's charge clip now lowers its head (the sign was flipped).
+- `k64_shots <dir> evo 2` renders the evolution lineup at double size.
+- 77 headless tests (new: every shipped model loads with its clips, stage parts and glow parts).
+
 ## 0.23.0 (2026-12-14)
 - **Full-campaign playthrough test** (`full_campaign_playthrough`): one save from New Game to the ending.
   - Every cage, puzzle, boss, Heartstone and hub gate uses real game mechanics, and the test writes nothing into the save. So each realm's needed creatures must really have been freed earlier.

@@ -57,7 +57,10 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
   - a probe-driven boss damage rebalance
   - a model pass on Fenna and Stonehorn
 - Still to do:
-  - the same model pass for the other 12 creatures, the bosses and the villagers
+  - ~~the same model pass for the other 12 creatures~~ done in 0.24 as Blender-scripted models (`tools/blender`)
+  - Blender models for the bosses, villagers and props (bramble, cage, mote, heartstone)
+  - visual polish: rim light on characters, better terrain textures, hit sparks and dust, animation blending between clips
+  - game feel: hit-stop, knockback, attack combos, camera framing, faster transformation
   - human play-testing on Windows for feel and balance
 
 ## Phase 8 status after 0.22

@@ -1,6 +1,8 @@
 // Renders a set of reference screenshots headlessly (BMP) for visual review.
 // Usage: k64_shots <outdir>
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include "game/game.h"
@@ -64,6 +66,8 @@ int main(int argc, char** argv) {
     }
     if (argc > 2 && std::string(argv[2]) == "evo") {
         // Evolution lineup: every creature at stages 0, 1 and 2 (stage XP: level 1, 3 and 6).
+        // `k64_shots <dir> evo 2` renders at double size.
+        const int evoScale = argc > 3 ? std::max(1, std::atoi(argv[3])) : 1;
         const int xpFor[3] = {0, CreatureProgress::xpForLevel(3), CreatureProgress::xpForLevel(6)};
         g.startNewGame();
         g.setMode(Mode::Playing);
@@ -83,7 +87,7 @@ int main(int argc, char** argv) {
                 step(g, 70);
                 g.player().yaw = 2.4f;
                 step(g, 1);
-                shot("evo_" + std::to_string(f) + "_" + std::to_string(st), 200, 150, false);
+                shot("evo_" + std::to_string(f) + "_" + std::to_string(st), 200 * evoScale, 150 * evoScale, false);
             }
         }
         return 0;

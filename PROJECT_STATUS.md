@@ -131,6 +131,7 @@ Verified by `k64_tests`, 61/61 passing on Linux.
   - Difficulty scales damage taken (0.5×/1×/1.5×) and enemy health.
   - Every sound effect produces audio.
 - Gamepad remapping and the new sound effects have not been tried with a real pad or speakers; only the logic is tested.
+- Blender models (0.24): Fenna and all 14 creatures are built from `tools/blender/models/*.py` with the `bpy` module (Blender 5.x), pass `k64_modelcheck` within budget, load in game with their clips and stage parts (test `blender_models_ship_complete`), and were reviewed in-game at all three evolution stages (`k64_shots <dir> evo 2`). The .blend files were written by the same run; they have not been opened in the Blender UI here.
 - Screenshots reviewed (0.22): region maps (glade, highlands), villager Tansy, a Bloom Seed in a nook, and an evolution lineup of all 14 creatures at stages 1 to 3.
 - Screenshots reviewed (0.21): storybook card, credits, Load Game menu, the hub in full bloom.
 
@@ -142,6 +143,5 @@ Verified by `k64_tests`, 61/61 passing on Linux.
   - Not covered: interactive play with a keyboard or gamepad on Windows. Wine in the build container still crashes, so Windows runs happen only in CI.
 
 ## Not yet built
-- Map screen
-- Real hand-made models: the pipeline is ready, but no final art exists yet
+- Hand-sculpted models: Fenna and the creatures are scripted Blender models (0.24); bosses, villagers and props still use built-in primitive art
 - GPU renderer backend
