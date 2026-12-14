@@ -294,6 +294,13 @@ void Game::update(float dt, const InputState& in) {
         case Mode::Credits:
             updateCredits(dt, in);
             break;
+        case Mode::Map:
+            if (in.pressed[BTN_MAP] || in.pressed[BTN_PAUSE] || in.pressed[BTN_BACK] || in.pressed[BTN_CONFIRM]) {
+                mode_ = mapReturn_;
+                if (mode_ == Mode::Paused) menuIndex_ = 2;
+                synth_.play(Sfx::MenuSelect);
+            }
+            break;
         case Mode::Files:
             updateFiles(in);
             if (!filesSaving_) camYaw_ += dt * 0.08f;
@@ -345,6 +352,12 @@ void Game::update(float dt, const InputState& in) {
             for (int k = 0; k < 3; ++k)
                 if (in.pressed[BTN_SLOT1 + k] && save_.slots[k] > 0)
                     transformTo(p_.form == save_.slots[k] ? FORM_HEROINE : Form(save_.slots[k]));
+            if (in.pressed[BTN_MAP]) {
+                mapReturn_ = Mode::Playing;
+                mode_ = Mode::Map;
+                synth_.play(Sfx::MenuSelect);
+                break;
+            }
             if (in.pressed[BTN_COMMAND]) {
                 if (companions_.empty()) showMessage("No companions yet. Capture a weakened creature with the Spirit Lantern.", 3.f);
                 else setCompanionOrder(CompanionOrder((order_ + 1) % ORDER_COUNT));
@@ -1001,7 +1014,7 @@ int Game::newestSlot() const {
 void Game::updateMenus(const InputState& in) {
     std::vector<std::string> items;
     if (mode_ == Mode::Title) items = {"new", "continue", "load", "settings", "credits", "quit"};
-    else if (mode_ == Mode::Paused) items = {"resume", "creatures", "save", "settings", "title"};
+    else if (mode_ == Mode::Paused) items = {"resume", "creatures", "map", "save", "settings", "title"};
     else if (mode_ == Mode::Collection) items = {"back"};
     else if (region_ == REGION_CITADEL && save_.thornwardenDefeated) items = {"explore", "credits", "title"};
     else items = {"explore", "title"};
@@ -1046,6 +1059,7 @@ void Game::updateMenus(const InputState& in) {
     else if (it == "creatures") { mode_ = Mode::Collection; menuIndex_ = 0; }
     else if (it == "back") { mode_ = Mode::Paused; menuIndex_ = 1; }
     else if (it == "save") openFiles(true);
+    else if (it == "map") { mapReturn_ = Mode::Paused; mode_ = Mode::Map; }
     else if (it == "title") { mode_ = Mode::Title; menuIndex_ = 0; synth_.setMusic(0); }
 }
 
@@ -1069,7 +1083,7 @@ void Game::updateFiles(const InputState& in) {
                  ((in.pressed[BTN_CONFIRM] || in.pressed[BTN_JUMP]) && menuIndex_ == n - 1);
     if (leave) {
         mode_ = back;
-        menuIndex_ = filesSaving_ ? 2 : 2;  // back onto "Save game" / "Load game"
+        menuIndex_ = filesSaving_ ? 3 : 2;  // back onto "Save game" / "Load game"
         synth_.play(Sfx::MenuSelect);
         return;
     }
@@ -1090,7 +1104,7 @@ void Game::updateFiles(const InputState& in) {
         } else
             showMessage("Could not write save file!", 2.f);
         mode_ = Mode::Paused;
-        menuIndex_ = 2;
+        menuIndex_ = 3;
     } else if (!info.exists) {
         showMessage("That file is empty.", 1.5f);
     } else if (loadFromSlot(slot)) {

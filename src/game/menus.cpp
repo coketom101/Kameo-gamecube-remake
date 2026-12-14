@@ -8,7 +8,7 @@ namespace k64 {
 namespace {
 const char* kActions[] = {"move_forward", "move_back", "move_left", "move_right", "jump",   "attack",
                           "special",      "dodge",     "lock_on",   "wheel",      "walk",   "pause",
-                          "cam_left",     "cam_right", "cam_up",    "cam_down",   "console", "slot1", "slot2", "slot3", "command"};
+                          "cam_left",     "cam_right", "cam_up",    "cam_down",   "console", "slot1", "slot2", "slot3", "command", "map"};
 constexpr int kActionCount = int(sizeof(kActions) / sizeof(kActions[0]));
 const int kFpsOptions[] = {30, 60, 120, 144, 240, 0};
 
@@ -83,11 +83,22 @@ void Game::updateSettingsMenu(const InputState& in) {
     if (mode_ == Mode::Controls) {
         int n = kActionCount + 2;  // + "Reset defaults" + "Back"
         if (rebinding_ >= 0) {
+            // A key rebinds the keyboard; a gamepad button rebinds the pad. Escape cancels.
             if (!in.keyName.empty()) {
                 if (in.keyName != "Escape" || std::string(kActions[rebinding_]) == "pause") {
                     settings_.keys[kActions[rebinding_]] = in.keyName;
                     settingsDirty = true;
                 }
+                rebinding_ = -1;
+                synth_.play(Sfx::MenuSelect);
+            } else if (!in.padName.empty()) {
+                // Swap with any action already on that button so nothing ends up doubled.
+                std::string action = kActions[rebinding_];
+                std::string old = settings_.pad.count(action) ? settings_.pad[action] : "";
+                for (auto& [a, b] : settings_.pad)
+                    if (b == in.padName && a != action) b = old;
+                settings_.pad[action] = in.padName;
+                settingsDirty = true;
                 rebinding_ = -1;
                 synth_.play(Sfx::MenuSelect);
             }
@@ -143,11 +154,14 @@ void Game::renderSettings(Rasterizer& r) {
             drawText(r, x + 8 * sc, ly, (sel ? "> " : "  ") + label, sel ? gold : white, sc);
             if (i < kActionCount) {
                 auto it = settings_.keys.find(kActions[i]);
-                std::string v = (rebinding_ == i) ? "press a key..." : (it != settings_.keys.end() ? it->second : "-");
+                auto pt = settings_.pad.find(kActions[i]);
+                std::string pv = pt != settings_.pad.end() && !pt->second.empty() ? pt->second : "-";
+                std::string v = (rebinding_ == i) ? "press a key or button..."
+                                                  : (it != settings_.keys.end() ? it->second : "-") + "  /  " + pv;
                 drawText(r, x + w - textWidth(v, sc) - 8 * sc, ly, v, rebinding_ == i ? gold : dim, sc);
             }
         }
-        drawText(r, x + 6 * sc, y + h - 11 * sc, "Enter: rebind   Esc: back", dim, sc);
+        drawText(r, x + 6 * sc, y + h - 11 * sc, "Enter/A: rebind (key or pad)  Esc: back", dim, sc);
         return;
     }
     drawText(r, x + 6 * sc, y + 5 * sc, "SETTINGS", gold, sc);

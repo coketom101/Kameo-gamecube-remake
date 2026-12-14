@@ -11,7 +11,11 @@ void Settings::setDefaultKeys() {
             {"lock_on", "F"},      {"wheel", "Q"},       {"walk", "Left Ctrl"},  {"pause", "Escape"},
             {"console", "F1"},     {"cam_left", "Left"}, {"cam_right", "Right"}, {"cam_up", "Up"},
             {"cam_down", "Down"},  {"slot1", "Z"},      {"slot2", "X"},         {"slot3", "C"},
-            {"command", "V"}};
+            {"command", "V"}, {"map", "M"}};
+    // Gamepad layout (Xbox-style names; A = bottom face button). Menus always use A/B and the D-pad.
+    pad = {{"jump", "A"},     {"attack", "X"}, {"special", "B"},  {"dodge", "LB"},   {"lock_on", "LT"},
+           {"wheel", "RB"},   {"pause", "Start"}, {"slot1", "DLeft"}, {"slot2", "Y"}, {"slot3", "DRight"},
+           {"command", "Back"}, {"map", "RS"},  {"walk", "LS"}};
 }
 
 bool Settings::load(const std::string& path) {
@@ -61,6 +65,7 @@ bool Settings::load(const std::string& path) {
             else if (k == "hold_to_glide") holdToGlide = b();
             else if (k == "tutorial_hints") tutorialHints = b();
             else if (k.rfind("key.", 0) == 0) keys[k.substr(4)] = v;
+            else if (k.rfind("pad.", 0) == 0) pad[k.substr(4)] = v;
         } catch (...) {
             // ignore malformed values, keep defaults
         }
@@ -86,6 +91,8 @@ bool Settings::save(const std::string& path) const {
       << "\n[accessibility]\nscreen_shake=" << screenShake << "\nlarge_text=" << largeText
       << "\nhigh_contrast_hud=" << highContrastHud << "\nboss_intros=" << bossIntros << "\nghost_shell=" << ghostShell << "\ngame_speed=" << gameSpeed << "\n[keys]\n";
     for (auto& [k, v] : keys) f << "key." << k << "=" << v << "\n";
+    f << "[gamepad]\n";
+    for (auto& [k, v] : pad) f << "pad." << k << "=" << v << "\n";
     return true;
 }
 

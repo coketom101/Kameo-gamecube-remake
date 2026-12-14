@@ -41,6 +41,23 @@ SDL_Scancode sc(const Settings& s, const char* action) {
     return SDL_GetScancodeFromName(it->second.c_str());
 }
 
+// Gamepad button names used in settings.ini (Xbox-style; A = bottom face button).
+struct PadName { const char* name; SDL_GamepadButton button; };
+const PadName kPadNames[] = {
+    {"A", SDL_GAMEPAD_BUTTON_SOUTH},          {"B", SDL_GAMEPAD_BUTTON_EAST},
+    {"X", SDL_GAMEPAD_BUTTON_WEST},           {"Y", SDL_GAMEPAD_BUTTON_NORTH},
+    {"LB", SDL_GAMEPAD_BUTTON_LEFT_SHOULDER}, {"RB", SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER},
+    {"LS", SDL_GAMEPAD_BUTTON_LEFT_STICK},    {"RS", SDL_GAMEPAD_BUTTON_RIGHT_STICK},
+    {"Back", SDL_GAMEPAD_BUTTON_BACK},        {"Start", SDL_GAMEPAD_BUTTON_START},
+    {"DUp", SDL_GAMEPAD_BUTTON_DPAD_UP},      {"DDown", SDL_GAMEPAD_BUTTON_DPAD_DOWN},
+    {"DLeft", SDL_GAMEPAD_BUTTON_DPAD_LEFT},  {"DRight", SDL_GAMEPAD_BUTTON_DPAD_RIGHT},
+};
+const char* padButtonName(Uint8 b) {
+    for (const PadName& p : kPadNames)
+        if (p.button == b) return p.name;
+    return nullptr;
+}
+
 void ensureTexture(App& a, int w, int h) {
     if (a.texture && a.texW == w && a.texH == h) return;
     if (a.texture) SDL_DestroyTexture(a.texture);
@@ -122,6 +139,7 @@ int main(int argc, char** argv) {
     std::vector<uint32_t> pixels;
     InputState in;
     bool prevHeld[BTN_COUNT] = {};
+    bool prevLT = false, prevRT = false;
     bool running = true;
     const double simDt = 1.0 / 60.0;
     double acc = 0;
@@ -176,6 +194,9 @@ int main(int argc, char** argv) {
                         app.pad = nullptr;
                     }
                     break;
+                case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                    if (const char* n = padButtonName(ev.gbutton.button)) in.padName = n;
+                    break;
                 case SDL_EVENT_TEXT_INPUT:
                     if (game.consoleOpen) in.text += ev.text.text;
                     break;
@@ -217,29 +238,48 @@ int main(int argc, char** argv) {
             float v = SDL_GetGamepadAxis(app.pad, ax) / 32767.f;
             return std::fabs(v) < 0.2f ? 0.f : (v - (v > 0 ? 0.2f : -0.2f)) / 0.8f;
         };
+        // Triggers count as buttons LT/RT once pulled past half way.
+        bool ltNow = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f, rtNow = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.5f;
+        if (ltNow && !prevLT) in.padName = "LT";
+        if (rtNow && !prevRT) in.padName = "RT";
+        prevLT = ltNow;
+        prevRT = rtNow;
+        auto padAct = [&](const char* action) {
+            if (!app.pad) return false;
+            auto it = settings.pad.find(action);
+            if (it == settings.pad.end()) return false;
+            const std::string& n = it->second;
+            if (n == "LT") return ltNow;
+            if (n == "RT") return rtNow;
+            for (const PadName& p : kPadNames)
+                if (n == p.name) return SDL_GetGamepadButton(app.pad, p.button);
+            return false;
+        };
         SDL_MouseButtonFlags mb = SDL_GetMouseState(nullptr, nullptr);
         bool rel = SDL_GetWindowRelativeMouseMode(app.window);
         bool held[BTN_COUNT] = {};
         if (!game.consoleOpen) {
-            held[BTN_JUMP] = key("jump") || pb(SDL_GAMEPAD_BUTTON_SOUTH);
-            held[BTN_ATTACK] = key("attack") || (rel && (mb & SDL_BUTTON_LMASK)) || pb(SDL_GAMEPAD_BUTTON_WEST);
-            held[BTN_SPECIAL] = key("special") || (rel && (mb & SDL_BUTTON_RMASK)) || pb(SDL_GAMEPAD_BUTTON_EAST);
-            held[BTN_DODGE] = key("dodge") || pb(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
-            held[BTN_LOCK] = key("lock_on") || (rel && (mb & SDL_BUTTON_MMASK)) || axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.5f;
-            held[BTN_WHEEL] = key("wheel") || pb(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-            held[BTN_WALK] = key("walk");
+            held[BTN_JUMP] = key("jump") || padAct("jump");
+            held[BTN_ATTACK] = key("attack") || (rel && (mb & SDL_BUTTON_LMASK)) || padAct("attack");
+            held[BTN_SPECIAL] = key("special") || (rel && (mb & SDL_BUTTON_RMASK)) || padAct("special");
+            held[BTN_DODGE] = key("dodge") || padAct("dodge");
+            held[BTN_LOCK] = key("lock_on") || (rel && (mb & SDL_BUTTON_MMASK)) || padAct("lock_on");
+            held[BTN_WHEEL] = key("wheel") || padAct("wheel");
+            held[BTN_WALK] = key("walk") || padAct("walk");
             held[BTN_UP] = ks[SDL_SCANCODE_UP] || key("move_forward") || pb(SDL_GAMEPAD_BUTTON_DPAD_UP);
             held[BTN_DOWN] = ks[SDL_SCANCODE_DOWN] || key("move_back") || pb(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
             bool menu = game.mode() != Mode::Playing && game.mode() != Mode::Wheel;
             held[BTN_LEFT] = pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || (menu && (ks[SDL_SCANCODE_LEFT] || key("move_left")));
             held[BTN_RIGHT] = pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || (menu && (ks[SDL_SCANCODE_RIGHT] || key("move_right")));
-            // Quick-swap form slots: keys Z/X/C, gamepad D-pad left / North (Y) / D-pad right.
-            held[BTN_SLOT1] = key("slot1") || (!menu && pb(SDL_GAMEPAD_BUTTON_DPAD_LEFT));
-            held[BTN_SLOT2] = key("slot2") || pb(SDL_GAMEPAD_BUTTON_NORTH);
-            held[BTN_SLOT3] = key("slot3") || (!menu && pb(SDL_GAMEPAD_BUTTON_DPAD_RIGHT));
-            held[BTN_COMMAND] = key("command") || pb(SDL_GAMEPAD_BUTTON_BACK);
+            // Quick-swap form slots: keys Z/X/C, gamepad D-pad left / Y / D-pad right by default.
+            // In menus the D-pad navigates instead.
+            held[BTN_SLOT1] = key("slot1") || (!menu && padAct("slot1"));
+            held[BTN_SLOT2] = key("slot2") || (!menu && padAct("slot2"));
+            held[BTN_SLOT3] = key("slot3") || (!menu && padAct("slot3"));
+            held[BTN_COMMAND] = key("command") || padAct("command");
+            held[BTN_MAP] = key("map") || padAct("map");
         }
-        held[BTN_PAUSE] = key("pause") || pb(SDL_GAMEPAD_BUTTON_START);
+        held[BTN_PAUSE] = key("pause") || padAct("pause");
         held[BTN_CONFIRM] = ks[SDL_SCANCODE_RETURN] || ks[SDL_SCANCODE_KP_ENTER] || pb(SDL_GAMEPAD_BUTTON_SOUTH);
         held[BTN_BACK] = ks[SDL_SCANCODE_ESCAPE] || pb(SDL_GAMEPAD_BUTTON_EAST);
         held[BTN_CONSOLE] = key("console") || ks[SDL_SCANCODE_GRAVE];

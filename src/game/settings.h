@@ -37,6 +37,8 @@ struct Settings {
     bool tutorialHints = true;  // first-time control hints
     // Key bindings (action -> SDL key name), editable in settings.ini
     std::map<std::string, std::string> keys;
+    // Gamepad bindings (action -> button name: A B X Y LB RB LT RT LS RS Back Start DUp DDown DLeft DRight)
+    std::map<std::string, std::string> pad;
 
     bool retro() const { return presentation == 1; }
     int renderWidth() const { return presentation == 1 ? 320 : presentation == 0 ? 640 : enhancedWidth; }

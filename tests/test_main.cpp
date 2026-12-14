@@ -609,9 +609,9 @@ TEST(settings_menu_changes_values) {
     bool ok = true;
     Sim s;
     s.g.setMode(Mode::Paused);
-    // Pause menu: Resume, Creatures, Save, Settings
+    // Pause menu: Resume, Creatures, Map, Save, Settings
     auto press = [&](Button b) { s.run(1, [&](InputState& in, int) { in.held[b] = true; }); s.run(1); };
-    press(BTN_DOWN); press(BTN_DOWN); press(BTN_DOWN); press(BTN_CONFIRM);
+    press(BTN_DOWN); press(BTN_DOWN); press(BTN_DOWN); press(BTN_DOWN); press(BTN_CONFIRM);
     CHECK(s.g.mode() == Mode::Settings);
     int before = s.s.presentation;
     press(BTN_RIGHT);
@@ -2511,6 +2511,52 @@ TEST(post_game_bloom_and_olm_thanks) {
     return ok;
 }
 
+TEST(gamepad_buttons_can_be_rebound) {
+    bool ok = true;
+    Sim s;
+    CHECK(s.s.pad["jump"] == "A" && s.s.pad["map"] == "RS");
+    s.g.setMode(Mode::Controls);
+    // Row 4 is "jump": start rebinding, then press the gamepad's Y button.
+    for (int i = 0; i < 4; ++i) s.run(2, [](InputState& in, int k) { in.held[BTN_DOWN] = k == 0; });
+    s.run(2, [](InputState& in, int k) { in.held[BTN_CONFIRM] = k == 0; });
+    s.run(1, [](InputState& in, int) { in.padName = "Y"; });
+    CHECK(s.s.pad["jump"] == "Y");
+    CHECK(s.s.pad["slot2"] == "A");  // the old owner of Y takes jump's old button
+    CHECK(s.s.keys["jump"] == "Space");  // the keyboard binding is untouched
+    // Bindings survive a save and load of settings.ini.
+    std::string path = (std::filesystem::temp_directory_path() / "k64_pad_test.ini").string();
+    CHECK(s.s.save(path));
+    Settings t;
+    CHECK(t.load(path) && t.pad["jump"] == "Y" && t.pad["map"] == "RS");
+    std::filesystem::remove(path);
+    return ok;
+}
+
+TEST(region_map_opens_and_closes) {
+    bool ok = true;
+    Sim s;
+    s.g.enterRegion(REGION_HUB, 0);
+    s.run(2, [](InputState& in, int i) { in.held[BTN_MAP] = i == 0; });
+    CHECK(s.g.mode() == Mode::Map);
+    float t = s.g.save().playTime;
+    s.run(30);
+    CHECK(s.g.save().playTime == t);  // the world waits while the map is open
+    s.run(2, [](InputState& in, int i) { in.held[BTN_MAP] = i == 0; });
+    CHECK(s.g.mode() == Mode::Playing);
+    // From the pause menu too, and back to it.
+    s.g.setMode(Mode::Paused);
+    for (int k = 0; k < 2; ++k) s.run(2, [](InputState& in, int i) { in.held[BTN_DOWN] = i == 0; });
+    s.run(2, [](InputState& in, int i) { in.held[BTN_CONFIRM] = i == 0; });
+    CHECK(s.g.mode() == Mode::Map);
+    s.run(2, [](InputState& in, int i) { in.held[BTN_BACK] = i == 0; });
+    CHECK(s.g.mode() == Mode::Paused);
+    // Gate states shown on the map: the glade gate is open, the caverns gate is sealed at the start.
+    int open = 0, sealed = 0;
+    for (const Portal& p : s.g.world().portals) (s.g.portalOpen(p) ? open : sealed)++;
+    CHECK(open >= 1 && sealed >= 1);
+    return ok;
+}
+
 TEST(save_files_menu_and_continue) {
     bool ok = true;
     namespace fs = std::filesystem;
@@ -2528,7 +2574,7 @@ TEST(save_files_menu_and_continue) {
     s.g.save().unlocked[FORM_STONEHORN] = true;
     s.g.save().heartstone = true;
     s.g.setMode(Mode::Paused);
-    for (int i = 0; i < 2; ++i) press(BTN_DOWN);
+    for (int i = 0; i < 3; ++i) press(BTN_DOWN);
     press(BTN_CONFIRM);
     CHECK(s.g.mode() == Mode::Files && s.g.filesSaving());
     press(BTN_DOWN);
@@ -2549,7 +2595,7 @@ TEST(save_files_menu_and_continue) {
         o.run(2, [&](InputState& in, int i) { in.held[b] = i == 0; });
         o.run(3);
     };
-    for (int i = 0; i < 2; ++i) opress(BTN_DOWN);
+    for (int i = 0; i < 3; ++i) opress(BTN_DOWN);
     opress(BTN_CONFIRM);
     opress(BTN_DOWN);
     opress(BTN_CONFIRM);

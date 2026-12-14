@@ -43,6 +43,23 @@ Vec3 fwd(float yaw) { return {-std::sin(yaw), 0, -std::cos(yaw)}; }
 float yawTo(const Vec3& d) { return std::atan2(-d.x, -d.z); }
 }  // namespace
 
+bool Game::portalOpen(const Portal& p) const { return gateState(p, save_) == GateState::Open; }
+bool Game::heartstoneFoundIn(int region) const { return regionHeartstone(save_, region); }
+bool Game::bossBeatenIn(int region) const {
+    switch (region) {
+        case REGION_GLADE: return save_.bossDefeated;
+        case REGION_CAVERNS: return save_.golemDefeated;
+        case REGION_RUINS: return save_.hydraDefeated;
+        case REGION_FROSTFALL: return save_.hailDefeated;
+        case REGION_HIGHLANDS: return save_.wyrmDefeated;
+        case REGION_KEEP: return save_.seneschalDefeated;
+        case REGION_SANCTUM: return save_.gloomeelDefeated;
+        case REGION_SKY: return save_.veilwingDefeated;
+        case REGION_CITADEL: return save_.thornwardenDefeated;
+        default: return false;
+    }
+}
+
 bool Game::hasRegionHeartstone(int region) const { return regionHeartstone(save_, region); }
 
 // Fire near an unlit brazier lights it.

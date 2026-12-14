@@ -193,7 +193,7 @@ struct Thornwarden {
                            kSpikeR = 1.8f;
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro, Prologue, Credits, Files };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro, Prologue, Credits, Files, Map };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
 // steer the lantern bubble into the vortex's heart while the creature tugs it away.
@@ -340,6 +340,9 @@ public:
     SlotSummary peekSlot(int slot) const;
     int newestSlot() const;  // -1 when there is no save at all
     int activeFile() const { return activeFile_; }
+    bool portalOpen(const Portal& p) const;
+    bool heartstoneFoundIn(int region) const;
+    bool bossBeatenIn(int region) const;  // false for regions without a boss
     bool filesSaving() const { return filesSaving_; }
     std::string saveDir = ".";
     std::string assetDir = "assets";  // imported models live in <assetDir>/models
@@ -430,6 +433,8 @@ private:
     int activeFile_ = 0;        // file the autosave writes to (0 = autosave only)
     bool filesSaving_ = false;  // Files menu: saving (from pause) or loading (from title)
     int filesConfirm_ = -1;     // file waiting for a second press before it is overwritten
+    Mode mapReturn_ = Mode::Playing;
+    void renderMap(Rasterizer& r);
     void openFiles(bool saving);
     void updateFiles(const InputState& in);
     void renderFiles(Rasterizer& r);

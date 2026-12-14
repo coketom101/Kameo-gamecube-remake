@@ -9,6 +9,7 @@ enum Button {
     BTN_UP, BTN_DOWN, BTN_LEFT, BTN_RIGHT, BTN_WALK, BTN_CONSOLE,
     BTN_SLOT1, BTN_SLOT2, BTN_SLOT3,  // quick-swap form slots
     BTN_COMMAND,                      // cycle companion order
+    BTN_MAP,                          // open the region map
     BTN_COUNT
 };
 
@@ -21,6 +22,7 @@ struct InputState {
     std::string text;            // typed characters (debug console)
     bool backspace = false;
     std::string keyName;         // name of a key pressed this tick (for rebinding)
+    std::string padName;         // name of a gamepad button pressed this tick (for rebinding)
 
     void clearEdges() {
         for (bool& b : pressed) b = false;
@@ -28,6 +30,7 @@ struct InputState {
         text.clear();
         backspace = false;
         keyName.clear();
+        padName.clear();
         lookX = lookY = 0;
     }
 };

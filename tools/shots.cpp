@@ -648,5 +648,17 @@ int main(int argc, char** argv) {
     g.setCameraPitch(-0.25f);
     step(g, 200);
     shot("78_hub_full_bloom", 640, 480, false);
+    // Region maps.
+    g.startNewGame();
+    g.setMode(Mode::Playing);
+    g.enterRegion(REGION_GLADE, -1);
+    g.setMode(Mode::Map);
+    step(g, 2);
+    shot("79_map_glade", 640, 480, false);
+    g.setMode(Mode::Playing);
+    g.enterRegion(REGION_HIGHLANDS, -1);
+    g.setMode(Mode::Map);
+    step(g, 2);
+    shot("80_map_highlands", 640, 480, false);
     return 0;
 }

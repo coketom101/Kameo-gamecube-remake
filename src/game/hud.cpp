@@ -312,6 +312,7 @@ void Game::render(Rasterizer& r) {
         case Mode::BossIntro: renderBossIntro(r); break;
         case Mode::Prologue: renderPrologue(r); break;
         case Mode::Credits: renderCredits(r); break;
+        case Mode::Map: renderMap(r); break;
         case Mode::Files:
             if (filesSaving_) renderHud(r);
             renderFiles(r);
@@ -582,7 +583,7 @@ void Game::renderPause(Rasterizer& r) {
     } else {
         centerText(r, y + 8 * sc, "PAUSED", kGold, sc * 2);
         std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
-        items = {"Resume", "Creatures", "Save game", "Settings", "Quit to title"};
+        items = {"Resume", "Creatures", "Map", "Save game", "Settings", "Quit to title"};
     }
     int iy = y + (complete ? 56 : 30) * sc;
     for (size_t i = 0; i < items.size(); ++i) {
@@ -630,6 +631,144 @@ void Game::renderFiles(Rasterizer& r) {
                    {1, 0.6f, 0.5f}, sc);
     else if (messageT_ > 0 && message_ == "That file is empty.")
         centerText(r, y + h + 4 * sc, message_, {1, 0.6f, 0.5f}, sc);
+}
+
+// ---------------- Region map ----------------
+// Top-down map of the current region: terrain shaded by height, walls, waygates,
+// cages, the keeper and Fenna. Glimmer motes stay hidden; only the count shows.
+void Game::renderMap(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    r.fillRect(0, 0, r.width(), r.height(), {0.03f, 0.04f, 0.08f}, 0.88f);
+    int legendW = 110 * sc;
+    int side = std::min(r.height() - 24 * sc, r.width() - legendW - 16 * sc);
+    int mx0 = 8 * sc, my0 = (r.height() - side) / 2 + 4 * sc;
+    const float half = 72.f;
+    auto toMap = [&](float x, float z, int& px, int& py) {
+        px = mx0 + int((x + half) / (2 * half) * side);
+        py = my0 + int((z + half) / (2 * half) * side);
+    };
+    // Region palette: low ground, high ground, and the colour of the "water".
+    Vec3 lo{0.25f, 0.45f, 0.2f}, hi{0.6f, 0.75f, 0.45f}, wet{0.15f, 0.35f, 0.7f};
+    switch (region_) {
+        case REGION_CAVERNS: lo = {0.25f, 0.22f, 0.32f}; hi = {0.55f, 0.5f, 0.65f}; break;
+        case REGION_RUINS: lo = {0.3f, 0.38f, 0.22f}; hi = {0.62f, 0.62f, 0.5f}; break;
+        case REGION_FROSTFALL: lo = {0.6f, 0.68f, 0.78f}; hi = {0.95f, 0.97f, 1.0f}; wet = {0.25f, 0.45f, 0.75f}; break;
+        case REGION_HIGHLANDS: lo = {0.25f, 0.18f, 0.16f}; hi = {0.55f, 0.4f, 0.32f}; break;
+        case REGION_KEEP: lo = {0.35f, 0.33f, 0.3f}; hi = {0.65f, 0.6f, 0.52f}; break;
+        case REGION_SANCTUM: lo = {0.35f, 0.45f, 0.4f}; hi = {0.7f, 0.72f, 0.6f}; break;
+        case REGION_SKY: lo = {0.45f, 0.5f, 0.42f}; hi = {0.75f, 0.8f, 0.65f}; break;
+        case REGION_CITADEL: lo = {0.3f, 0.22f, 0.3f}; hi = {0.55f, 0.45f, 0.55f}; break;
+        default: break;
+    }
+    if (world_.lava) wet = {0.95f, 0.4f, 0.1f};
+    if (world_.cloudSea) wet = {0.85f, 0.88f, 0.95f};
+    const int cells = 72;
+    float cellW = float(side) / cells;
+    float hmin = 1e9f, hmax = -1e9f;
+    static std::vector<float> hs;
+    hs.assign(cells * cells, 0.f);
+    for (int j = 0; j < cells; ++j)
+        for (int i = 0; i < cells; ++i) {
+            float x = -half + (i + 0.5f) * 2 * half / cells, z = -half + (j + 0.5f) * 2 * half / cells;
+            float h = world_.terrainHeight(x, z);
+            hs[j * cells + i] = h;
+            hmin = std::min(hmin, h);
+            hmax = std::max(hmax, h);
+        }
+    {
+        // Shade by the 5th..92nd height percentile so the tall rim cliffs don't flatten the interior.
+        std::vector<float> sorted = hs;
+        std::sort(sorted.begin(), sorted.end());
+        hmin = sorted[sorted.size() * 5 / 100];
+        hmax = std::max(hmin + 1.f, sorted[sorted.size() * 92 / 100]);
+    }
+    float wl = world_.waterLevel();
+    bool hasWater = world_.lava || world_.cloudSea || wl > hmin + 0.01f;
+    for (int j = 0; j < cells; ++j)
+        for (int i = 0; i < cells; ++i) {
+            float h = hs[j * cells + i];
+            Vec3 c;
+            if (hasWater && h < wl) c = wet * (0.8f + 0.2f * clampf((h - hmin) / std::max(0.1f, wl - hmin), 0.f, 1.f));
+            else c = lerp(lo, hi, clampf((h - hmin) / std::max(1.f, hmax - hmin), 0.f, 1.f));
+            int px = mx0 + int(i * cellW), py = my0 + int(j * cellW);
+            int pw = mx0 + int((i + 1) * cellW) - px, ph = my0 + int((j + 1) * cellW) - py;
+            r.fillRect(px, py, pw, ph, c);
+        }
+    // Walls, ledges and other raised blocks.
+    for (const Box& b : world_.boxes) {
+        if (!b.alive) continue;
+        float ground = world_.terrainHeight((b.mn.x + b.mx.x) * 0.5f, (b.mn.z + b.mx.z) * 0.5f);
+        if (b.mx.y < ground + 0.6f) continue;
+        int x0, y0, x1, y1;
+        toMap(b.mn.x, b.mn.z, x0, y0);
+        toMap(b.mx.x, b.mx.z, x1, y1);
+        Vec3 c{0.22f, 0.2f, 0.2f};
+        if (b.kind == BoxKind::Ice) c = {0.6f, 0.85f, 1.0f};
+        else if (b.kind == BoxKind::Cracked) c = {0.5f, 0.35f, 0.25f};
+        r.fillRect(x0, y0, std::max(1, x1 - x0), std::max(1, y1 - y0), c, 0.85f);
+    }
+    auto dot = [&](const Vec3& p, int rad, const Vec3& c) {
+        int px, py;
+        toMap(p.x, p.z, px, py);
+        r.fillRect(px - rad - sc, py - rad - sc, 2 * (rad + sc) + 1, 2 * (rad + sc) + 1, {0, 0, 0}, 0.7f);
+        r.fillRect(px - rad, py - rad, 2 * rad + 1, 2 * rad + 1, c);
+    };
+    for (const Portal& pt : world_.portals)
+        dot(pt.pos, 3 * sc, portalOpen(pt) ? Vec3{1.0f, 0.85f, 0.35f} : Vec3{0.45f, 0.45f, 0.5f});
+    int caged = 0;
+    for (const Cage& c : cages_)
+        if (!c.open) { dot(c.pos, 2 * sc, {0.95f, 0.3f, 0.3f}); ++caged; }
+    for (const Npc& n : world_.npcs) dot(n.pos, 2 * sc, {0.4f, 0.95f, 0.5f});
+    // Fenna: a white dot with a nose pointing where she faces (blinks gently).
+    {
+        int px, py;
+        toMap(p_.pos.x, p_.pos.z, px, py);
+        float blink = 0.75f + 0.25f * std::sin(time_ * 6.f);
+        r.fillRect(px - 3 * sc, py - 3 * sc, 7 * sc, 7 * sc, {0, 0, 0}, 0.8f);
+        r.fillRect(px - 2 * sc, py - 2 * sc, 5 * sc, 5 * sc, Vec3{1, 1, 1} * blink);
+        float fx = -std::sin(p_.yaw), fz = -std::cos(p_.yaw);
+        for (int k = 3; k <= 6; ++k)
+            r.fillRect(px + int(fx * k * sc) - sc / 2, py + int(fz * k * sc) - sc / 2, sc + 1, sc + 1, {1, 0.9f, 0.4f});
+    }
+    // Frame and legend.
+    r.fillRect(mx0 - sc, my0 - sc, side + 2 * sc, sc, kGold);
+    r.fillRect(mx0 - sc, my0 + side, side + 2 * sc, sc, kGold);
+    r.fillRect(mx0 - sc, my0, sc, side, kGold);
+    r.fillRect(mx0 + side, my0, sc, side, kGold);
+    int lx = mx0 + side + 8 * sc, ly = my0;
+    drawText(r, lx, 4 * sc, "MAP", kGold, sc * 2);
+    for (const std::string& line : wrapText(regionName(region_), r.width() - lx - 4 * sc, sc)) {
+        drawText(r, lx, ly, line, kWhite, sc);
+        ly += 10 * sc;
+    }
+    ly += 4 * sc;
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "Motes %d/%zu", motesCollected(), world_.motes.size());
+    drawText(r, lx, ly, buf, kDim, sc);
+    ly += 10 * sc;
+    if (region_ != REGION_HUB) {
+        drawText(r, lx, ly, heartstoneFoundIn(region_) ? "Heartstone: found" : "Heartstone: lost", kDim, sc);
+        ly += 10 * sc;
+        if (region_ != REGION_HUB)
+            drawText(r, lx, ly, bossBeatenIn(region_) ? "Guardian: beaten" : "Guardian: waiting", kDim, sc);
+        ly += 10 * sc;
+    } else {
+        std::snprintf(buf, sizeof buf, "Heartstones %d/8", heartstoneCount());
+        drawText(r, lx, ly, buf, kDim, sc);
+        ly += 10 * sc;
+    }
+    ly += 6 * sc;
+    auto key = [&](const Vec3& c, const char* label) {
+        r.fillRect(lx, ly + sc, 5 * sc, 5 * sc, c);
+        drawText(r, lx + 9 * sc, ly, label, kWhite, sc);
+        ly += 10 * sc;
+    };
+    key({1, 1, 1}, "Fenna");
+    key({1.0f, 0.85f, 0.35f}, "Waygate");
+    key({0.45f, 0.45f, 0.5f}, "Sealed gate");
+    if (caged) key({0.95f, 0.3f, 0.3f}, "Caged creature");
+    if (!world_.npcs.empty()) key({0.4f, 0.95f, 0.5f}, "Friend");
+    drawText(r, lx, r.height() - 12 * sc, "Esc: close", kDim, sc);
 }
 
 void Game::renderWheel(Rasterizer& r) {
