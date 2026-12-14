@@ -6,7 +6,7 @@ All 12 creatures are **new designs** for this project. They are not recovered or
 |---|---|---|---|---|---|---|---|
 | 1 | Emberclaw | Fire | Fast melee, Flame Breath | Sprint, pounce jump | Melts ice, burns brambles | Emberkit → Emberclaw → Infernoclaw | **Playable** |
 | 2 | Magmaback | Fire | Armoured tank | Walks on cooled lava | Shatters obsidian | Cinderback → Magmaback → Calderaback | Planned |
-| 3 | Pyrowing | Fire | Aerial striker | Short flight, updrafts | Lights braziers | Sparkwing → Pyrowing → Phoenixwing | Planned |
+| 3 | Pyrowing | Fire | Aerial striker | Short flight, updrafts | Lights braziers | Sparkwing → Pyrowing → Phoenixwing | Implemented (0.11) |
 | 4 | Tidefin | Water | Water projectiles | Fast swim, deep dive | Submerged tunnels | Tidepup → Tidefin → Tidelord | **Playable** |
 | 5 | Frostmaw | Ice | Freezing breath | Freezes water into platforms | Freezes enemies and fans | Frostcub → Frostmaw → Glaciermaw | Planned |
 | 6 | Abysshell | Water | Underwater guardian | Walks on lake beds | Heavy switches | Shellet → Abysshell → Leviashell | Planned |
@@ -58,6 +58,12 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Frost Swipe: melee
   - Freeze Breath: hold; freezes water into 2.2 m ice floes on a 2 m grid
   - Evolution: Frostcub, Frostmaw, Glaciermaw (mane crystals, then larger spires)
+- **Pyrowing** (Fire, 0.11, original reconstruction): a lean ember falcon with a charcoal back, a glowing orange breast, soot-black wingtips, a three-plume crest that smoulders like a wick and a forked tail with hot tips.
+  - Fire Dart (J): a long-range ember bolt (about 30 m). With no lock-on target it bends toward an unlit brazier within about 25 degrees of where Pyrowing faces.
+  - Wing beats: tap jump in the air for up to two extra beats per flight (three at evolution stage 2). Glides when jump is held. No free flight.
+  - Updraft riding: inside a lava updraft, gliding Pyrowing is carried up to the column's top. Other forms only get a "scorching" warning.
+  - Ember Dive (K in the air, 20 energy): plunges head first and bursts into flame where it lands.
+  - Evolution: Sparkwing, Pyrowing, Phoenixwing
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)

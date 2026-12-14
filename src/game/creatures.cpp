@@ -27,6 +27,8 @@ const FormStats& formStats(Form f) {
          "Flare", "Radiant Pulse"},
         {"Frostmaw", Element::Ice, 3.2f, 6.0f, 25.f, 8.5f, 30.f, 0.7f, 1.3f, false, false, false, false, 0.f,
          "Frost Swipe", "Freeze Breath"},
+        {"Pyrowing", Element::Fire, 3.2f, 6.0f, 30.f, 10.0f, 24.f, 0.45f, 1.0f, true, false, false, false, 0.f,
+         "Fire Dart", "Ember Dive"},
     };
     return kStats[f];
 }
@@ -62,7 +64,7 @@ const std::array<RosterEntry, 14>& roster() {
         {"Magmaback", Element::Fire, "Armoured volcanic tank", "Walks on cooled lava crust", "Shatters obsidian barriers",
          {"Cinderback", "Magmaback", "Calderaback"}, true},
         {"Pyrowing", Element::Fire, "Aerial fire striker", "Short flight, updraft riding", "Lights distant braziers",
-         {"Sparkwing", "Pyrowing", "Phoenixwing"}, false},
+         {"Sparkwing", "Pyrowing", "Phoenixwing"}, true},
         {"Tidefin", Element::Water, "Aquatic skirmisher, water projectiles", "Fast swim, deep dive", "Submerged tunnels, fills basins",
          {"Tidepup", "Tidefin", "Tidelord"}, true},
         {"Frostmaw", Element::Ice, "Crowd control, freezing breath", "Freezes water into platforms", "Freezes enemies and fans",

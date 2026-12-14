@@ -28,6 +28,7 @@ const char* regionName(int r) {
         case REGION_CAVERNS: return "Crystal Caverns";
         case REGION_RUINS: return "Mossgate Ruins";
         case REGION_FROSTFALL: return "Frostfall Shelf";
+        case REGION_HIGHLANDS: return "Molten Highlands";
         default: return "???";
     }
 }
@@ -49,6 +50,9 @@ float World::waterFactor(float x, float z) const {
             float isl = smoothstep(4.5f, 3.0f, std::sqrt(x * x + (z + 22.f) * (z + 22.f)));
             float islet = smoothstep(2.2f, 1.2f, std::sqrt((x - 13.f) * (x - 13.f) + (z + 10.f) * (z + 10.f)));
             return lake * (1.f - std::max(isl, islet));
+        }
+        case REGION_HIGHLANDS: {  // a lava river running wall to wall below the Ember Mesa
+            return smoothstep(1.0f, 0.85f, std::fabs(z + 14.f) / 12.f);
         }
         case REGION_RUINS: {  // flooded east cistern
             float d = std::max(std::fabs(x - 32.f) / 12.f, std::fabs(z + 1.f) / 11.f);
@@ -73,6 +77,15 @@ float World::rawHeight(float x, float z) const {
         h = lerp(h, 0.9f, isl * smoothstep(1.0f, 0.85f, std::max(std::fabs(x) / 22.f, std::fabs(z + 18.f) / 14.f)));
         float r = std::max(std::fabs(x), std::fabs(z));
         if (r > 50.f) h += std::pow(r - 50.f, 1.5f) * 1.6f;  // snowy ridges
+        return h;
+    }
+    if (region == REGION_HIGHLANDS) {
+        float h = 0.8f + 0.35f * std::sin(x * 0.19f) * std::cos(z * 0.14f) + 0.15f * std::sin(x * 0.45f + z * 0.3f);
+        h = lerp(h, -3.f, waterFactor(x, z));
+        // the Ember Mesa: a sheer 11 m basalt table north of the lava
+        h = lerp(h, 11.f + 0.2f * std::sin(x * 0.3f), smoothstep(-28.f, -31.f, z));
+        float r = std::max(std::fabs(x), std::fabs(z));
+        if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.8f;  // smoking crater walls
         return h;
     }
     if (region == REGION_RUINS) {
@@ -242,6 +255,16 @@ void World::build(const TextureBank& tex, Region r) {
         fogNear = 30;
         fogFar = 110;
         waterX0_ = -24; waterX1_ = 24; waterZ0_ = -34; waterZ1_ = -2;
+    } else if (r == REGION_HIGHLANDS) {
+        // smoky dusk over a volcanic upland, lit from below by the lava
+        sun_ = normalize(Vec3{0.5f, 0.6f, 0.4f});
+        sunCol_ = {0.95f, 0.6f, 0.4f};
+        amb_ = {0.5f, 0.36f, 0.34f};
+        skyTop = {0.3f, 0.16f, 0.18f};
+        horizon = {0.85f, 0.45f, 0.28f};
+        fogNear = 35;
+        fogFar = 115;
+        waterX0_ = -56; waterX1_ = 56; waterZ0_ = -27; waterZ1_ = -1;
     } else if (r == REGION_RUINS) {
         // late-afternoon amber light over overgrown stone
         sun_ = normalize(Vec3{-0.6f, 0.55f, 0.3f});
@@ -262,12 +285,14 @@ void World::build(const TextureBank& tex, Region r) {
     boxes.clear();
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
-    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear();
+    lava = r == REGION_HIGHLANDS;
     food.clear();
     if (r == REGION_HUB) buildHub();
     else if (r == REGION_CAVERNS) buildCaverns();
     else if (r == REGION_RUINS) buildRuins();
     else if (r == REGION_FROSTFALL) buildFrostfall();
+    else if (r == REGION_HIGHLANDS) buildHighlands();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -361,10 +386,12 @@ void World::buildHub() {
     addGate({26, 0, 0}, kPi / 2, REGION_CAVERNS, 0, REGION_GLADE);
     addGate({0, 0, -26}, 0.f, REGION_RUINS, 0, REGION_CAVERNS);
     addGate({-26, 0, 0}, kPi / 2, REGION_FROSTFALL, 0, REGION_RUINS);
+    addGate({18.4f, 0, 18.4f}, kPi / 4, REGION_HIGHLANDS, 0, REGION_FROSTFALL);  // south-east
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
     arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
     arrivals.push_back({{-21, terrainHeight(-21, 0), 0}, -kPi / 2});       // from frostfall (face east)
+    arrivals.push_back({{15.5f, terrainHeight(15.5f, 15.5f), 15.5f}, kPi / 4});  // from highlands (face the tree)
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -521,6 +548,46 @@ void World::buildFrostfall() {
              onGround(-2.5f, -20, 0.8f), onGround(2.5f, -20, 0.8f)};  // shrine island
     food = {onGround(10, 32, 0.3f), onGround(-24, 0, 0.3f), onGround(13, -10.5f, 0.3f)};
     enemySpawns = {onGround(12, 18), onGround(-12, 8), onGround(22, -6)};
+}
+
+void World::buildHighlands() {
+    // Molten Highlands (original): a volcanic upland split by a river of lava. The Ember
+    // Heartstone sits on the Ember Mesa beyond it, reachable only on Pyrowing's updrafts.
+    hasHeartstone = true;
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 38);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 44}, 0.f, REGION_HUB, 4, -1);
+    // Low basalt boulders on the south shore (kept under 2.5 m so nothing glides to the mesa).
+    const float rocks[][3] = {{-16, 24, 2.2f}, {18, 26, 1.8f}, {-28, 10, 2.4f}, {30, 6, 2.f}, {8, 14, 1.2f}};
+    for (const auto& k : rocks) {
+        float g = terrainHeight(k[0], k[1]);
+        addRockBox({k[0] - 1.4f, g - 1, k[1] - 1.4f}, {k[0] + 1.4f, g + k[2], k[1] + 1.4f});
+    }
+    // Two beacon columns stand in the lava; their braziers are too far for any breath.
+    for (int s = -1; s <= 1; s += 2) {
+        float x = 18.f * s;
+        addRockBox({x - 1.2f, -4, -13.2f}, {x + 1.2f, 3.5f, -10.8f});
+        braziers.push_back({x, 3.5f, -12});
+    }
+    // The Cinder Stack: a lone basalt pillar mid-river.
+    addRockBox({-2, -4, -18}, {2, 6.f, -14});
+    // Updrafts: the Ember Vent always blows; the Great Vent wakes when both beacons burn.
+    updrafts.push_back({{-6, -3, -7.5f}, 2.2f, 10.f, false, true});
+    updrafts.push_back({{6, -3, -21.f}, 2.4f, 15.f, true, false});
+    // Shrine on the mesa.
+    float my = terrainHeight(0, -42);
+    for (int s = -1; s <= 1; s += 2) addRockBox({s * 2.4f - 0.4f, my - 1, -44.4f}, {s * 2.4f + 0.4f, my + 3.4f, -43.6f});
+    addRockBox({-2.8f, my + 3.4f, -44.4f}, {2.8f, my + 4.0f, -43.6f});
+    heartstone = {0, my + 1.2f, -42};
+    cageSpots = {{onGround(-12, 28), 11 /* FORM_PYROWING */}};
+    motes = {onGround(0, 30, 0.8f), onGround(-8, 22, 0.8f), onGround(10, 20, 0.8f), onGround(-24, 4, 0.8f),
+             onGround(26, 0, 0.8f), onGround(-40, 20, 0.8f),
+             {0, 6.8f, -16},                                  // on the Cinder Stack
+             {-6, 8.5f, -7.5f},                               // high in the Ember Vent
+             onGround(-6, -38, 0.8f), onGround(6, -38, 0.8f)};  // on the mesa
+    food = {onGround(14, 32, 0.3f), onGround(-30, 22, 0.3f), {1, 6.3f, -15}};
+    enemySpawns = {onGround(12, 18), onGround(-14, 10), onGround(20, 4)};
 }
 
 void World::buildBoxMeshes() {
@@ -810,9 +877,10 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             r.billboard(cp, 60 + (i % 4) * 12.f, {1, 1, 1}, 0.85f, Blend::Alpha, tex.get(TEX_CLOUD));
         }
     }
-    dp.tex = tex.get(underground ? TEX_STONE : region == REGION_FROSTFALL ? TEX_ICE : TEX_GRASS);
+    dp.tex = tex.get(underground ? TEX_STONE : region == REGION_HIGHLANDS ? TEX_CRACKED : region == REGION_FROSTFALL ? TEX_ICE : TEX_GRASS);
     if (underground) dp.tint = {0.75f, 0.7f, 0.85f};
     if (region == REGION_FROSTFALL) dp.tint = {1.08f, 1.12f, 1.18f};  // packed snow
+    if (region == REGION_HIGHLANDS) dp.tint = {0.62f, 0.48f, 0.46f};   // cracked, ashen basalt
     r.draw(terrainGrass_, dp);
     dp.tint = {1, 1, 1};
     dp.tex = tex.get(TEX_PATH);
@@ -916,6 +984,15 @@ void World::renderWater(Rasterizer& r, const TextureBank& tex, float time) const
     Mesh w = water_;
     for (auto& v : w.verts) v.p.y += 0.08f * std::sin(time * 1.7f + v.p.x * 0.5f + v.p.z * 0.3f);
     DrawParams d;
+    if (lava) {  // molten rock: opaque, slow churn, unaffected by the dusk light
+        d.tex = tex.get(TEX_LAVA);
+        d.cull = false;
+        d.uOffset = time * 0.012f;
+        d.vOffset = time * 0.02f;
+        d.tint = {1.25f, 1.1f, 1.0f};
+        r.draw(w, d);
+        return;
+    }
     d.tex = tex.get(TEX_WATER);
     d.blend = Blend::Alpha;
     d.depthWrite = false;

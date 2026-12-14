@@ -107,6 +107,7 @@ void Game::enterRegion(int region, int arrival) {
     hail_.pos = {0, world_.terrainHeight(0, 8), 8};
     hail_.yaw = 0;
     hail_.defeated = region != REGION_FROSTFALL || save_.hailDefeated;
+    for (Updraft& u : world_.updrafts) u.active = !u.needsBeacons || save_.highlandBeacons == 3;
     lockTarget_ = -1;
     portalCd_ = 0.f;  // arrivals sit 4 m from their gate, so no re-trigger
     regionBannerT_ = 3.5f;
@@ -181,7 +182,8 @@ void Game::equipSlot(int slot, int form) {
 }
 
 int Game::heartstoneCount() const {
-    return int(save_.heartstone) + int(save_.cavernHeartstone) + int(save_.ruinsHeartstone) + int(save_.frostHeartstone);
+    return int(save_.heartstone) + int(save_.cavernHeartstone) + int(save_.ruinsHeartstone) + int(save_.frostHeartstone) +
+           int(save_.emberHeartstone);
 }
 
 int Game::totalMotes() const {
@@ -427,6 +429,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
                                    : c.creature == FORM_SPRINGHOP ? "Hold K to coil its legs, release for a huge Coil Leap."
                                    : c.creature == FORM_LUMISPRITE ? "Its glow makes phantom crystal steps solid. K: Radiant Pulse heals."
                                    : c.creature == FORM_FROSTMAW ? "Hold K for Freeze Breath: it turns water into ice floes you can walk on."
+                                   : c.creature == FORM_PYROWING ? "Its Fire Dart (J) flies far and seeks unlit braziers. Tap jump in the air to flap, and glide into updrafts."
                                                                   : "Tidefin swims fast. Hold K in deep water to dive.";
                 showMessage(std::string("You rescued ") + formStats(c.creature).name + "! Hold Q to transform. " + hint, 6.f);
                 autosave();
@@ -619,6 +622,16 @@ void Game::updatePickups(float) {
         autosave();
     }
     if (!world_.hasHeartstone) return;
+    if (region_ == REGION_HIGHLANDS) {
+        if (!save_.emberHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
+            save_.emberHeartstone = true;
+            synth_.play(Sfx::Heartstone);
+            burst(world_.heartstone, {1.0f, 0.55f, 0.2f}, 80, 8.f, 0.7f, 2.f);
+            showMessage("The Ember Heartstone! Take it home to the Great Tree.", 5.f);
+            autosave();
+        }
+        return;
+    }
     if (region_ == REGION_FROSTFALL) {
         if (!save_.frostHeartstone && !save_.hailDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
             if (messageT_ <= 0) showMessage("An ice lattice seals the Heartstone. Hailmother's frost holds it fast.");
@@ -692,7 +705,8 @@ bool Game::saveToSlot(int slot) const {
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\ncavernice=" << save_.cavernIce << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome
-      << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated;
+      << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated
+      << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -740,6 +754,8 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "hydra") save_.hydraDefeated = v == "1";
             else if (k == "frostheart") save_.frostHeartstone = v == "1";
             else if (k == "hail") save_.hailDefeated = v == "1";
+            else if (k == "beacons") save_.highlandBeacons = std::clamp(std::stoi(v), 0, 3);
+            else if (k == "emberheart") save_.emberHeartstone = v == "1";
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
             else if (k == "food") save_.food = std::clamp(std::stoi(v), 0, kMaxFood);
             else if (k == "tempers") {
@@ -868,7 +884,7 @@ std::string Game::runCommand(const std::string& cmd) {
         fillSlots();
         return "all creatures unlocked";
     }
-    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-10"; }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-11"; }
     if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
     if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
     if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }

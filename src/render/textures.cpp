@@ -110,6 +110,14 @@ void TextureBank::generate(int sc) {
         set(o, c);
         o[3] = 0.85f;
     });
+    tex_[TEX_LAVA] = make(32 * sc, [&](float u, float v, int, int, float* o) {
+        // molten rock: bright cracks between slowly cooling crust plates
+        float f = fbm(n8, u * 1.3f, v * 1.3f, 3);
+        float vein = 1.f - std::fabs(std::sin((u * 0.7f + v) * 2 * kPi * 2 + f * 7));
+        Vec3 crust = lerp(Vec3{0.35f, 0.07f, 0.03f}, Vec3{0.75f, 0.2f, 0.05f}, f);
+        Vec3 c = lerp(crust, Vec3{1.0f, 0.78f, 0.3f}, vein * vein * vein);
+        set(o, c);
+    });
     tex_[TEX_WATER] = make(32 * sc, [&](float u, float v, int, int, float* o) {
         float f = fbm(n8, u, v, 3);
         float ripple = 0.5f + 0.5f * std::sin((u + v) * 2 * kPi * 3 + f * 6);

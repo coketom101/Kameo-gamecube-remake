@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 (2026-12-14)
+- **Pyrowing** (original, Fire): a lean ember falcon. Select it with the = key.
+  - **Fire Dart** flies about 30 m and bends toward unlit braziers ahead.
+  - Tap jump in the air for up to two **wing beats** (three at stage 2), then glide. Still no free flight.
+  - Glide into a lava **updraft** and it carries Pyrowing high. **Ember Dive** (K in the air) plunges and bursts into flame on landing.
+- **Molten Highlands** (original region) behind the hub's new south-east waygate, which opens once the Frost Heartstone is home.
+  - A lava river runs wall to wall. Touching it singes you and sends you back to solid ground.
+  - Light the two beacon braziers out over the lava with Fire Darts to wake the Great Vent, then ride the updrafts via the Cinder Stack onto the Ember Mesa for the **Ember Heartstone**.
+- 11 of 14 creatures playable, and five Heartstones to bring home. Warden Olm has a new line.
+- 56 headless tests.
+
 ## 0.10.0 (2026-12-14)
 - **Hailmother** (original boss): a giant ice-shelled snow crab crouched on Frostfall's south shore.
   - She wakes when Fenna comes near, with her own face-off intro.

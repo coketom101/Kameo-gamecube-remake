@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.10._
+_Updated 2026-12-14. Prototype 0.11._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 54/54 passing on Linux.
+Verified by `k64_tests`, 56/56 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -65,6 +65,13 @@ Verified by `k64_tests`, 54/54 passing on Linux.
   - in Frostfall, Fenna can't swim the lake and is sent back with a "too cold" message
   - Frostmaw breathes a walkway of floes from the shore to the island
   - Fenna walks it and collects the Frost Heartstone, which makes four
+- **0.11 additions (tested):**
+  - Pyrowing gets exactly two wing beats per flight (peak gain about 4.1 m, short of the mesa from the stack); Ember Dive plunges and burns an enemy where it lands
+  - the hub's south-east gate stays shut until the Frost Heartstone is home, then leads to the Molten Highlands
+  - lava sends Fenna back to shore with a message; Frostmaw's breath makes no floes on it
+  - Fire Darts light both beacons from the shore, which wakes the Great Vent
+  - Pyrowing rides the Ember Vent to 10 m, glides onto the Cinder Stack, rides the Great Vent to 15 m and glides to the mesa shrine for the Ember Heartstone (five in all); beacons and Heartstone survive save and load
+- Screenshots reviewed (0.11): Highlands lava river, Pyrowing over the Cinder Stack, both beacons lit with the two updrafts, the mesa shrine.
 - **0.10 additions (tested):**
   - Hailmother wakes as Fenna nears the south shore; a non-fire hit leaves her health and shell untouched
   - Emberclaw's flame melts the shell, she is exposed and takes damage, refreezes, and falls after three exposures; hail falls during the fight

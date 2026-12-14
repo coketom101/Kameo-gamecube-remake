@@ -6,7 +6,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 |---|---|---|---|---|
 | Enchanted Forest (Whisperwood Glade) | Starting woodland, ruins, pond grotto | Stonehorn, Emberclaw, Tidefin, Thornroot, Galecrest | Bramble Matriarch (charge cracks bark, fire burns bulbs) | **Playable**, boss built |
 | Crystal Caverns | Glowing crystals, mining trench, underground lake | Magmaback (built); Burrowfang, Lumisprite (planned) | Prism Golem (built) | **First chamber playable** |
-| Molten Highlands | Lava rivers, cooling crusts | Pyrowing | Cinder Wyrm | Planned |
+| Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm | **Playable** (0.11), boss planned |
 | Forgotten Kingdom | Ruined castle, machinery | Stormtail | Clockwork Seneschal | Planned |
 | Sunken Sanctuary | Underwater temple | Abysshell | Tide Leviathan | Planned |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
@@ -40,6 +40,14 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Sanctum interior:** the Amber Heartstone, plus Lumisprite's cage (0.8).
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
+
+## Molten Highlands (implemented in 0.11, original reconstruction)
+- Reached through the hub's south-east waygate once the Frost Heartstone is home. A volcanic upland at smoky dusk, split wall to wall by a lava river (z -26 to -2).
+- Lava burns any form that touches it and sends it back to its last safe footing. Frost can't freeze it.
+- Pyrowing is caged near the arrival. Its Fire Dart lights the two **beacon braziers** on basalt columns out in the lava (x ±18); nothing else can reach them.
+- The **Ember Vent** (always on) lifts Pyrowing to 10 m; from there it glides onto the 6 m **Cinder Stack** mid-river.
+- Lighting both beacons wakes the **Great Vent** (15 m) beside the stack. Riding it is the only way onto the 11 m **Ember Mesa**, where the **Ember Heartstone** sits in a shrine.
+- 10 motes (one on the stack, one high in the Ember Vent, two on the mesa), 3 glowgrubs, 3 enemies. Boss (Cinder Wyrm) still to do.
 
 ## Frostfall Shelf (implemented in 0.9)
 - Reached through the hub's west waygate once the Amber Heartstone is home. A snowy highland with pale light, wind-carved rocks and a freezing lake in the north half.

@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 14 && implemented == 10);
+    CHECK(roster().size() == 14 && implemented == 11);
     return ok;
 }
 
@@ -696,7 +696,7 @@ TEST(waygate_glade_to_hub_and_back) {
     walk(s, 120);
     CHECK(s.g.region() == REGION_HUB);
     CHECK(s.g.world().npcs.size() == 1);
-    CHECK(s.g.world().portals.size() == 4);
+    CHECK(s.g.world().portals.size() == 5);
     CHECK(s.g.world().pedestals.size() == 8);
     // south gate returns to the glade
     s.place(0, 22, kPi);
@@ -1553,6 +1553,151 @@ TEST(hailmother_melt_and_strike) {
     // The lattice over the Frost Heartstone is gone; a fresh visit keeps her beaten.
     s.g.enterRegion(REGION_FROSTFALL, 0);
     CHECK(s.g.hailmother().defeated);
+    return ok;
+}
+
+// Steer toward a point on the XZ plane with the camera held facing -Z.
+static void steer(Sim& s, InputState& in, float x, float z, float slow = 0.6f) {
+    s.g.setCameraYaw(0);
+    Vec3 d{x - s.g.player().pos.x, 0, z - s.g.player().pos.z};
+    float l = length(d);
+    if (l < 0.25f) return;
+    float k = std::min(1.f, l / slow);
+    in.moveX = d.x / l * k;
+    in.moveY = -d.z / l * k;
+}
+
+TEST(pyrowing_flaps_and_ember_dive) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().frostHeartstone = true;
+    s.g.enterRegion(REGION_HIGHLANDS, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    s.g.save().unlocked[FORM_PYROWING] = true;
+    s.place(0, 32, 0);
+    CHECK(s.g.transformTo(FORM_PYROWING));
+    s.run(5);
+    // Jump, then three more taps in the air: only two wing beats are allowed per flight.
+    float y0 = s.g.player().pos.y, peak = y0;
+    int flaps = 0;
+    s.run(120, [&](InputState& in, int i) {
+        in.held[BTN_JUMP] = (i < 15) || (i >= 30 && i < 32) || (i >= 50 && i < 52) || (i >= 70 && i < 72);
+        peak = std::max(peak, s.g.player().pos.y);
+        flaps = std::max(flaps, s.g.player().flaps);
+    });
+    std::printf("    pyrowing peak gain %.2f m with %d flaps\n", peak - y0, flaps);
+    CHECK(flaps == 2);
+    CHECK(peak - y0 > 3.5f && peak - y0 < 5.f);  // well short of the Ember Mesa from the Cinder Stack
+    s.run(60);
+    CHECK(s.g.player().onGround && s.g.player().flaps == 0);
+    // Ember Dive: plunge from the air and burst into flame on landing.
+    Enemy& e = s.g.enemies()[0];
+    e.alive = true;
+    e.hp = 10;
+    e.pos = e.home = s.g.player().pos + Vec3{0, 0, -2.5f};
+    float hp0 = e.hp;
+    bool dived = false;
+    s.run(60, [&](InputState& in, int i) {
+        in.held[BTN_JUMP] = i < 2;
+        in.held[BTN_SPECIAL] = i == 18;
+        dived |= s.g.player().emberDive && s.g.player().vel.y < -15.f;
+    });
+    CHECK(dived);
+    CHECK(!s.g.player().emberDive && s.g.player().onGround);
+    CHECK(e.hp < hp0);
+    // On the ground K only explains itself.
+    s.run(2, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(s.g.lastMessage().find("Ember Dive") != std::string::npos);
+    return ok;
+}
+
+TEST(molten_highlands_updraft_chain) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    // The hub's south-east gate stays dark until the Frost Heartstone is home.
+    s.g.enterRegion(REGION_HUB, 0);
+    const float toGate = -3.f * kPi / 4.f;
+    s.place(15.5f, 15.5f, toGate);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    s.g.save().heartstone = s.g.save().cavernHeartstone = s.g.save().ruinsHeartstone = s.g.save().frostHeartstone = true;
+    s.place(15.5f, 15.5f, toGate);
+    s.run(130);
+    walk(s, 90);
+    CHECK(s.g.region() == REGION_HIGHLANDS);
+    if (s.g.region() != REGION_HIGHLANDS) return ok;
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    CHECK(s.g.world().updrafts.size() == 2 && s.g.world().updrafts[0].active && !s.g.world().updrafts[1].active);
+    // Lava sends anyone back to solid ground; frost just hisses away on it.
+    s.place(10, 1.f, 0);
+    walk(s, 120);
+    CHECK(s.g.lastMessage().find("lava") != std::string::npos);
+    CHECK(s.g.player().pos.z > -3.f);
+    s.g.save().unlocked[FORM_FROSTMAW] = true;
+    s.place(10, -1.5f, 0);
+    CHECK(s.g.transformTo(FORM_FROSTMAW));
+    s.run(60, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    int floes = 0;
+    for (const Box& b : s.g.world().boxes) floes += b.kind == BoxKind::Floe;
+    CHECK(floes == 0);
+    s.g.transformTo(FORM_HEROINE);
+    // Pyrowing's Fire Dart seeks the beacon braziers out over the lava.
+    s.g.save().unlocked[FORM_PYROWING] = true;
+    auto shoot = [&](float x) {
+        s.g.transformTo(FORM_HEROINE);
+        s.place(x + 1.5f, -1.f, 0);
+        s.g.transformTo(FORM_PYROWING);
+        s.run(60, [](InputState& in, int i) { in.held[BTN_ATTACK] = i % 20 < 2; });
+    };
+    shoot(-18.f);
+    CHECK(s.g.save().highlandBeacons == 1);
+    CHECK(!s.g.world().updrafts[1].active);
+    shoot(18.f);
+    CHECK(s.g.save().highlandBeacons == 3);
+    CHECK(s.g.world().updrafts[1].active);
+    // Ride the Ember Vent up out of the lava...
+    const Updraft a = s.g.world().updrafts[0], b = s.g.world().updrafts[1];
+    s.g.transformTo(FORM_HEROINE);
+    s.place(a.base.x, -1.5f, 0);
+    s.g.transformTo(FORM_PYROWING);
+    float peak = 0;
+    s.run(240, [&](InputState& in, int i) {
+        steer(s, in, a.base.x, a.base.z, 0.3f);
+        in.held[BTN_JUMP] = i >= 4;
+        peak = std::max(peak, s.g.player().pos.y);
+    });
+    std::printf("    ember vent lifted pyrowing to %.2f m\n", peak);
+    CHECK(peak > 9.f);
+    // ...glide onto the Cinder Stack...
+    s.run(300, [&](InputState& in, int) {
+        steer(s, in, 0, -16);
+        in.held[BTN_JUMP] = !s.g.player().onGround;
+    });
+    std::printf("    pyrowing landed at (%.2f, %.2f, %.2f)\n", s.g.player().pos.x, s.g.player().pos.y, s.g.player().pos.z);
+    CHECK(s.g.player().pos.y > 5.9f);
+    // ...take off into the Great Vent and ride it high above the mesa's rim...
+    peak = 0;
+    s.run(360, [&](InputState& in, int) {
+        steer(s, in, b.base.x, b.base.z, 0.3f);
+        in.held[BTN_JUMP] = true;
+        peak = std::max(peak, s.g.player().pos.y);
+    });
+    std::printf("    great vent lifted pyrowing to %.2f m\n", peak);
+    CHECK(peak > 13.f);
+    // ...and glide north to the shrine for the Ember Heartstone.
+    s.run(500, [&](InputState& in, int) {
+        steer(s, in, 0, -42);
+        in.held[BTN_JUMP] = !s.g.player().onGround;
+    });
+    CHECK(s.g.save().emberHeartstone);
+    CHECK(s.g.heartstoneCount() == 5);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().emberHeartstone && t.g.save().highlandBeacons == 3);
+    CHECK(t.g.region() != REGION_HIGHLANDS || t.g.world().updrafts[1].active);
     return ok;
 }
 

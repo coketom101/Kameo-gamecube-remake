@@ -460,6 +460,49 @@ void buildFrostmaw(Model& m) {
         addCylinder(m.parts[W_MANE2].mesh, 0.12f, 0.0f, 0.55f, 4, col(ice * 1.05f, T(-0.25f + 0.17f * i, 0, 0.2f * (i % 2)) * Mat4::rotateX(0.4f)));
 }
 
+// ---------------- Pyrowing (aerial fire striker, original design) ----------------
+// A lean ember falcon: charcoal back, glowing orange breast, soot-black wingtips,
+// a three-plume crest that smoulders like a wick and a forked tail with hot tips.
+enum { P_BODY, P_HEAD, P_WING_L, P_WING_R, P_TAIL, P_LEG_L, P_LEG_R, P_CREST, P_TAIL2 };
+void buildPyrowing(Model& m) {
+    const Vec3 coal{0.28f, 0.2f, 0.2f}, ember{1.0f, 0.5f, 0.15f}, glow{1.0f, 0.82f, 0.35f}, soot{0.12f, 0.1f, 0.1f},
+        beak{0.95f, 0.85f, 0.55f};
+    addPart(m, {0, 0.62f, 0}, -1);
+    addPart(m, {0, 0.28f, -0.32f}, P_BODY);
+    addPart(m, {-0.2f, 0.12f, -0.02f}, P_BODY);
+    addPart(m, {0.2f, 0.12f, -0.02f}, P_BODY);
+    addPart(m, {0, 0.02f, 0.36f}, P_BODY);
+    addPart(m, {-0.12f, -0.25f, 0}, P_BODY);
+    addPart(m, {0.12f, -0.25f, 0}, P_BODY);
+    addPart(m, {0, 0.2f, 0.02f}, P_HEAD, 1);
+    addPart(m, {0, 0.0f, 0.45f}, P_BODY, 2);
+    Mesh& b = m.parts[P_BODY].mesh;
+    addSphere(b, 0.32f, 7, 5, col(coal, S(0.8f, 0.8f, 1.25f)));
+    addSphere(b, 0.24f, 6, 4, col(ember, T(0, -0.06f, -0.12f) * S(0.85f, 0.85f, 1.1f)));  // glowing breast
+    Mesh& h = m.parts[P_HEAD].mesh;
+    addSphere(h, 0.2f, 6, 5, col(coal));
+    addSphere(h, 0.12f, 5, 4, col(ember, T(0, -0.06f, -0.08f)));  // throat
+    addCylinder(h, 0.06f, 0.0f, 0.2f, 4, col(beak, T(0, -0.02f, -0.16f) * Mat4::rotateX(-kPi / 2 - 0.35f)));  // hooked beak
+    addSphere(h, 0.04f, 4, 3, col(glow, T(-0.1f, 0.05f, -0.13f)));
+    addSphere(h, 0.04f, 4, 3, col(glow, T(0.1f, 0.05f, -0.13f)));
+    for (int s = 0; s < 2; ++s) {
+        float sx = s ? 1.f : -1.f;
+        Mesh& w = m.parts[P_WING_L + s].mesh;
+        addFin(w, {0, 0, -0.15f}, {sx * 0.75f, 0.05f, 0.0f}, {sx * 0.15f, 0, 0.3f}, col(coal * 1.2f));
+        addFin(w, {sx * 0.55f, 0.01f, -0.05f}, {sx * 1.05f, 0.04f, 0.12f}, {sx * 0.6f, 0.01f, 0.25f}, col(soot));  // sooty tip
+        addFin(w, {sx * 0.1f, -0.01f, -0.05f}, {sx * 0.6f, 0.0f, 0.05f}, {sx * 0.2f, -0.01f, 0.2f}, col(ember));  // ember lining
+        addCylinder(m.parts[P_LEG_L + s].mesh, 0.035f, 0.03f, 0.26f, 4, col(beak, Mat4::rotateX(kPi)));
+    }
+    addFin(m.parts[P_TAIL].mesh, {0, 0, 0}, {-0.22f, 0.04f, 0.45f}, {0.0f, 0.03f, 0.3f}, col(coal));
+    addFin(m.parts[P_TAIL].mesh, {0, 0, 0}, {0.22f, 0.04f, 0.45f}, {0.0f, 0.03f, 0.3f}, col(coal));
+    addSphere(m.parts[P_TAIL].mesh, 0.05f, 4, 3, col(glow, T(-0.22f, 0.04f, 0.47f)));
+    addSphere(m.parts[P_TAIL].mesh, 0.05f, 4, 3, col(glow, T(0.22f, 0.04f, 0.47f)));
+    for (int i = 0; i < 3; ++i)  // smouldering crest plumes
+        addFin(m.parts[P_CREST].mesh, {0, 0, 0.0f}, {(i - 1) * 0.08f, 0.32f - 0.06f * std::abs(i - 1), 0.12f},
+               {(i - 1) * 0.04f, 0.04f, 0.2f}, col(i == 1 ? glow : ember));
+    addFin(m.parts[P_TAIL2].mesh, {0, 0, 0}, {-0.3f, 0.06f, 0.75f}, {0.3f, 0.06f, 0.75f}, col(ember));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -481,11 +524,12 @@ void ModelBank::build() {
     buildSpringhop(models_[MDL_SPRINGHOP]);
     buildLumisprite(models_[MDL_LUMISPRITE]);
     buildFrostmaw(models_[MDL_FROSTMAW]);
+    buildPyrowing(models_[MDL_PYROWING]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing"};
     return kNames[id];
 }
 
@@ -767,6 +811,22 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             local[W_HEAD] = Mat4::rotateY(std::sin(t * 1.1f) * 0.12f);
             if (a.specialT >= 0) local[W_HEAD] = Mat4::rotateX(0.25f);
             if (a.attackT >= 0) local[W_LEG_FR] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_PYROWING: {
+            // hops on the ground with wings folded; beats hard in the air and holds them wide in a glide
+            bool air = a.mode == AnimMode::Air || a.mode == AnimMode::Glide;
+            float flap = air ? (a.mode == AnimMode::Glide ? 0.12f * std::sin(t * 5) : 0.8f * std::sin(t * 16))
+                             : 0.1f * std::sin(t * 2);
+            local[P_WING_L] = air ? Mat4::rotateZ(flap) : Mat4::rotateZ(-1.0f) * Mat4::rotateY(0.3f);
+            local[P_WING_R] = air ? Mat4::rotateZ(-flap) : Mat4::rotateZ(1.0f) * Mat4::rotateY(-0.3f);
+            local[P_LEG_L] = Mat4::rotateX(air ? 0.7f : std::sin(cyc) * 0.5f * sp);
+            local[P_LEG_R] = Mat4::rotateX(air ? 0.7f : -std::sin(cyc) * 0.5f * sp);
+            local[P_CREST] = Mat4::rotateX(-0.2f + 0.08f * std::sin(t * 7.f));
+            local[P_TAIL] = Mat4::rotateY(std::sin(t * 1.7f) * 0.15f);
+            rootOffset.y = air ? 0 : std::fabs(std::sin(cyc)) * 0.08f * sp;
+            if (a.attackT >= 0) local[P_HEAD] = Mat4::rotateX(0.5f * std::sin(a.attackT * kPi));
+            if (a.specialT >= 0) rootPitch = -0.9f;  // Ember Dive: head first
             break;
         }
         case MDL_LUMISPRITE: {

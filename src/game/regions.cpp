@@ -21,6 +21,7 @@ bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_CAVERNS) return s.cavernHeartstone;
     if (region == REGION_RUINS) return s.ruinsHeartstone;
     if (region == REGION_FROSTFALL) return s.frostHeartstone;
+    if (region == REGION_HIGHLANDS) return s.emberHeartstone;
     return false;
 }
 
@@ -36,14 +37,28 @@ float yawTo(const Vec3& d) { return std::atan2(-d.x, -d.z); }
 
 bool Game::hasRegionHeartstone(int region) const { return regionHeartstone(save_, region); }
 
-// Mossgate Ruins: fire near an unlit rune brazier lights it; all three lift the sanctum seal.
+// Fire near an unlit brazier lights it.
+// Mossgate Ruins: all three rune braziers lift the sanctum seal.
+// Molten Highlands: both beacons wake the Great Vent.
 void Game::lightBraziers(const Vec3& pt, float radius) {
+    int& mask = brazierMask(region_);
     for (size_t i = 0; i < world_.braziers.size(); ++i) {
         int bit = 1 << i;
-        if ((save_.ruinsBraziers & bit) || length(world_.braziers[i] + Vec3{0, 0.9f, 0} - pt) > radius + 1.0f) continue;
-        save_.ruinsBraziers |= bit;
+        if ((mask & bit) || length(world_.braziers[i] + Vec3{0, 0.9f, 0} - pt) > radius + 1.0f) continue;
+        mask |= bit;
         synth_.play(Sfx::Melt);
         burst(world_.braziers[i] + Vec3{0, 1.2f, 0}, {1.0f, 0.7f, 0.3f}, 30, 4.f, 0.6f, 0.9f);
+        if (region_ == REGION_HIGHLANDS) {
+            if (mask == 3) {
+                for (Updraft& u : world_.updrafts) u.active = true;
+                synth_.play(Sfx::Rescue);
+                showMessage("Both beacons blaze! Deep in the lava, the Great Vent roars to life.", 5.f);
+            } else {
+                showMessage("A beacon blazes over the lava! 1 of 2 lit.", 3.f);
+            }
+            autosave();
+            continue;
+        }
         int lit = 0;
         for (int k = 0; k < 3; ++k) lit += (save_.ruinsBraziers >> k) & 1;
         if (save_.ruinsBraziers == kAllBraziers && !save_.hydraDefeated) {
@@ -107,8 +122,10 @@ bool Game::talkToNpc() {
             lines.push_back("Warden Olm: The north gate has woken! The Mossgate Ruins lie beyond. Light their three old braziers... and beware the cistern.");
         else if (!save_.frostHeartstone)
             lines.push_back("Warden Olm: Brr, feel that? The west gate opens on Frostfall Shelf. Its lake is far too cold to swim.");
+        else if (!save_.emberHeartstone)
+            lines.push_back("Warden Olm: The south-east gate glows like a coal. The Molten Highlands lie beyond. Only wings of fire ride the heat there.");
         else
-            lines.push_back("Warden Olm: Four Heartstones home! Half the old tree is awake. Listen... the leaves are humming.");
+            lines.push_back("Warden Olm: Five Heartstones home! The old tree is more awake than it has been in an age.");
         if (!save_.thornlings.empty())
             lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
         if (!save_.ruinsHeartstone)
@@ -180,7 +197,7 @@ void Game::renderRegionProps(Rasterizer& r) {
     // Ruins braziers: embers when cold, a tall flame once lit.
     for (size_t i = 0; i < world_.braziers.size(); ++i) {
         Vec3 top = world_.braziers[i] + Vec3{0, 1.1f, 0};
-        bool lit = save_.ruinsBraziers & (1 << i);
+        bool lit = brazierMask(region_) & (1 << i);
         float fl = 0.85f + 0.15f * std::sin(time_ * 9.f + i);
         if (lit) {
             r.billboard(top + Vec3{0, 0.5f, 0}, 2.2f * fl, {1.0f, 0.6f, 0.2f}, 0.9f, Blend::Additive, tex_.get(TEX_SPARK));
@@ -188,6 +205,24 @@ void Game::renderRegionProps(Rasterizer& r) {
         } else {
             r.billboard(top, 0.8f, {0.6f, 0.25f, 0.1f}, 0.5f, Blend::Additive, tex_.get(TEX_SPARK));
         }
+    }
+    // Lava updrafts: rising embers (dormant vents only smoke a little).
+    for (size_t k = 0; k < world_.updrafts.size(); ++k) {
+        const Updraft& u = world_.updrafts[k];
+        float h = u.top - u.base.y;
+        int n = u.active ? 26 : 5;
+        for (int i = 0; i < n; ++i) {
+            float ph = std::fmod(time_ * (u.active ? 0.6f : 0.15f) + i * 0.618f + k * 0.3f, 1.f);
+            float a = i * 2.39996f + time_ * 1.3f;
+            Vec3 q = u.base + Vec3{std::cos(a) * u.radius * 0.6f, 3.f + ph * (h - 3.f), std::sin(a) * u.radius * 0.6f};
+            Vec3 c = u.active ? lerp(Vec3{1.0f, 0.75f, 0.3f}, Vec3{1.0f, 0.35f, 0.1f}, ph) : Vec3{0.35f, 0.3f, 0.3f};
+            r.billboard(q, u.active ? 1.2f + 1.4f * ph : 1.5f + ph, c, (1.f - ph) * (u.active ? 0.9f : 0.35f),
+                        u.active ? Blend::Additive : Blend::Alpha, tex_.get(TEX_SPARK));
+        }
+        if (u.active)  // a faint heat column over a bright vent mouth
+            for (int j = 0; j < 4; ++j)
+                r.billboard(Vec3{u.base.x, 0.4f + j * h * 0.22f, u.base.z}, u.radius * (2.6f - 0.3f * j),
+                            {1.0f, 0.55f, 0.2f}, j == 0 ? 0.7f : 0.18f, Blend::Additive, tex_.get(TEX_SPARK));
     }
     // Blossoms open on the Great Tree as Heartstones return.
     if (region_ == REGION_HUB) {

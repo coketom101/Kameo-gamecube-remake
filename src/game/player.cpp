@@ -45,7 +45,7 @@ bool Game::transformTo(Form f) {
     world_.revealPhantoms = f == FORM_LUMISPRITE;
     p_.transformFlash = 1.f;
     p_.attackT = p_.specialT = -1;
-    p_.leaping = p_.leapStomp = false;
+    p_.leaping = p_.leapStomp = p_.emberDive = false;
     if (inDeep) p_.state = PState::Swim;
     else if (p_.state != PState::Air && p_.state != PState::Glide) p_.state = PState::Ground;
     else p_.state = PState::Air;
@@ -59,12 +59,15 @@ bool Game::transformTo(Form f) {
              : f == FORM_SPRINGHOP ? Vec3{0.75f, 0.85f, 1.0f}
              : f == FORM_LUMISPRITE ? Vec3{1.0f, 0.95f, 0.6f}
              : f == FORM_FROSTMAW ? Vec3{0.75f, 0.9f, 1.0f}
+             : f == FORM_PYROWING ? Vec3{1.0f, 0.55f, 0.15f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
     logf("transform -> %s", to.name);
     return true;
 }
+
+int Game::maxFlaps() const { return save_.progress[FORM_PYROWING].stage() >= 2 ? 3 : 2; }
 
 void Game::updatePlayer(float dt, const InputState& in) {
     const FormStats& fs = formStats(p_.form);
@@ -165,6 +168,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
     switch (p_.state) {
         case PState::Ground: {
             p_.gustUsed = false;
+            p_.flaps = 0;
             steerHorizontal(fs.accel, targetSpeed);
             faceWish(12.f);
             p_.vel.y = 0;
@@ -185,9 +189,34 @@ void Game::updatePlayer(float dt, const InputState& in) {
             // short hop: release jump early to cut the ascent
             if (!in.held[BTN_JUMP] && p_.vel.y > 0 && p_.state == PState::Air && !p_.leaping) p_.vel.y -= fs.gravity * dt;
             if (fs.canGlide && in.held[BTN_JUMP] && p_.vel.y < 0) setState(PState::Glide);
+            // Pyrowing: a few strong wing beats per flight (tap jump in the air). No free flight.
+            if (p_.form == FORM_PYROWING && in.pressed[BTN_JUMP] && !p_.emberDive) {
+                if (p_.flaps < maxFlaps()) {
+                    ++p_.flaps;
+                    p_.vel.y = std::max(p_.vel.y, 7.5f);
+                    p_.leaping = true;  // a full beat: releasing jump doesn't cut it short
+                    setState(PState::Air);
+                    p_.jumpHeld = true;
+                    burst(p_.pos + Vec3{0, 0.5f, 0}, {1.0f, 0.6f, 0.25f}, 8, 3.f, 0.3f, 0.4f);
+                    synth_.play(Sfx::Jump);
+                }
+            }
             if (p_.state == PState::Glide) {
                 if (!in.held[BTN_JUMP]) setState(PState::Air);
-                else p_.vel.y = std::max(p_.vel.y, p_.form == FORM_GALECREST ? -0.9f : -2.2f);
+                else p_.vel.y = std::max(p_.vel.y, p_.form == FORM_GALECREST ? -0.9f : p_.form == FORM_PYROWING ? -1.4f : -2.2f);
+            }
+            // Lava updrafts lift Pyrowing; anyone else just feels the scorching heat.
+            for (const Updraft& u : world_.updrafts) {
+                if (!u.active || lenXZ(p_.pos - u.base) > u.radius || p_.pos.y > u.top) continue;
+                if (p_.form == FORM_PYROWING && !p_.emberDive) {
+                    float want = (in.held[BTN_JUMP] ? 10.f : 6.f) * saturate((u.top - p_.pos.y) / 2.5f);
+                    p_.vel.y = approach(p_.vel.y, want, 45.f * dt);
+                    p_.flaps = 0;
+                    if (int(time_ * 10) != int((time_ - dt) * 10))
+                        burst(p_.pos, {1.0f, 0.7f, 0.3f}, 2, 2.f, 0.3f, 0.4f);
+                } else if (messageT_ <= 0) {
+                    showMessage("A scorching updraft! Only wings of fire could ride it.", 2.f);
+                }
             }
             if (p_.vel.y < -30.f) p_.vel.y = -30.f;
             break;
@@ -374,6 +403,14 @@ void Game::updatePlayer(float dt, const InputState& in) {
                 burst(p_.pos + Vec3{0, 0.2f, 0}, {0.7f, 0.85f, 1.0f}, 20, 6.f, 0.3f, 0.5f);
                 if (settings_.screenShake) shake_ = std::max(shake_, 0.2f);
             }
+            if (airborne && p_.emberDive) {  // Pyrowing's Ember Dive bursts into flame on impact
+                p_.emberDive = false;
+                p_.specialT = -1;
+                hitWorldAt(p_.pos + Vec3{0, 0.4f, 0}, 2.4f, Element::Fire, 2.f * stageMul(save_, FORM_PYROWING, 0.25f));
+                burst(p_.pos + Vec3{0, 0.3f, 0}, {1.0f, 0.55f, 0.15f}, 30, 6.f, 0.4f, 0.6f);
+                synth_.play(Sfx::Flame);
+                if (settings_.screenShake) shake_ = std::max(shake_, 0.2f);
+            }
             if (airborne && p_.vel.y < -6.f) burst(p_.pos, {0.8f, 0.75f, 0.6f}, 6, 2.f, 0.4f, 0.4f);
             p_.pos.y = ground;
             p_.vel.y = 0;
@@ -387,6 +424,19 @@ void Game::updatePlayer(float dt, const InputState& in) {
     // Water handling for land states
     float newDepth = world_.inWater(p_.pos.x, p_.pos.z) ? wl - ground : 0.f;
     bool nowDeep = newDepth > fs.height * 0.6f;
+    if (world_.lava && newDepth > 0.15f && p_.pos.y < wl + 0.05f && p_.state != PState::Climb) {
+        // Molten rock: nobody swims here. Singe and hop back to the last safe footing.
+        synth_.play(Sfx::Flame);
+        burst(Vec3{p_.pos.x, wl, p_.pos.z}, {1.0f, 0.5f, 0.15f}, 20, 4.f, 0.4f, 0.6f);
+        showMessage("Yeow! Molten lava! Find another way across.", 2.5f);
+        hurtPlayer(1, p_.pos);
+        p_.pos = p_.lastSafe;
+        p_.vel = {0, 0, 0};
+        p_.emberDive = false;
+        setState(PState::Ground);
+        nowDeep = false;
+        newDepth = 0;
+    }
     if (nowDeep && p_.pos.y < wl - fs.height * 0.5f &&
         (p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide ||
          p_.state == PState::Dodge || p_.state == PState::Charge)) {
@@ -473,6 +523,29 @@ void Game::playerAttack() {
             burst(origin + forwardOf(p_.yaw) * 0.7f, {0.8f, 0.95f, 1}, 5, 3.f, 0.3f, 0.3f);
             synth_.play(Sfx::Hit);
             break;
+        case FORM_PYROWING: {  // Fire Dart: a long-range ember bolt that seeks unlit braziers ahead
+            p_.attackT = 0;
+            if (lockTarget_ < 0) {
+                int mask = brazierMask(region_);
+                float best = 0.9f;  // cos of the widest angle it will bend toward (~25 degrees)
+                for (size_t i = 0; i < world_.braziers.size(); ++i) {
+                    if (mask & (1 << i)) continue;
+                    Vec3 to = world_.braziers[i] + Vec3{0, 0.9f, 0} - origin;
+                    float l = length(to);
+                    if (l < 1.f || l > 30.f) continue;
+                    float c = dot(Vec3{to.x, 0, to.z} / std::max(0.01f, lenXZ(to)), forwardOf(p_.yaw));
+                    if (c > best) {
+                        best = c;
+                        aim = to / l;
+                    }
+                }
+            }
+            projectiles_.push_back({origin, aim * 26.f, 1.2f, 1.2f * stageMul(save_, FORM_PYROWING, 0.25f), 0.4f,
+                                    Element::Fire, true, 0});
+            burst(origin, {1.0f, 0.6f, 0.2f}, 4, 2.f, 0.25f, 0.25f);
+            synth_.play(Sfx::Bolt);
+            break;
+        }
         case FORM_LUMISPRITE:  // Flare: a quick bolt of light
             p_.attackT = 0;
             projectiles_.push_back({origin, aim * 18.f, 0.9f, 1.f * stageMul(save_, FORM_LUMISPRITE, 0.25f), 0.4f,
@@ -686,6 +759,25 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 tongueSnap();
             }
             break;
+        case FORM_PYROWING:
+            // Ember Dive: fold the wings and plunge head first; flames burst where it lands.
+            if (pressed && (p_.state == PState::Air || p_.state == PState::Glide) && !p_.emberDive) {
+                if (p_.energy < 20) {
+                    showMessage("Pyrowing's embers are burning low.", 1.5f);
+                    break;
+                }
+                p_.energy -= 20;
+                p_.emberDive = true;
+                p_.specialT = 0;
+                p_.vel = forwardOf(p_.yaw) * 7.f;
+                p_.vel.y = -20.f;
+                p_.state = PState::Air;
+                p_.stateT = 0;
+                synth_.play(Sfx::Charge);
+            } else if (pressed && p_.state == PState::Ground) {
+                showMessage("Take off first, then press K to Ember Dive.", 1.5f);
+            }
+            break;
         case FORM_TIDEFIN:
             if (pressed && p_.state != PState::Swim && p_.state != PState::Dive)
                 showMessage("Tidefin can only dive in deep water.", 1.5f);
@@ -780,6 +872,7 @@ void Game::renderBombs(Rasterizer& r) {
 // Freeze a 2.2 m floe onto the water at p (snapped to a 2 m grid so breath builds a walkway).
 void Game::freezeWaterAt(const Vec3& p) {
     float gx = std::round(p.x / 2.f) * 2.f, gz = std::round(p.z / 2.f) * 2.f;
+    if (world_.lava) return;  // frost just hisses away on molten rock
     if (world_.terrainHeight(gx, gz) > world_.waterLevel() - 0.05f) return;  // dry ground (shallows freeze too)
     for (const Box& b : world_.boxes)
         if (b.kind == BoxKind::Floe && b.alive && std::fabs((b.mn.x + b.mx.x) * 0.5f - gx) < 0.1f &&

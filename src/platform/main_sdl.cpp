@@ -144,6 +144,7 @@ int main(int argc, char** argv) {
                     if (ev.key.scancode == SDL_SCANCODE_BACKSPACE) in.backspace = true;
                     in.keyName = SDL_GetScancodeName(ev.key.scancode);
                     if (ev.key.scancode == SDL_SCANCODE_MINUS && !game.consoleOpen) in.formSelect = 10;  // Frostmaw
+                    if (ev.key.scancode == SDL_SCANCODE_EQUALS && !game.consoleOpen) in.formSelect = 11;  // Pyrowing
                     if (ev.key.scancode >= SDL_SCANCODE_1 && ev.key.scancode <= SDL_SCANCODE_0 && !game.consoleOpen)
                         in.formSelect = ev.key.scancode - SDL_SCANCODE_1;
                     if (ev.key.scancode == SDL_SCANCODE_F2) settings.cyclePresentation();

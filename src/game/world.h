@@ -24,7 +24,7 @@ struct Box {
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_COUNT };
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_COUNT };
 const char* regionName(int r);
 
 // A waygate: walking into it moves Fenna to another region.
@@ -34,6 +34,13 @@ struct Portal {
     int arrival = 0;        // arrival index in the target region
     int needHeartstone = -1;  // region whose Heartstone must be recovered first
     float yaw = 0;          // gate orientation (for rendering)
+};
+// A column of rising hot air over lava. Only Pyrowing can ride it.
+struct Updraft {
+    Vec3 base;
+    float radius = 2.f, top = 8.f;
+    bool needsBeacons = false;  // dormant until the region's beacon braziers are lit
+    bool active = true;
 };
 struct Npc {
     Vec3 pos;
@@ -70,6 +77,8 @@ public:
     Vec3 cageThornroot, cageGalecrest, seedSocket, heartbloom;
     Vec3 cageMagmaback, cageClingtail, cageSpringhop, golemPos;
     std::vector<Vec3> braziers;
+    std::vector<Updraft> updrafts;
+    bool lava = false;  // the "water" here is molten rock
     bool revealPhantoms = false;  // set each frame: Lumisprite's glow makes Phantom boxes solid  // Mossgate Ruins: rune braziers Emberclaw must light
     std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
@@ -95,6 +104,7 @@ private:
     void buildCaverns();
     void buildRuins();
     void buildFrostfall();
+    void buildHighlands();
     void buildBoxMeshes();
     void gladeSpots();
     void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);

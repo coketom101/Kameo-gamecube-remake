@@ -338,5 +338,42 @@ int main(int argc, char** argv) {
     g.transformTo(FORM_EMBERCLAW);
     step(g, 20, 0.f, false, true);
     shot("45_hailmother_exposed", 640, 480, false);
+    // Molten Highlands: arrival, Pyrowing riding the Ember Vent, the woken Great Vent.
+    g.save().frostHeartstone = true;
+    g.save().unlocked[FORM_PYROWING] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_HIGHLANDS, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 0 0 8");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("46_highlands_lava_river", 640, 480, false);
+    g.transformTo(FORM_PYROWING);
+    g.runCommand("tp -6 0 -7.5");
+    g.player().pos.y = 4.f;
+    g.player().state = PState::Glide;
+    g.setCameraYaw(-0.6f);
+    for (int i = 0; i < 40; ++i) {
+        InputState in;
+        in.held[BTN_JUMP] = true;
+        g.update(1.f / 60.f, in);
+    }
+    shot("47_pyrowing_ember_vent", 640, 480, false);
+    g.save().highlandBeacons = 3;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_HIGHLANDS, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 0 0 14");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("48_beacons_and_great_vent", 640, 480, false);
+    g.transformTo(FORM_PYROWING);
+    g.runCommand("tp 0 0 -34");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("49_ember_mesa_shrine", 640, 480, false);
     return 0;
 }
