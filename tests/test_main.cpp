@@ -1501,9 +1501,58 @@ TEST(frostfall_frostmaw_freezes_a_path) {
     CHECK(floes >= 4);
     CHECK(s.g.player().pos.z < -18.f);
     s.g.transformTo(FORM_HEROINE);
+    walk(s, 40);
+    CHECK(!s.g.save().frostHeartstone);  // sealed while Hailmother lives (her fight has its own test)
+    s.g.save().hailDefeated = true;
     walk(s, 90);
     CHECK(s.g.save().frostHeartstone);
     CHECK(s.g.heartstoneCount() == 4);
+    return ok;
+}
+
+TEST(hailmother_melt_and_strike) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().heartstone = s.g.save().cavernHeartstone = s.g.save().ruinsHeartstone = true;
+    s.g.enterRegion(REGION_FROSTFALL, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    s.g.save().unlocked[FORM_EMBERCLAW] = true;
+    Hailmother& c = s.g.hailmother();
+    CHECK(!c.awake && !c.defeated);
+    s.place(0, 18.f, 0);  // walk up the shore toward her
+    s.run(40, [](InputState& in, int) { in.moveY = 1.f; });
+    s.run(10);
+    CHECK(c.awake);
+    s.run(400);  // let the boss intro play out
+    // Ordinary blows bounce off the shell.
+    float hp0 = c.hp;
+    CHECK(s.g.hitHailmother(c.pos + Vec3{0, 1, 0}, 1.f, Element::Magic, 3.f));
+    CHECK(c.hp == hp0 && c.armour == 1.f);
+    int rounds = 0, exposures = 0;
+    bool sawHail = false;
+    while (!c.defeated && rounds < 20) {
+        ++rounds;
+        Vec3 f{std::sin(c.yaw), 0, std::cos(c.yaw)};  // stand in front of her face
+        Vec3 at = c.pos - f * 3.6f;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(at.x, at.z, std::atan2(at.x - c.pos.x, at.z - c.pos.z));
+        s.g.transformTo(FORM_EMBERCLAW);
+        for (int k = 0; k < 180 && !c.defeated; ++k) {
+            s.run(1, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+            if (c.exposedT > 0 && k > 0) ++exposures;
+            sawHail |= !c.hail.empty();
+        }
+        s.g.player().energy = 100;
+    }
+    std::printf("    hailmother fell after %d rounds (%d exposed frames)\n", rounds, exposures);
+    CHECK(c.defeated);
+    CHECK(exposures > 0);
+    CHECK(sawHail);
+    CHECK(s.g.save().hailDefeated);
+    // The lattice over the Frost Heartstone is gone; a fresh visit keeps her beaten.
+    s.g.enterRegion(REGION_FROSTFALL, 0);
+    CHECK(s.g.hailmother().defeated);
     return ok;
 }
 

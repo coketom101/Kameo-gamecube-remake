@@ -36,7 +36,7 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 19. ~~**Ruins region** behind the north waygate~~ done in 0.6 (Mossgate Ruins, Amber Heartstone).
 20. ~~**Ruins boss**~~ done in 0.7 (Mirefang guards the sanctum seal).
 21. ~~**West waygate region**~~ done in 0.9 (Frostfall Shelf, Frostmaw, Frost Heartstone).
-22. Frostfall boss (original), and a way for floes to melt or persist (they reset when you leave the region).
+22. ~~Frostfall boss~~ done in 0.10 (Hailmother). Still to do: floes melting or persisting (they reset when you leave the region).
 23. The remaining 4 planned creatures (Pyrowing, Abysshell, Burrowfang, Stormtail) and regions 5 to 8.
 
 ## Keep limited

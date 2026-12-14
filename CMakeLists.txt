@@ -34,6 +34,7 @@ add_library(k64core STATIC
   src/game/regions.cpp
   src/game/golem.cpp
     src/game/hydra.cpp
+    src/game/hailmother.cpp
 )
 target_include_directories(k64core PUBLIC src)
 # Vendored single-header libraries (cgltf: MIT, stb_image: MIT/public domain). See third_party/README.md.

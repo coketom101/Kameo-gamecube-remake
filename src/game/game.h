@@ -125,6 +125,17 @@ struct Hydra {
                            kSlamCap = 3.f, kHitGap = 0.3f;  // each slam can take 3 damage: two slams per head
 };
 
+// Hailmother, the Frostfall shore boss (original design).
+struct Hailmother {
+    Vec3 pos;
+    float yaw = 0;
+    bool awake = false, defeated = false;
+    float hp = 12, armour = 1, exposedT = 0, exposedDamage = 0, flash = 0, hitCd = 0, animTime = 0;
+    float hailCd = 3, clawCd = 2, clawWind = -1;
+    std::vector<Shard> hail;
+    static constexpr float kRadius = 2.6f, kWakeR = 13.f, kExposed = 6.f, kExposeCap = 4.f, kHailFall = 1.2f;
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -173,6 +184,7 @@ struct SaveData {
     bool ruinsHeartstone = false;
     bool hydraDefeated = false;
     bool frostHeartstone = false;
+    bool hailDefeated = false;
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -198,6 +210,8 @@ public:
     Boss& boss() { return boss_; }
     Golem& golem() { return golem_; }
     Hydra& hydra() { return hydra_; }
+    Hailmother& hailmother() { return hail_; }
+    bool hitHailmother(const Vec3& pt, float radius, Element el, float dmg);
     size_t bombCount() const { return bombs_.size(); }
     static constexpr float kBombFuse = 2.f, kBombRadius = 3.2f;
     Vec3 hydraHeadPos(int i) const;
@@ -251,6 +265,8 @@ private:
     bool talkToNpc();
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
+    void updateHailmother(float dt);
+    void renderHailmother(Rasterizer& r);
     void freezeWaterAt(const Vec3& p);
     void updateBombs(float dt);
     void renderBombs(Rasterizer& r);
@@ -275,6 +291,7 @@ private:
     void startBossIntro(const char* name, const char* title, const Vec3& at);
     Golem golem_;
     Hydra hydra_;
+    Hailmother hail_;
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);

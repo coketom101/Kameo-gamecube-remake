@@ -133,6 +133,7 @@ void Game::render(Rasterizer& r) {
     renderGolem(r);
     renderHydra(r);
     renderBombs(r);
+    renderHailmother(r);
     renderRegionProps(r);
     for (size_t i = 0; i < world_.food.size(); ++i) {  // glowgrubs
         if (i < foodTaken_.size() && foodTaken_[i]) continue;
@@ -155,7 +156,7 @@ void Game::render(Rasterizer& r) {
         AnimState a;
         a.time = time_;
         models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);
-        if (region_ == REGION_GLADE && !save_.bossDefeated) {
+        if ((region_ == REGION_GLADE && !save_.bossDefeated) || (region_ == REGION_FROSTFALL && !save_.hailDefeated)) {
             AnimState s;
             models_.draw(r, tex_, MDL_CAGE, Mat4::translate(world_.heartstone - Vec3{0, 1.2f, 0}) * Mat4::scale({1.3f, 1.2f, 1.3f}), s);
         }

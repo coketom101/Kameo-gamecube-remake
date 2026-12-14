@@ -103,6 +103,10 @@ void Game::enterRegion(int region, int arrival) {
         hydra_.heads[i].hp = Hydra::kHeadHp;
     }
     hydra_.defeated = region != REGION_RUINS || save_.hydraDefeated;
+    hail_ = Hailmother{};
+    hail_.pos = {0, world_.terrainHeight(0, 8), 8};
+    hail_.yaw = 0;
+    hail_.defeated = region != REGION_FROSTFALL || save_.hailDefeated;
     lockTarget_ = -1;
     portalCd_ = 0.f;  // arrivals sit 4 m from their gate, so no re-trigger
     regionBannerT_ = 3.5f;
@@ -327,6 +331,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateBoss(dt);
     updateGolem(dt);
     updateHydra(dt);
+    updateHailmother(dt);
     updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
@@ -398,6 +403,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
     if (dmg > 0) hitBoss(pt, radius, el, dmg);
     if (dmg > 0) hitGolem(pt, radius, el, dmg);
     if (dmg > 0) hitHydra(pt, radius, el, dmg);
+    if (dmg > 0) hitHailmother(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -537,7 +543,8 @@ void Game::updateProjectiles(float dt) {
             continue;
         }
         if ((hitBoss(pr.pos, pr.radius, pr.element, pr.damage) || hitGolem(pr.pos, pr.radius, pr.element, pr.damage) ||
-             hitHydra(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
+             hitHydra(pr.pos, pr.radius, pr.element, pr.damage) ||
+             hitHailmother(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
             pr.life = 0;
             continue;
         }
@@ -613,6 +620,10 @@ void Game::updatePickups(float) {
     }
     if (!world_.hasHeartstone) return;
     if (region_ == REGION_FROSTFALL) {
+        if (!save_.frostHeartstone && !save_.hailDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
+            if (messageT_ <= 0) showMessage("An ice lattice seals the Heartstone. Hailmother's frost holds it fast.");
+            return;
+        }
         if (!save_.frostHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
             save_.frostHeartstone = true;
             synth_.play(Sfx::Heartstone);
@@ -681,7 +692,7 @@ bool Game::saveToSlot(int slot) const {
     f << "\nslots=" << save_.slots[0] << "," << save_.slots[1] << "," << save_.slots[2];
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\ncavernice=" << save_.cavernIce << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome
-      << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone;
+      << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -728,6 +739,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "ruinsheart") save_.ruinsHeartstone = v == "1";
             else if (k == "hydra") save_.hydraDefeated = v == "1";
             else if (k == "frostheart") save_.frostHeartstone = v == "1";
+            else if (k == "hail") save_.hailDefeated = v == "1";
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
             else if (k == "food") save_.food = std::clamp(std::stoi(v), 0, kMaxFood);
             else if (k == "tempers") {

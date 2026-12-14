@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 (2026-12-14)
+- **Hailmother** (original boss): a giant ice-shelled snow crab crouched on Frostfall's south shore.
+  - She wakes when Fenna comes near, with her own face-off intro.
+  - Her ice shell turns every ordinary blow. Fire melts it; when it shatters her body is exposed for a few seconds (fire hits harder), then she refreezes.
+  - She calls hail down around Fenna (dark shadows mark where it lands) and sweeps her claws at anything close.
+  - Her frost holds an ice lattice over the Frost Heartstone until she falls. It takes three exposures to beat her.
+- 54 headless tests.
+
 ## 0.9.0 (2026-12-13)
 - **Frostfall Shelf** (original region) behind the hub's west waygate. The gate opens once the Amber Heartstone is home.
   - A snowy highland under pale winter light, with wind-carved rocks and a freezing lake that is far too cold for anyone to swim.

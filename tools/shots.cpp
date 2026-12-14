@@ -317,5 +317,26 @@ int main(int argc, char** argv) {
         g.update(1.f / 60.f, in);
     }
     shot("43_frostmaw_freeze_breath", 640, 480, false);
+    // Hailmother on the shore: shelled, then exposed after Emberclaw melts the ice.
+    g.save().unlocked[FORM_EMBERCLAW] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_FROSTFALL, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 3 0 17");
+    g.player().yaw = 0.3f;
+    g.setCameraYaw(0.3f);
+    step(g, 30);
+    g.runCommand("tp 2.5 0 14.5");
+    g.setMode(Mode::Playing);
+    g.hailmother().hailCd = 0.5f;
+    step(g, 200);
+    g.hailmother().hailCd = 0.1f;
+    step(g, 50);
+    shot("44_hailmother_shelled", 640, 480, false);
+    g.hailmother().armour = 0;
+    g.hailmother().exposedT = Hailmother::kExposed;
+    g.transformTo(FORM_EMBERCLAW);
+    step(g, 20, 0.f, false, true);
+    shot("45_hailmother_exposed", 640, 480, false);
     return 0;
 }

@@ -45,6 +45,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - Reached through the hub's west waygate once the Amber Heartstone is home. A snowy highland with pale light, wind-carved rocks and a freezing lake in the north half.
 - The lake is too cold for anyone to swim. Frostmaw (caged near the arrival) freezes floes onto it.
 - The shrine island holds the **Frost Heartstone** and 2 motes; a small islet to the east has a mote and a glowgrub.
+- **Hailmother** (boss, 0.10, original reconstruction): an ice-shelled snow crab at (0, 8) on the south shore, roaming x -14..14, z 0..16. Fire melts her shell; she is exposed for 6 s (capped damage per exposure), calls hail and sweeps her claws. Her frost seals the Frost Heartstone until she falls.
 
 ## Whisperwood Glade layout (implemented)
 - **South:** spawn and dirt path north, with the Stonehorn cage at (-12, 22).
