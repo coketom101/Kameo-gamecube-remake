@@ -461,6 +461,11 @@ void Game::updatePlaying(float dt, const InputState& in) {
 }
 
 void Game::hurtPlayer(float dmg, const Vec3& from) {
+    if (god_ && p_.invuln <= 0 && !p_.burrowed) {  // tally what would have hit (balance probes in tests)
+        wouldHaveTaken_ += dmg * settings_.damageTakenScale();
+        p_.invuln = 1.0f;
+        return;
+    }
     if (p_.invuln > 0 || god_ || p_.burrowed) return;
     if (p_.form == FORM_ABYSSHELL && p_.specialT >= 0) {  // Shell Guard turns the blow
         burst(p_.pos + Vec3{0, 0.8f, 0}, {0.6f, 0.85f, 0.9f}, 8, 3.f, 0.3f, 0.3f);

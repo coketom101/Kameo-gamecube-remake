@@ -129,7 +129,7 @@ void Game::updateVeilwing(float dt) {
             v.yaw = std::atan2(-d.x, -d.z);
             if (!v.bit && length(v.pos - pc) < Veilwing::kRadius + fs.radius) {
                 v.bit = true;
-                hurtPlayer(1, v.pos);
+                hurtPlayer(2, v.pos);
             }
             if (t >= 1.f) {
                 v.angle = std::atan2(v.to.z - v.centre.z, v.to.x - v.centre.x);

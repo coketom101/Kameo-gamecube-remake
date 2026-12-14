@@ -148,7 +148,7 @@ void Game::updateGolem(float dt) {
             float along = rel.x * dir.x + rel.z * dir.z;
             float across = std::fabs(rel.x * dir.z - rel.z * dir.x);
             float feet = p_.pos.y - g.pos.y;
-            if (along > 0 && along < 16.f && across < 0.6f + fs.radius && feet < 1.0f) hurtPlayer(2, g.pos);
+            if (along > 0 && along < 16.f && across < 0.6f + fs.radius && feet < 1.0f) hurtPlayer(1, g.pos);
         }
         if (g.beamT > 3.5f) {
             g.beamT = -1;

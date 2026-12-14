@@ -162,7 +162,7 @@ void Game::updateThornwarden(float dt) {
     } else {
         t.spikeT += dt;
         if (t.spikeT >= Thornwarden::kSpikeWarn) {
-            if (lenXZ(p_.pos - t.spikeAt) < Thornwarden::kSpikeR && p_.pos.y < t.spikeAt.y + 1.5f) hurtPlayer(1, t.spikeAt);
+            if (lenXZ(p_.pos - t.spikeAt) < Thornwarden::kSpikeR && p_.pos.y < t.spikeAt.y + 1.5f) hurtPlayer(2, t.spikeAt);
             synth_.play(Sfx::Break);
             burst(t.spikeAt + Vec3{0, 0.5f, 0}, {0.45f, 0.3f, 0.4f}, 20, 5.f, 0.4f, 0.6f);
             t.eruptT = 0.5f;

@@ -2710,6 +2710,478 @@ TEST(save_files_menu_and_continue) {
     return ok;
 }
 
+// ---------------- Full campaign ----------------
+// Free a caged creature in the current region with Fenna's bolts, from the first
+// nearby footing at the cage's height.
+static bool freeCage(Sim& s, Form f) {
+    const Cage* cage = nullptr;
+    for (const Cage& c : s.g.cages())
+        if (c.creature == f) cage = &c;
+    if (!cage) return false;
+    Vec3 c = cage->pos;
+    s.g.transformTo(FORM_HEROINE);
+    for (float d : {1.4f, 2.2f, 3.0f})
+        for (int k = 0; k < 8 && !s.g.save().unlocked[f]; ++k) {
+            float a = k * kPi / 4;
+            float x = c.x + std::sin(a) * d, z = c.z + std::cos(a) * d;
+            float gh = s.g.world().groundHeight(x, z, 100.f, 0.5f);
+            if (std::fabs(gh - c.y) > 1.5f) continue;
+            s.place(x, z, a);  // yaw a faces back toward the cage
+            s.run(240, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i / 6) % 4 == 0; });
+        }
+    return s.g.save().unlocked[f];
+}
+
+static void clearEnemies(Sim& s) {
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+}
+
+// Walk from a hub approach point through a waygate. Returns true if it led to `to`.
+static bool hubGate(Sim& s, float x, float z, float yaw, int to) {
+    s.g.enterRegion(REGION_HUB, 0);
+    s.place(x, z, yaw);
+    walk(s, 120);
+    return s.g.region() == to;
+}
+
+// One save from New Game to the ending. Travel inside a realm uses teleports (each
+// traversal route has its own test), but every cage, puzzle, boss, Heartstone and
+// hub gate is done with real mechanics and nothing is written into the save, so the
+// creatures each realm needs must really have been freed earlier.
+TEST(full_campaign_playthrough) {
+    bool ok = true;
+    Sim s;
+    SaveData& sv = s.g.save();
+    Player& p = s.g.player();
+    s.g.runCommand("god");
+    auto become = [&](Form f) { s.g.transformTo(FORM_HEROINE); return s.g.transformTo(f); };
+    // Balance probe: hits god mode absorbed and game time, per realm.
+    float lastHit = 0, lastTime = 0;
+    auto probe = [&](const char* what) {
+        std::printf("    %-20s hits worth %4.1f hearts, %4.0f s\n", what, (s.g.wouldHaveTaken() - lastHit) / 2.f, sv.playTime - lastTime);
+        lastHit = s.g.wouldHaveTaken();
+        lastTime = sv.playTime;
+    };
+    auto breathe = [&](int frames) { s.run(frames, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; }); };
+    // ===== 1. Whisperwood Glade =====
+    clearEnemies(s);
+    s.place(-12, 28, 0);
+    s.run(240, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 40) < 2; });
+    CHECK(sv.unlocked[FORM_STONEHORN]);
+    s.place(0, -27.5f, 0);
+    s.run(360, [](InputState& in, int) { in.moveY = 1; });
+    s.place(-33.5f, -37.f, 0);
+    CHECK(become(FORM_STONEHORN));
+    s.run(70, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 3; });
+    CHECK(sv.wallBroken);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-34, -46.f, 0);
+    s.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    CHECK(sv.unlocked[FORM_EMBERCLAW]);
+    s.place(-26.5f, 0, kPi / 2);
+    CHECK(become(FORM_EMBERCLAW));
+    s.run(180, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+    CHECK(sv.iceMelted);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-40.5f, 0, kPi / 2);
+    s.run(200, [](InputState& in, int i) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    CHECK(sv.unlocked[FORM_TIDEFIN]);
+    CHECK(freeCage(s, FORM_THORNROOT) && freeCage(s, FORM_GALECREST));
+    defeatBoss(s);
+    CHECK(sv.bossDefeated);
+    s.place(38, 10, -kPi / 2);
+    s.run(5);
+    CHECK(become(FORM_TIDEFIN));
+    s.run(600, [&](InputState& in, int i) {
+        in.moveY = i > 40 ? 1.f : 0.f;
+        in.held[BTN_SPECIAL] = i < 70;
+        in.held[BTN_JUMP] = i > 200 && !sv.heartstone;
+        if (sv.heartstone) in.moveY = 0;
+    });
+    CHECK(sv.heartstone);
+    probe("heartstone");
+    s.g.setMode(Mode::Playing);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-10, 51, kPi);
+    walk(s, 120);
+    CHECK(s.g.region() == REGION_HUB && s.g.heartstoneCount() == 1);
+    // Springhop waits on the hub's thunder perch.
+    CHECK(freeCage(s, FORM_SPRINGHOP));
+    std::printf("    glade done: %d heartstones, %.0f s played\n", s.g.heartstoneCount(), sv.playTime);
+
+    // ===== 2. Crystal Caverns (east gate) =====
+    CHECK(hubGate(s, 22, 0, -kPi / 2, REGION_CAVERNS));
+    clearEnemies(s);
+    s.place(38, -9, 0);
+    CHECK(become(FORM_STONEHORN));
+    s.run(80, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 5 && i < 9; in.moveY = 1.f; });
+    CHECK(sv.cavernWall);
+    CHECK(freeCage(s, FORM_MAGMABACK) && freeCage(s, FORM_CLINGTAIL));
+    s.place(-38, -25.5f, 0);
+    CHECK(become(FORM_MAGMABACK));
+    s.run(60, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i > 2 && i < 6; });
+    CHECK(sv.obsidianBroken);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-38, -33, 0);
+    s.run(5);
+    defeatGolem(s);
+    CHECK(sv.golemDefeated);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-38, -42.5f, 0);
+    s.run(90, [](InputState& in, int) { in.moveY = 0.6f; });
+    CHECK(sv.cavernHeartstone);
+    probe("cavernHeartstone");
+
+    // ===== 3. Mossgate Ruins (north gate) =====
+    CHECK(hubGate(s, 0, -21.5f, 0, REGION_RUINS));
+    clearEnemies(s);
+    s.place(-6, 32.6f, 0);
+    CHECK(become(FORM_EMBERCLAW));
+    breathe(90);
+    s.place(32, 28.5f, 0);
+    CHECK(become(FORM_CLINGTAIL));
+    {
+        bool climbed = false, done = false;
+        s.run(300, [&](InputState& in, int) {
+            bool c = p.state == PState::Climb;
+            if (climbed && !c) done = true;
+            climbed |= c;
+            in.moveY = done ? 0.f : 1.f;
+        });
+        s.run(20);
+    }
+    CHECK(become(FORM_EMBERCLAW));
+    p.yaw = -kPi / 2;
+    s.g.setCameraYaw(-kPi / 2);
+    breathe(90);
+    s.place(-14, -20.2f, 0);
+    CHECK(become(FORM_SPRINGHOP));
+    s.run(200, [&](InputState& in, int i) {
+        in.held[BTN_SPECIAL] = i < 45;
+        in.moveY = (i > 66 && i < 140) ? 1.f : 0.f;
+    });
+    CHECK(become(FORM_EMBERCLAW));
+    p.yaw = 0;
+    breathe(90);
+    CHECK(sv.ruinsBraziers == Game::kAllBraziers);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(20.5f, -1.f, -kPi / 2);
+    s.run(30);
+    CHECK(fightMirefang(s, 60 * 120));
+    CHECK(freeCage(s, FORM_LUMISPRITE));
+    s.place(0, -26, 0);
+    walk(s, 150);
+    CHECK(sv.ruinsHeartstone);
+    probe("ruinsHeartstone");
+
+    // ===== 4. Frostfall Shelf (west gate) =====
+    CHECK(hubGate(s, -21.5f, 0, kPi / 2, REGION_FROSTFALL));
+    clearEnemies(s);
+    CHECK(freeCage(s, FORM_FROSTMAW));
+    {
+        Hailmother& c = s.g.hailmother();
+        s.place(0, 18.f, 0);
+        s.run(40, [](InputState& in, int) { in.moveY = 1.f; });
+        s.run(60);
+        for (int round = 0; round < 20 && !c.defeated; ++round) {
+            Vec3 f{std::sin(c.yaw), 0, std::cos(c.yaw)};
+            Vec3 at = c.pos - f * 3.6f;
+            s.g.transformTo(FORM_HEROINE);
+            s.place(at.x, at.z, std::atan2(at.x - c.pos.x, at.z - c.pos.z));
+            CHECK(s.g.transformTo(FORM_EMBERCLAW));
+            for (int k = 0; k < 180 && !c.defeated; ++k) s.run(1, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+            p.energy = 100;
+        }
+        CHECK(sv.hailDefeated);
+    }
+    s.place(0, -2.5f, 0);
+    CHECK(become(FORM_FROSTMAW));
+    for (int k = 0; k < 30 && p.pos.z > -18.8f; ++k) {
+        s.run(40, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+        s.run(24, [](InputState& in, int) { in.moveY = 0.5f; });
+    }
+    s.g.transformTo(FORM_HEROINE);
+    walk(s, 130);
+    CHECK(sv.frostHeartstone);
+    probe("frostHeartstone");
+
+    // ===== 5. Molten Highlands (south-east gate) =====
+    CHECK(hubGate(s, 15.5f, 15.5f, -3.f * kPi / 4.f, REGION_HIGHLANDS));
+    clearEnemies(s);
+    CHECK(freeCage(s, FORM_PYROWING) && freeCage(s, FORM_BURROWFANG));
+    for (float x : {-18.f, 18.f}) {
+        s.g.transformTo(FORM_HEROINE);
+        s.place(x + 1.5f, -1.f, 0);
+        CHECK(s.g.transformTo(FORM_PYROWING));
+        s.run(60, [](InputState& in, int i) { in.held[BTN_ATTACK] = i % 20 < 2; });
+    }
+    CHECK(sv.highlandBeacons == 3);
+    {
+        Wyrm& w = s.g.wyrm();
+        s.g.transformTo(FORM_HEROINE);
+        s.place(-8, -35, kPi);
+        s.run(30);
+        CHECK(w.awake);
+        for (int round = 0; round < 12 && !w.defeated; ++round) {
+            s.g.transformTo(FORM_HEROINE);
+            s.place(-8, -34.5f, kPi);
+            CHECK(s.g.transformTo(FORM_TIDEFIN));
+            for (int i = 0; i < 600 && w.cooledT <= 0; ++i) s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 12) < 2; });
+            if (w.cooledT <= 0) continue;
+            Vec3 h = s.g.wyrmHead();
+            s.g.transformTo(FORM_HEROINE);
+            s.place(h.x, h.z - 2.2f, kPi);
+            s.g.transformTo(FORM_STONEHORN);
+            for (int i = 0; i < 300 && w.cooledT > 0 && !w.defeated; ++i)
+                s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+        }
+        CHECK(sv.wyrmDefeated);
+    }
+    s.g.transformTo(FORM_HEROINE);
+    s.place(0, -39, 0);
+    s.run(90, [&](InputState& in, int) { steer(s, in, 0, -42); });
+    CHECK(sv.emberHeartstone);
+    probe("emberHeartstone");
+
+    // ===== 6. Clockspire Keep (north-west gate) =====
+    CHECK(hubGate(s, -15.5f, -15.5f, kPi / 4.f, REGION_KEEP));
+    clearEnemies(s);
+    CHECK(freeCage(s, FORM_STORMTAIL));
+    s.place(0, 0, 0);
+    CHECK(become(FORM_STORMTAIL));
+    auto bolt = [&]() {
+        p.energy = 100;
+        s.run(50, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    };
+    for (int k = 0; k < 4; ++k) bolt();
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-7, -22.5f, 0);
+    CHECK(s.g.transformTo(FORM_STORMTAIL));
+    for (int k = 4; k < 7; ++k) bolt();
+    CHECK(sv.keepDynamos == 3);
+    {
+        Seneschal& b = s.g.seneschal();
+        s.g.transformTo(FORM_HEROINE);
+        s.place(16, -34, 0);
+        walk(s, 40);
+        CHECK(b.awake);
+        for (int round = 0; round < 12 && !b.defeated; ++round) {
+            auto faceIt = [&](float dist) {
+                Vec3 f{std::sin(b.yaw), 0, std::cos(b.yaw)};
+                Vec3 at = b.pos - f * dist;
+                s.place(at.x, at.z, std::atan2(at.x - b.pos.x, at.z - b.pos.z));
+            };
+            s.g.transformTo(FORM_HEROINE);
+            faceIt(2.1f);
+            s.g.transformTo(FORM_STORMTAIL);
+            for (int i = 0; i < 600 && b.stunT <= 0; ++i) s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+            if (b.stunT <= 0) continue;
+            s.g.transformTo(FORM_HEROINE);
+            faceIt(2.5f);
+            s.g.transformTo(FORM_STONEHORN);
+            for (int i = 0; i < 300 && b.stunT > 0 && !b.defeated; ++i)
+                s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+        }
+        CHECK(sv.seneschalDefeated);
+    }
+    s.g.transformTo(FORM_HEROINE);
+    s.place(16, -38, 0);
+    walk(s, 60);
+    CHECK(sv.gearHeartstone);
+    probe("gearHeartstone");
+
+    // ===== 7. Tidewell Sanctum (north-east gate) =====
+    CHECK(hubGate(s, 13, -19.5f, std::atan2(-5.4f, -1.1f), REGION_SANCTUM));
+    clearEnemies(s);
+    s.place(-12, 30, 0);
+    CHECK(become(FORM_TIDEFIN));
+    p.pos = {-12, s.g.cages()[0].pos.y + 1.0f, 15.5f};
+    p.state = PState::Dive;
+    p.yaw = 0;
+    s.run(240, [](InputState& in, int i) {
+        in.held[BTN_ATTACK] = i % 16 < 2;
+        in.held[BTN_SPECIAL] = i % 4 == 0;
+    });
+    CHECK(sv.unlocked[FORM_ABYSSHELL]);
+    s.run(400);
+    s.place(10, 22, 0);
+    CHECK(become(FORM_ABYSSHELL));
+    auto trek = [&](float x, float z, int frames) { s.run(frames, [&](InputState& in, int) { steer(s, in, x, z, 0.3f); }); };
+    trek(12, -2, 900);
+    trek(-24, -14, 1200);
+    trek(20, -14, 1200);
+    trek(37.5f, -14, 900);
+    CHECK(sv.sanctumPlates == 7);
+    {
+        Gloomeel& e = s.g.gloomeel();
+        auto onBed = [&](float x, float z) {
+            p.pos = {x, s.g.world().terrainHeight(x, z) + 0.05f, z};
+            p.vel = {};
+            p.state = PState::Ground;
+            p.yaw = std::atan2(x - e.lair.x, z - e.lair.z);
+            s.g.setCameraYaw(p.yaw);
+        };
+        onBed(0, -4);
+        s.run(2);
+        CHECK(e.awake);
+        for (int round = 0; round < 10 && !e.defeated; ++round) {
+            onBed(0, -4);
+            p.energy = 100;
+            for (int i = 0; i < 400 && e.stunT <= 0; ++i) s.run(1, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+            if (e.stunT <= 0) continue;
+            Vec3 d = e.head - p.pos;
+            p.yaw = std::atan2(-d.x, -d.z);
+            for (int i = 0; i < 300 && e.stunT > 0 && !e.defeated; ++i)
+                s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+        }
+        CHECK(sv.gloomeelDefeated);
+    }
+    s.g.transformTo(FORM_HEROINE);
+    s.place(s.g.world().heartstone.x, s.g.world().heartstone.z + 1.f, 0);
+    s.run(5);
+    CHECK(sv.tideHeartstone);
+    probe("tideHeartstone");
+
+    // ===== 8. Skyreach Isles (Skyroot door) =====
+    CHECK(hubGate(s, 0, -8.6f, kPi, REGION_SKY));
+    clearEnemies(s);
+    {
+        const World& w = s.g.world();
+        s.place(-6.5f, -2, kPi / 2);
+        CHECK(become(FORM_GALECREST));
+        s.run(400, [&](InputState& in, int i) {
+            in.held[BTN_JUMP] = i < 2 || i > 8;
+            if (p.pos.y < 15.f && i < 250) steer(s, in, -12.5f, -2, 0.3f);
+            else steer(s, in, -24, -4, 0.3f);
+        });
+        Vec3 vane = w.vanes[0];
+        s.place(vane.x + 4.f, vane.z, kPi / 2);
+        s.run(40, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 2; });
+        s.g.transformTo(FORM_HEROINE);
+        s.place(2, -1.5f, -kPi / 2);
+        CHECK(s.g.transformTo(FORM_STORMTAIL));
+        for (int k = 0; k < 4; ++k) {
+            p.energy = 100;
+            Vec3 d = w.rods[k].tip - p.pos;
+            p.yaw = std::atan2(-d.x, -d.z);
+            s.run(50, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+        }
+        s.g.transformTo(FORM_HEROINE);
+        s.place(-1.5f, 4.5f, kPi / 2);
+        CHECK(s.g.transformTo(FORM_SPRINGHOP));
+        s.run(200, [&](InputState& in, int i) {
+            in.held[BTN_SPECIAL] = i < 45;
+            if (i > 72 && i < 110) steer(s, in, -4.5f, 4.5f, 1.f);
+        });
+        s.g.transformTo(FORM_EMBERCLAW);
+        p.pos = w.braziers[0] + Vec3{1.2f, 0, 1.2f};
+        p.yaw = std::atan2(1.2f, 1.2f);
+        s.run(40, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 2; });
+        CHECK(sv.skyBeacons == 7);
+    }
+    {
+        Veilwing& v = s.g.veilwing();
+        Vec3 hs = s.g.world().heartstone;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(hs.x, hs.z + 1.5f, 0);
+        s.run(5);
+        CHECK(v.awake && !sv.skyHeartstone);
+        for (int round = 0; round < 10 && !v.defeated; ++round) {
+            s.g.transformTo(FORM_HEROINE);
+            s.place(v.centre.x + 1.f, v.centre.z + 1.f, 0);
+            CHECK(s.g.transformTo(FORM_LUMISPRITE));
+            bool pulsed = false;
+            for (int i = 0; i < 900 && v.phase != 2; ++i) {
+                p.energy = 100;
+                bool close = v.phase == 1 && length(v.pos - p.pos) < 4.f && !pulsed;
+                pulsed |= close;
+                s.run(1, [&](InputState& in, int) { in.held[BTN_SPECIAL] = close; });
+                if (v.phase != 1) pulsed = false;
+            }
+            if (v.phase != 2) continue;
+            s.run(30);
+            s.g.transformTo(FORM_HEROINE);
+            Vec3 f = normalize(Vec3{v.pos.x - v.centre.x, 0, v.pos.z - v.centre.z} + Vec3{0.01f, 0, 0});
+            Vec3 at = v.pos - f * 2.4f;
+            s.place(at.x, at.z, std::atan2(-f.x, -f.z));
+            s.g.transformTo(FORM_STONEHORN);
+            for (int i = 0; i < 300 && v.phase == 2 && !v.defeated; ++i)
+                s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+        }
+        CHECK(sv.veilwingDefeated);
+        s.g.transformTo(FORM_HEROINE);
+        s.place(hs.x, hs.z + 1.f, 0);
+        s.run(5);
+        CHECK(sv.skyHeartstone && s.g.heartstoneCount() == 8);
+    probe("skyHeartstone");
+    }
+
+    // ===== 9. Briarhold (Rootgate) =====
+    CHECK(hubGate(s, 0, 8.6f, 0, REGION_CITADEL));
+    clearEnemies(s);
+    s.place(0, 29, 0);
+    CHECK(become(FORM_BURROWFANG));
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    s.run(120, [&](InputState& in, int) { steer(s, in, 0, 21.5f); });
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    s.run(30);
+    CHECK(!p.burrowed && p.pos.z < 24.5f);
+    s.place(0, 20.5f, 0);
+    CHECK(become(FORM_LUMISPRITE));
+    s.run(400, [&](InputState& in, int) { steer(s, in, 0, 1, 0.5f); });
+    CHECK(p.pos.z < 3.5f && p.pos.y > -1.f);
+    s.place(0, -1.5f, 0);
+    CHECK(become(FORM_CLINGTAIL));
+    s.run(480, [&](InputState& in, int) { in.moveY = 1; });
+    CHECK(p.pos.y > 8.5f && p.pos.z < -4.f);
+    {
+        Thornwarden& t = s.g.thornwarden();
+        s.g.transformTo(FORM_HEROINE);
+        s.place(0, -26, 0);
+        s.run(5);
+        CHECK(t.awake);
+        auto formFor = [](Element e) {
+            return e == Element::Fire ? FORM_EMBERCLAW : e == Element::Water ? FORM_ABYSSHELL : e == Element::Storm ? FORM_STORMTAIL : FORM_STONEHORN;
+        };
+        auto faceIt = [&](Form f) {
+            s.g.transformTo(FORM_HEROINE);
+            Vec3 at = t.pos + Vec3{0, 0, 2.9f};
+            s.place(at.x, at.z, 0);
+            s.g.transformTo(f);
+            p.yaw = 0;
+        };
+        for (int round = 0; round < 60 && !t.defeated; ++round) {
+            if (t.exposedT > 0) {
+                faceIt(FORM_STONEHORN);
+                for (int i = 0; i < 360 && t.exposedT > 0 && !t.defeated; ++i)
+                    s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+                continue;
+            }
+            int layers = t.layers;
+            Element want = t.wardElement();
+            faceIt(formFor(want));
+            for (int i = 0; i < 120 && t.layers == layers && t.exposedT <= 0 && t.wardElement() == want; ++i) {
+                p.energy = 100;
+                s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+            }
+        }
+        CHECK(sv.thornwardenDefeated);
+    probe("thornwardenDefeated");
+    }
+    s.run(300);
+    CHECK(s.g.mode() == Mode::Complete);
+    int freed = 0;
+    for (int f = FORM_STONEHORN; f < FORM_COUNT; ++f) freed += sv.unlocked[f];
+    std::printf("    campaign finished: %d heartstones, %d/14 creatures, %.0f s of game time\n", s.g.heartstoneCount(), freed,
+                sv.playTime);
+    CHECK(freed == 14 && s.g.heartstoneCount() == 8);
+    // Post-game homecoming.
+    s.g.setMode(Mode::Playing);
+    s.g.enterRegion(REGION_HUB, 0);
+    CHECK(sv.bloomed);
+    return ok;
+}
+
 static const char* gCurrentTest = "";
 static void onTestCrash(int sig) {
     std::fprintf(stdout, "\n*** CRASH (signal %d) in test %s\n", sig, gCurrentTest);

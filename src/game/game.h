@@ -344,6 +344,7 @@ public:
     SlotSummary peekSlot(int slot) const;
     int newestSlot() const;  // -1 when there is no save at all
     int activeFile() const { return activeFile_; }
+    float wouldHaveTaken() const { return wouldHaveTaken_; }  // damage god mode absorbed (test probe)
     bool portalOpen(const Portal& p) const;
     bool heartstoneFoundIn(int region) const;
     bool bossBeatenIn(int region) const;  // false for regions without a boss
@@ -449,6 +450,7 @@ private:
     Mode mapReturn_ = Mode::Playing;
     std::vector<Vec3> secretSpots_;
     float stepT_ = 0;
+    float wouldHaveTaken_ = 0;
     void placeSecrets();
     void updateSecrets();
     bool talkToVillager(const Npc& npc);

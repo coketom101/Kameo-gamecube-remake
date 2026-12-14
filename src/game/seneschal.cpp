@@ -100,7 +100,7 @@ void Game::updateSeneschal(float dt) {
     if (s.ringR >= 0) {
         float before = s.ringR;
         s.ringR += 7.f * dt;
-        if (p_.onGround && d > before - 0.4f && d < s.ringR + 0.4f && p_.pos.y < s.pos.y + 1.f) hurtPlayer(1, s.pos);
+        if (p_.onGround && d > before - 0.4f && d < s.ringR + 0.4f && p_.pos.y < s.pos.y + 1.f) hurtPlayer(2, s.pos);
         if (s.ringR > 9.f) s.ringR = -1;
     }
     if (s.stunT > 0) {

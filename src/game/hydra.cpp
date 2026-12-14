@@ -152,7 +152,7 @@ void Game::updateHydra(float dt) {
                     synth_.play(Sfx::Break);
                     if (settings_.screenShake) shake_ = std::max(shake_, 0.3f);
                     burst(h.slamAt + Vec3{0, 0.3f, 0}, {0.6f, 0.8f, 0.9f}, 24, 6.f, 0.5f, 0.6f);
-                    if (lenXZ(p_.pos - h.slamAt) < 1.6f && p_.pos.y < h.slamAt.y + 1.5f) hurtPlayer(2, h.slamAt);
+                    if (lenXZ(p_.pos - h.slamAt) < 1.6f && p_.pos.y < h.slamAt.y + 1.5f) hurtPlayer(1, h.slamAt);
                 }
                 break;
             case HydraHead::Slam:
