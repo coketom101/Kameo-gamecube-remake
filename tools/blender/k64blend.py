@@ -1,0 +1,300 @@
+"""Shapebloom Blender toolkit: build original low-poly, GameCube-era models from Python.
+
+Each model script (tools/blender/models/<name>.py) describes its shapes in *game space*
+(metres, +Y up, front facing -Z, like the C++ code) and its skeleton and animations.
+This module turns that into a textured, rigged, animated Blender scene, then saves a
+.blend (to tweak by hand) and exports the .glb the game loads.
+
+Run headless:   blender --background --python tools/blender/build.py -- fenna
+            or: python tools/blender/build.py fenna      (with the `bpy` module installed)
+"""
+import math
+import random
+
+import bpy  # must come first: it makes bmesh importable
+import bmesh
+from mathutils import Matrix, Vector
+
+# Game space (x, y up, z back) -> Blender (x', y' = depth, z' up) with the front at Blender -Y.
+# A proper rotation (det +1), so faces keep their winding.
+C = Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+CI = C.inverted()
+
+
+def T(x, y, z):
+    return Matrix.Translation((x, y, z))
+
+
+def S(x, y, z):
+    return Matrix.Diagonal((x, y, z, 1.0))
+
+
+def RX(a):
+    return Matrix.Rotation(a, 4, 'X')
+
+
+def RY(a):
+    return Matrix.Rotation(a, 4, 'Y')
+
+
+def RZ(a):
+    return Matrix.Rotation(a, 4, 'Z')
+
+
+def G(v):
+    """Game-space point -> Blender point."""
+    return (C @ Vector((v[0], v[1], v[2], 1.0))).to_3d()
+
+
+ATLAS = 256
+CELL = 32  # 8 x 8 swatches
+
+
+class Model:
+    def __init__(self, name, detail=1.0):
+        self.name = name
+        self.detail = detail
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.verify()
+        self.deform = self.bm.verts.layers.deform.verify()
+        self.swatches = []  # (rgb, alpha, noise, grad)
+        self.sw_index = {}
+        self.bones = []  # (name, head_game, parent)
+        self.bone_index = {}
+        self.cur_bone = None
+        self.offset = Vector((0, 0, 0))
+        self.materials = []  # names
+        self.mat_index = {}
+        self.cur_stage = 0
+        self.actions = {}  # name -> (frames, {bone: [(frame, (rx, ry, rz))]}, root_loc [(frame, (x,y,z))])
+        self.rng = random.Random(hash(name) & 0xFFFF)
+
+    # ---------- palette ----------
+    def swatch(self, rgb, alpha=1.0, noise=0.06, grad=0.12):
+        key = (tuple(round(c, 3) for c in rgb), round(alpha, 2), round(noise, 3), round(grad, 3))
+        if key in self.sw_index:
+            return self.sw_index[key]
+        if len(self.swatches) >= (ATLAS // CELL) ** 2:
+            raise RuntimeError("too many colours for one atlas")
+        self.sw_index[key] = len(self.swatches)
+        self.swatches.append(key)
+        return self.sw_index[key]
+
+    # ---------- skeleton ----------
+    def bone(self, name, head, parent=None):
+        self.bone_index[name] = len(self.bones)
+        self.bones.append((name, Vector(head), parent))
+
+    def part(self, bone, stage=0):
+        """Following shapes belong to `bone`; coordinates are relative to its head."""
+        self.cur_bone = bone
+        self.offset = self.bones[self.bone_index[bone]][1]
+        self.cur_stage = stage
+        return self
+
+    def stage(self, s):
+        self.cur_stage = s
+        return self
+
+    # ---------- shapes ----------
+    def _material(self, alpha):
+        name = ("glass" if alpha < 0.999 else "skin") + ("" if self.cur_stage == 0 else "_stage%d" % self.cur_stage)
+        if name not in self.mat_index:
+            self.mat_index[name] = len(self.materials)
+            self.materials.append(name)
+        return self.mat_index[name]
+
+    def _finish(self, verts, color, alpha, smooth, noise, grad):
+        sw = self.swatch(color, alpha, noise, grad)
+        cx, cy = (sw % (ATLAS // CELL)) * CELL, (sw // (ATLAS // CELL)) * CELL
+        m = 2.0 / ATLAS
+        size = (CELL - 4) / ATLAS
+        faces = set()
+        for v in verts:
+            faces.update(v.link_faces)
+            v[self.deform][self.bone_index[self.cur_bone]] = 1.0
+        mi = self._material(alpha)
+        for f in faces:
+            f.material_index = mi
+            f.smooth = smooth
+            for loop in f.loops:
+                u, w = loop[self.uv].uv
+                u = min(max(u, 0.0), 1.0)
+                w = min(max(w, 0.0), 1.0)
+                loop[self.uv].uv = (cx / ATLAS + m + u * size, cy / ATLAS + m + w * size)
+
+    def _xf(self, xf):
+        return C @ T(*self.offset) @ xf @ CI
+
+    def sphere(self, color, r, xf=Matrix(), segs=10, rings=7, alpha=1.0, noise=0.06, grad=0.12):
+        segs = max(4, int(segs * self.detail))
+        rings = max(3, int(rings * self.detail))
+        res = bmesh.ops.create_uvsphere(self.bm, u_segments=segs, v_segments=rings, radius=r, matrix=self._xf(xf), calc_uvs=True)
+        self._finish(res['verts'], color, alpha, True, noise, grad)
+
+    def cyl(self, color, r0, r1, h, xf=Matrix(), segs=10, alpha=1.0, smooth=True, noise=0.06, grad=0.12):
+        """Cylinder / cone along local +Y from 0 to h."""
+        segs = max(3, int(segs * self.detail))
+        # bmesh cones run along Blender Z, centred; _xf's trailing CI maps Blender Z to game Y.
+        m = self._xf(xf @ T(0, h / 2, 0))
+        res = bmesh.ops.create_cone(self.bm, cap_ends=True, cap_tris=False, segments=segs, radius1=r0, radius2=max(r1, 1e-4),
+                                    depth=h, matrix=m, calc_uvs=True)
+        self._finish(res['verts'], color, alpha, smooth, noise, grad)
+
+    def box(self, color, half, xf=Matrix(), alpha=1.0, noise=0.05, grad=0.12):
+        res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._xf(xf @ S(2 * half[0], 2 * half[1], 2 * half[2])), calc_uvs=True)
+        self._finish(res['verts'], color, alpha, False, noise, grad)
+
+    def fin(self, color, a, b, c, alpha=1.0, noise=0.03, grad=0.0):
+        """A double-sided triangle (wings, fins, leaves)."""
+        to_blender = C @ T(*self.offset)  # the points are already in game space
+        pts = [to_blender @ Vector((p[0], p[1], p[2])) for p in (a, b, c)]
+        vs = []
+        for order in ((0, 1, 2), (0, 2, 1)):
+            tri = [self.bm.verts.new(pts[i]) for i in order]
+            f = self.bm.faces.new(tri)
+            uvs = [(0.0, 0.0), (1.0, 0.0), (0.5, 1.0)] if order == (0, 1, 2) else [(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)]
+            for loop, uv in zip(f.loops, uvs):
+                loop[self.uv].uv = uv
+            vs += tri
+        self._finish(vs, color, alpha, False, noise, grad)
+
+    # ---------- animation ----------
+    def action(self, name, frames, keys, root=None):
+        """keys: {bone: [(frame, (rx, ry, rz) degrees about game X/Y/Z)]}; root: [(frame, (x, y, z))] game-space offset."""
+        self.actions[name] = (frames, keys, root or [])
+
+    # ---------- output ----------
+    def _atlas(self):
+        img = bpy.data.images.new(self.name + "_atlas", ATLAS, ATLAS, alpha=True)
+        px = [0.0] * (ATLAS * ATLAS * 4)
+        per = ATLAS // CELL
+        for i, (rgb, alpha, noise, grad) in enumerate(self.swatches):
+            cx, cy = (i % per) * CELL, (i // per) * CELL
+            rng = random.Random(i * 7919 + 13)
+            for y in range(CELL):
+                # bottom of the swatch (v=0) is the underside of a sphere: shade it a little darker
+                g = 1.0 + grad * ((y / (CELL - 1)) - 0.5)
+                for x in range(CELL):
+                    n = 1.0 + (rng.random() - 0.5) * 2 * noise
+                    o = ((cy + y) * ATLAS + cx + x) * 4
+                    for k in range(3):
+                        px[o + k] = max(0.0, min(1.0, rgb[k] * g * n))
+                    px[o + 3] = alpha
+        img.pixels = px
+        img.file_format = 'PNG'
+        img.pack()
+        return img
+
+    def build(self, out_glb, out_blend):
+        # Mesh
+        me = bpy.data.meshes.new(self.name)
+        self.bm.normal_update()
+        self.bm.to_mesh(me)
+        self.bm.free()
+        obj = bpy.data.objects.new(self.name, me)
+        bpy.context.scene.collection.objects.link(obj)
+        for name, _, _ in self.bones:
+            obj.vertex_groups.new(name=name)
+        img = self._atlas()
+        for mname in self.materials:
+            mat = bpy.data.materials.new(mname)
+            mat.use_nodes = True
+            nt = mat.node_tree
+            bsdf = nt.nodes.get("Principled BSDF")
+            tex = nt.nodes.new("ShaderNodeTexImage")
+            tex.image = img
+            tex.interpolation = 'Linear'
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            bsdf.inputs["Roughness"].default_value = 0.8
+            if mname.startswith("glass"):
+                nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+                if hasattr(mat, "surface_render_method"):
+                    mat.surface_render_method = 'BLENDED'
+                mat.use_backface_culling = False
+            me.materials.append(mat)
+        # Armature: every bone points straight up from its joint, so pose rotations
+        # about local X / Y / Z are rotations about the joint's side / up / depth axes.
+        arm = bpy.data.armatures.new(self.name + "_rig")
+        rig = bpy.data.objects.new(self.name + "_rig", arm)
+        bpy.context.scene.collection.objects.link(rig)
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode='EDIT')
+        for name, head, parent in self.bones:
+            eb = arm.edit_bones.new(name)
+            eb.head = G(head)
+            eb.tail = G(head) + Vector((0, 0, 0.12))
+            eb.roll = 0
+            if parent:
+                eb.parent = arm.edit_bones[parent]
+        bpy.ops.object.mode_set(mode='OBJECT')
+        obj.parent = rig
+        mod = obj.modifiers.new("Armature", 'ARMATURE')
+        mod.object = rig
+        # Actions
+        rig.animation_data_create()
+        fps = 24
+        bpy.context.scene.render.fps = fps
+        for aname, (frames, keys, root) in self.actions.items():
+            act = bpy.data.actions.new(aname)
+            act.use_fake_user = True
+            rig.animation_data.action = act
+            for pb in rig.pose.bones:
+                pb.rotation_mode = 'XYZ'
+            for bname, seq in keys.items():
+                pb = rig.pose.bones[bname]
+                for f, (rx, ry, rz) in seq:
+                    # game X -> -bone X, game Y (up) -> bone Y, game Z (back) -> bone -Z... (see C)
+                    pb.rotation_euler = (math.radians(-rx), math.radians(ry), math.radians(-rz))
+                    pb.keyframe_insert("rotation_euler", frame=f)
+            if root:
+                pb = rig.pose.bones[self.bones[0][0]]
+                for f, (x, y, z) in root:
+                    # bone-local: X = Blender X = -game x, Y = up = game y, Z = Blender -Y = -game z
+                    pb.location = (-x, y, -z)
+                    pb.keyframe_insert("location", frame=f)
+            # make sure every bone has a key at the start and end so the clip lengths match
+            for pb in rig.pose.bones:
+                if pb.name not in keys:
+                    pb.rotation_euler = (0, 0, 0)
+                    pb.keyframe_insert("rotation_euler", frame=0)
+                    pb.keyframe_insert("rotation_euler", frame=frames)
+            for fc in _fcurves(act):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = 'LINEAR'
+        rig.animation_data.action = self.actions and bpy.data.actions.get("idle") or None
+        bpy.ops.wm.save_as_mainfile(filepath=out_blend)
+        bpy.ops.object.select_all(action='SELECT')
+        bpy.ops.export_scene.gltf(filepath=out_glb, export_format='GLB', use_selection=False, export_apply=True,
+                                  export_animations=True, export_animation_mode='ACTIONS', export_force_sampling=True,
+                                  export_frame_step=2, export_skins=True, export_yup=True)
+        tris = sum(len(p.vertices) - 2 for p in me.polygons)
+        print("built %s: %d triangles, %d bones, %d colours, %d clips" % (self.name, tris, len(self.bones), len(self.swatches),
+                                                                       len(self.actions)))
+
+
+def _fcurves(act):
+    # Blender 4.4+ keeps curves in layered action channelbags; older versions on the action.
+    if hasattr(act, "fcurves") and len(getattr(act, "fcurves", [])):
+        return list(act.fcurves)
+    out = []
+    for layer in getattr(act, "layers", []):
+        for strip in layer.strips:
+            for bag in getattr(strip, "channelbags", []):
+                out += list(bag.fcurves)
+    return out
+
+
+# ---------- animation helpers ----------
+def loop(frames, n, f):
+    """Sample a looping function f(phase 0..1) -> value at n evenly spaced keys, closing the loop."""
+    return [(round(i * frames / n), f(i / n)) for i in range(n + 1)]
+
+
+def sinf(a):
+    return math.sin(2 * math.pi * a)
+
+
+def cosf(a):
+    return math.cos(2 * math.pi * a)

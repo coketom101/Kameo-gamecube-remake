@@ -1,3 +1,5 @@
 build*/
 *.bmp
 *.sav
+__pycache__/
+*.blend1

@@ -179,7 +179,11 @@ void buildStonehorn(Model& m) {
 // ---------------- Emberclaw ----------------
 enum { E_BODY, E_HEAD, E_LEG0, E_LEG1, E_LEG2, E_LEG3, E_TAIL, E_MANE1, E_MANE2 };
 void buildEmberclaw(Model& m) {
+    // Original design: a lean ember lynx with ember-orange fur, a pale chest, soot-tipped ears,
+    // a smouldering mane that grows with each stage and a flame-tipped tail.
+    // GameCube-era pass: rounded fur forms, a muzzle and cheek tufts, paws, glowing eyes.
     const Vec3 fur{0.92f, 0.35f, 0.12f}, dark{0.45f, 0.12f, 0.08f}, bright{1.0f, 0.82f, 0.3f};
+    const Vec3 soot{0.18f, 0.08f, 0.06f}, glow{1.0f, 0.95f, 0.35f};
     addPart(m, {0, 0.7f, 0}, -1);
     addPart(m, {0, 0.2f, -0.6f}, E_BODY);
     const float lx[4] = {-0.25f, 0.25f, -0.25f, 0.25f}, lz[4] = {-0.4f, -0.4f, 0.4f, 0.4f};
@@ -187,31 +191,54 @@ void buildEmberclaw(Model& m) {
     addPart(m, {0, 0.1f, 0.55f}, E_BODY);
     addPart(m, {0, 0.22f, -0.3f}, E_BODY, 1);
     addPart(m, {0, 0.25f, 0.1f}, E_BODY, 2);
-    addBox(m.parts[E_BODY].mesh, {0.3f, 0.25f, 0.6f}, col(fur));
-    addBox(m.parts[E_BODY].mesh, {0.22f, 0.06f, 0.5f}, col(bright, T(0, -0.24f, 0)));
+    Mesh& b = m.parts[E_BODY].mesh;
+    addSphere(b, 0.34f, 12, 8, col(fur, T(0, 0, -0.05f) * S(0.95f, 0.85f, 1.9f)));
+    addSphere(b, 0.27f, 10, 6, col(bright, T(0, -0.12f, -0.2f) * S(0.85f, 0.6f, 1.5f)));  // pale chest and belly
+    addSphere(b, 0.3f, 10, 6, col(fur * 0.95f, T(0, 0.04f, 0.38f) * S(1.f, 0.9f, 0.9f)));   // haunches
+    for (int k = 0; k < 3; ++k)  // darker flank stripes
+        addBox(b, {0.31f, 0.03f, 0.03f}, col(dark, T(0, 0.12f, -0.25f + k * 0.22f) * Mat4::rotateX(0.3f)));
     Mesh& h = m.parts[E_HEAD].mesh;
-    addBox(h, {0.25f, 0.22f, 0.26f}, col(fur));
-    addBox(h, {0.15f, 0.1f, 0.18f}, col(bright, T(0, -0.08f, -0.3f)));
-    addCylinder(h, 0.1f, 0.0f, 0.3f, 4, col(dark, T(-0.15f, 0.18f, 0) * Mat4::rotateZ(0.3f)));
-    addCylinder(h, 0.1f, 0.0f, 0.3f, 4, col(dark, T(0.15f, 0.18f, 0) * Mat4::rotateZ(-0.3f)));
-    addSphere(h, 0.05f, 4, 3, col({1.0f, 0.95f, 0.3f}, T(-0.13f, 0.06f, -0.25f)));
-    addSphere(h, 0.05f, 4, 3, col({1.0f, 0.95f, 0.3f}, T(0.13f, 0.06f, -0.25f)));
-    for (int i = 0; i < 4; ++i) {
-        addBox(m.parts[E_LEG0 + i].mesh, {0.09f, 0.28f, 0.09f}, col(fur * 0.85f, T(0, -0.25f, 0)));
-        addBox(m.parts[E_LEG0 + i].mesh, {0.11f, 0.05f, 0.14f}, col(dark, T(0, -0.53f, -0.04f)));
+    addSphere(h, 0.25f, 10, 8, col(fur, S(1.f, 0.9f, 1.05f)));
+    addSphere(h, 0.14f, 8, 6, col(bright, T(0, -0.08f, -0.22f) * S(1.f, 0.75f, 1.1f)));  // muzzle
+    addSphere(h, 0.04f, 5, 4, col(soot, T(0, -0.02f, -0.36f)));                         // nose
+    for (int sd = -1; sd <= 1; sd += 2) {
+        float x = sd * 0.11f;
+        addCylinder(h, 0.09f, 0.0f, 0.28f, 6, col(fur, T(sd * 0.14f, 0.15f, 0.02f) * Mat4::rotateZ(-sd * 0.3f)));
+        addCylinder(h, 0.035f, 0.0f, 0.1f, 5, col(soot, T(sd * 0.21f, 0.39f, 0.02f) * Mat4::rotateZ(-sd * 0.3f)));  // ear tip
+        addSphere(h, 0.055f, 6, 5, col(glow, T(x, 0.06f, -0.2f) * S(1.1f, 0.8f, 0.6f)));
+        addSphere(h, 0.025f, 4, 3, col(soot, T(x, 0.06f, -0.235f) * S(0.5f, 1.2f, 0.5f)));  // slit pupil
+        addSphere(h, 0.012f, 3, 3, col({1, 1, 1}, T(x + 0.015f, 0.08f, -0.24f)));
+        addCylinder(h, 0.07f, 0.0f, 0.16f, 5, col(bright, T(sd * 0.2f, -0.06f, -0.04f) * Mat4::rotateZ(sd * 1.9f)));  // cheek tuft
     }
-    addCylinder(m.parts[E_TAIL].mesh, 0.09f, 0.04f, 0.8f, 4, col(fur, Mat4::rotateX(1.3f)));
-    for (int i = 0; i < 4; ++i)
-        addCylinder(m.parts[E_MANE1].mesh, 0.09f, 0.0f, 0.3f, 4,
-                    col(bright, T(0, 0, i * 0.18f) * Mat4::rotateX(0.5f)));
-    for (int i = 0; i < 2; ++i)
-        addFin(m.parts[E_MANE2].mesh, {0, 0, 0}, {i ? 0.7f : -0.7f, 0.25f, 0.3f}, {0, 0.05f, 0.5f}, col({1, 0.55f, 0.15f}));
+    for (int i = 0; i < 4; ++i) {
+        Mesh& leg = m.parts[E_LEG0 + i].mesh;
+        addSphere(leg, 0.12f, 8, 5, col(fur, T(0, 0.0f, 0) * S(1.f, 1.2f, 1.1f)));
+        addCylinder(leg, 0.075f, 0.065f, 0.45f, 8, col(fur * 0.85f, Mat4::rotateX(kPi)));
+        addSphere(leg, 0.09f, 8, 5, col(dark, T(0, -0.5f, -0.04f) * S(1.f, 0.6f, 1.35f)));  // paw
+        for (int t = -1; t <= 1; ++t) addSphere(leg, 0.025f, 3, 3, col(soot, T(t * 0.045f, -0.5f, -0.15f)));
+    }
+    Mesh& tl = m.parts[E_TAIL].mesh;
+    addCylinder(tl, 0.09f, 0.05f, 0.75f, 8, col(fur, Mat4::rotateX(1.3f)));
+    addSphere(tl, 0.1f, 6, 5, col(glow, T(0, 0.2f, 0.72f) * S(1.f, 1.f, 1.6f)));  // flame tip
+    addCylinder(tl, 0.07f, 0.0f, 0.25f, 5, col({1, 0.55f, 0.15f}, T(0, 0.24f, 0.78f) * Mat4::rotateX(0.6f)));
+    for (int i = 0; i < 5; ++i)
+        addCylinder(m.parts[E_MANE1].mesh, 0.08f, 0.0f, 0.28f + 0.04f * (i % 2), 6,
+                    col(i % 2 ? Vec3{1, 0.55f, 0.15f} : bright, T(0, 0, i * 0.14f) * Mat4::rotateX(0.5f)));
+    for (int i = 0; i < 2; ++i) {
+        float sx = i ? 1.f : -1.f;
+        addFin(m.parts[E_MANE2].mesh, {0, 0, 0}, {sx * 0.7f, 0.25f, 0.3f}, {0, 0.05f, 0.5f}, col({1, 0.55f, 0.15f}));
+        addFin(m.parts[E_MANE2].mesh, {0, 0.02f, 0.05f}, {sx * 0.5f, 0.32f, 0.25f}, {0, 0.06f, 0.4f}, col(glow));
+    }
 }
 
 // ---------------- Tidefin ----------------
 enum { T_BODY, T_HEAD, T_FLIP_L, T_FLIP_R, T_TAIL, T_CREST1, T_CREST2 };
 void buildTidefin(Model& m) {
+    // Original design: a round, seal-like river swimmer with a white belly, teal fins,
+    // big dark eyes and freckle spots; its crest fins grow taller with each stage.
+    // GameCube-era pass: smoother body, whiskered snout, glossy eyes, ribbed fins.
     const Vec3 skin{0.25f, 0.62f, 0.85f}, belly{0.85f, 0.95f, 1.0f}, fin{0.2f, 0.85f, 0.75f};
+    const Vec3 dark{0.05f, 0.05f, 0.1f}, spot{0.4f, 0.78f, 0.95f};
     addPart(m, {0, 0.5f, 0}, -1);
     addPart(m, {0, 0.15f, -0.55f}, T_BODY);
     addPart(m, {-0.4f, -0.15f, -0.15f}, T_BODY);
@@ -219,19 +246,37 @@ void buildTidefin(Model& m) {
     addPart(m, {0, 0, 0.6f}, T_BODY);
     addPart(m, {0, 0.4f, -0.1f}, T_BODY, 1);
     addPart(m, {0, 0.42f, 0.3f}, T_BODY, 2);
-    addSphere(m.parts[T_BODY].mesh, 0.5f, 7, 5, col(skin, S(0.8f, 0.75f, 1.25f)));
-    addSphere(m.parts[T_BODY].mesh, 0.4f, 6, 4, col(belly, T(0, -0.12f, -0.05f) * S(0.75f, 0.6f, 1.1f)));
+    Mesh& b = m.parts[T_BODY].mesh;
+    addSphere(b, 0.5f, 12, 9, col(skin, S(0.8f, 0.75f, 1.25f)));
+    addSphere(b, 0.4f, 10, 7, col(belly, T(0, -0.12f, -0.05f) * S(0.75f, 0.6f, 1.1f)));
+    for (int k = 0; k < 7; ++k) {  // freckles along the back
+        float a = k * 2.4f;
+        addSphere(b, 0.04f, 4, 3, col(spot, T(std::sin(a) * 0.22f, 0.34f - 0.02f * (k % 3), -0.3f + k * 0.1f) * S(1.f, 0.4f, 1.f)));
+    }
     Mesh& h = m.parts[T_HEAD].mesh;
-    addSphere(h, 0.32f, 6, 5, col(skin, S(1, 0.9f, 1.1f)));
-    addSphere(h, 0.07f, 4, 3, col({0.05f, 0.05f, 0.1f}, T(-0.16f, 0.08f, -0.25f)));
-    addSphere(h, 0.07f, 4, 3, col({0.05f, 0.05f, 0.1f}, T(0.16f, 0.08f, -0.25f)));
-    addSphere(h, 0.1f, 4, 3, col(belly, T(0, -0.08f, -0.3f)));
-    addFin(m.parts[T_FLIP_L].mesh, {0, 0, 0}, {-0.55f, -0.1f, 0.15f}, {-0.2f, -0.05f, 0.35f}, col(fin));
-    addFin(m.parts[T_FLIP_R].mesh, {0, 0, 0}, {0.55f, -0.1f, 0.15f}, {0.2f, -0.05f, 0.35f}, col(fin));
-    addFin(m.parts[T_TAIL].mesh, {0, 0, 0}, {-0.5f, 0.15f, 0.5f}, {0, 0, 0.3f}, col(fin));
-    addFin(m.parts[T_TAIL].mesh, {0, 0, 0}, {0.5f, 0.15f, 0.5f}, {0, 0, 0.3f}, col(fin));
-    addFin(m.parts[T_CREST1].mesh, {0, 0, -0.2f}, {0, 0.35f, 0.15f}, {0, 0, 0.3f}, col(fin));
+    addSphere(h, 0.32f, 10, 8, col(skin, S(1, 0.9f, 1.1f)));
+    addSphere(h, 0.15f, 8, 6, col(belly, T(0, -0.08f, -0.28f) * S(1.1f, 0.8f, 0.9f)));  // snout
+    addSphere(h, 0.04f, 5, 4, col(dark, T(0, -0.02f, -0.41f)));                         // nose
+    for (int sd = -1; sd <= 1; sd += 2) {
+        addSphere(h, 0.085f, 7, 6, col(dark, T(sd * 0.16f, 0.08f, -0.24f) * S(1.f, 1.1f, 0.7f)));
+        addSphere(h, 0.025f, 4, 3, col({1, 1, 1}, T(sd * 0.16f + 0.03f, 0.12f, -0.3f)));
+        addSphere(h, 0.012f, 3, 3, col({1, 1, 1}, T(sd * 0.16f - 0.02f, 0.06f, -0.3f)));
+        for (int w = 0; w < 2; ++w)  // whiskers
+            addBox(h, {0.12f, 0.006f, 0.006f}, col(belly, T(sd * 0.17f, -0.07f - w * 0.035f, -0.34f) * Mat4::rotateZ(sd * (0.15f - w * 0.25f))));
+    }
+    auto ribbedFin = [&](Mesh& mm, const Vec3& a, const Vec3& b2, const Vec3& c) {
+        addFin(mm, a, b2, c, col(fin));
+        addFin(mm, a, b2, b2 + Vec3{0, 0.02f, 0}, col(fin * 0.7f));                 // leading edge
+        addFin(mm, a, (b2 + c) * 0.5f, (b2 + c) * 0.5f + Vec3{0, 0.015f, 0}, col(fin * 0.75f));  // rib
+    };
+    ribbedFin(m.parts[T_FLIP_L].mesh, {0, 0, 0}, {-0.55f, -0.1f, 0.15f}, {-0.2f, -0.05f, 0.35f});
+    ribbedFin(m.parts[T_FLIP_R].mesh, {0, 0, 0}, {0.55f, -0.1f, 0.15f}, {0.2f, -0.05f, 0.35f});
+    addSphere(m.parts[T_TAIL].mesh, 0.16f, 8, 6, col(skin, T(0, 0, 0.12f) * S(0.8f, 0.7f, 1.4f)));
+    ribbedFin(m.parts[T_TAIL].mesh, {0, 0, 0.2f}, {-0.5f, 0.15f, 0.55f}, {0, 0, 0.35f});
+    ribbedFin(m.parts[T_TAIL].mesh, {0, 0, 0.2f}, {0.5f, 0.15f, 0.55f}, {0, 0, 0.35f});
+    ribbedFin(m.parts[T_CREST1].mesh, {0, 0, -0.2f}, {0, 0.35f, 0.15f}, {0, 0, 0.3f});
     addFin(m.parts[T_CREST2].mesh, {0, 0, -0.2f}, {0, 0.5f, 0.3f}, {0, 0, 0.45f}, col({0.4f, 1.0f, 0.9f}));
+    addFin(m.parts[T_CREST2].mesh, {0, 0, -0.1f}, {0, 0.38f, 0.32f}, {0, 0.36f, 0.3f}, col({0.85f, 1.0f, 1.0f}));
 }
 
 // ---------------- Brambleblight (enemy) ----------------
