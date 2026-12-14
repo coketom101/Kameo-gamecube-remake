@@ -227,6 +227,8 @@ struct SaveData {
     bool gearHeartstone = false;
     bool seneschalDefeated = false;
     bool gloomeelDefeated = false;
+    int skyBeacons = 0;           // Skyreach Isles: bit 0 fire, 1 storm, 2 wind (7 = Sky Stair raised)
+    bool skyHeartstone = false;
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
@@ -331,7 +333,10 @@ private:
     void renderBombs(Rasterizer& r);
     void updateHydra(float dt);
     void renderHydra(Rasterizer& r);
-    int& brazierMask(int region) { return region == REGION_HIGHLANDS ? save_.highlandBeacons : save_.ruinsBraziers; }
+    int& brazierMask(int region) {
+        return region == REGION_HIGHLANDS ? save_.highlandBeacons : region == REGION_SKY ? save_.skyBeacons : save_.ruinsBraziers;
+    }
+    void lightSkyBeacon(int bit);
     int maxFlaps() const;
     bool digNear(const Vec3& at);  // Burrowfang digs up a nearby mound; true if it found one
     void surface();               // Burrowfang pops back out of the ground

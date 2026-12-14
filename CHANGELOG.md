@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.0 (2026-12-14)
+- **Skyreach Isles** (original region 8): rock isles standing out of a sea of cloud. It is reached through the **Skyroot door** in the Great Tree's trunk, which opens once all seven realm Heartstones are home.
+  - Falling into the clouds costs a heart and a gust carries you back to your last footing.
+  - Three sky beacons:
+    - fire, on top of the Ember Spire (Springhop leaps it, then breathe fire)
+    - storm, a dynamo on Thunderhead isle (Stormtail bolts across a chain of lightning rods)
+    - wind, a vane on the Windward isle (Galecrest glides into the **Gale Spout** wind column to get there, then gusts it)
+  - With all three lit, the **Sky Stair** of cloud-stone steps rises to the Crown and the **Sky Heartstone**, the eighth. It fills the empty hub pedestal.
+- Wind columns carry a gliding Galecrest, as well as Pyrowing.
+- 64 headless tests.
+
 ## 0.17.0 (2026-12-14)
 - **Gloomeel** (original boss): a huge lure-lit eel that lives in a burrow on the Tidewell basin floor, in front of the temple island. It uncoils when someone comes down into the water nearby.
   - It coils back (eyes flaring), then lunges out of its hole at swimmers and bed walkers. Its slick hide turns every blow.

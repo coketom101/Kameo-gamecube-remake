@@ -21,6 +21,22 @@ float pondFactor(float x, float z) {
 Mesh gTrunk, gCanopy, gTuft;
 }  // namespace
 
+// Skyreach Isles (original): rock isles standing out of a sea of cloud.
+struct SkyIsle { float x, z, r, h; };
+const SkyIsle kSkyIsles[] = {
+    {0, 30, 9, 6},     // the Landing (waygate home)
+    {0, 0, 8, 7},      // Galeroot isle, in the middle
+    {-24, -4, 6, 11},  // Windward isle
+    {24, -4, 6, 11},   // Thunderhead isle
+    {0, -27, 7, 14},   // the Crown, where the Heartstone rests
+};
+float skyIsle(float x, float z) {
+    float m = 0;
+    for (const SkyIsle& s : kSkyIsles) m = std::max(m, smoothstep(s.r + 1.6f, s.r + 0.6f, std::sqrt((x - s.x) * (x - s.x) + (z - s.z) * (z - s.z))));
+    if (z > 7.f && z < 23.f) m = std::max(m, smoothstep(2.6f, 1.9f, std::fabs(x)));
+    return m;
+}
+
 const char* regionName(int r) {
     switch (r) {
         case REGION_GLADE: return "Whisperwood Glade";
@@ -31,6 +47,7 @@ const char* regionName(int r) {
         case REGION_HIGHLANDS: return "Molten Highlands";
         case REGION_KEEP: return "Clockspire Keep";
         case REGION_SANCTUM: return "Tidewell Sanctum";
+        case REGION_SKY: return "Skyreach Isles";
         default: return "???";
     }
 }
@@ -62,6 +79,7 @@ float World::waterFactor(float x, float z) const {
             float isl = smoothstep(12.f, 6.f, std::sqrt(x * x + (z + 30.f) * (z + 30.f)));
             return lake * (1.f - isl);
         }
+        case REGION_SKY: return 1.f - skyIsle(x, z);  // cloud sea everywhere but the isles
         case REGION_RUINS: {  // flooded east cistern
             float d = std::max(std::fabs(x - 32.f) / 12.f, std::fabs(z + 1.f) / 11.f);
             return smoothstep(1.0f, 0.75f, d);
@@ -94,6 +112,17 @@ float World::rawHeight(float x, float z) const {
         h = lerp(h, 11.f + 0.2f * std::sin(x * 0.3f), smoothstep(-28.f, -31.f, z));
         float r = std::max(std::fabs(x), std::fabs(z));
         if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.8f;  // smoking crater walls
+        return h;
+    }
+    if (region == REGION_SKY) {
+        float h = -20.f;
+        for (const SkyIsle& s : kSkyIsles) {
+            float d = std::sqrt((x - s.x) * (x - s.x) + (z - s.z) * (z - s.z));
+            float top = s.h + 0.25f * std::sin(x * 0.4f) * std::cos(z * 0.35f);
+            h = std::max(h, lerp(-20.f, top, smoothstep(s.r + 1.6f, s.r, d)));
+        }
+        // the Cloudspine: a narrow rock ridge from the Landing to the Galeroot isle
+        if (z > 7.f && z < 23.f) h = std::max(h, lerp(-20.f, lerp(7.f, 6.f, (z - 7.f) / 16.f), smoothstep(2.6f, 1.6f, std::fabs(x))));
         return h;
     }
     if (region == REGION_SANCTUM) {
@@ -305,6 +334,16 @@ void World::build(const TextureBank& tex, Region r) {
         fogNear = 35;
         fogFar = 120;
         waterX0_ = -48; waterX1_ = 48; waterZ0_ = -38; waterZ1_ = 26;
+    } else if (r == REGION_SKY) {
+        // bright high-altitude sun over a sea of cloud
+        sun_ = normalize(Vec3{0.35f, 0.85f, 0.4f});
+        sunCol_ = {0.95f, 0.9f, 0.8f};
+        amb_ = {0.5f, 0.56f, 0.7f};
+        skyTop = {0.2f, 0.42f, 0.9f};
+        horizon = {0.92f, 0.94f, 1.0f};
+        fogNear = 50;
+        fogFar = 150;
+        waterX0_ = -64; waterX1_ = 64; waterZ0_ = -60; waterZ1_ = 60;
     } else if (r == REGION_KEEP) {
         // a grey, thundery sky over a ruined clockwork castle
         sun_ = normalize(Vec3{-0.4f, 0.75f, 0.45f});
@@ -334,9 +373,10 @@ void World::build(const TextureBank& tex, Region r) {
     boxes.clear();
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
-    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear(); rods.clear(); currents.clear(); plates.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear(); rods.clear(); currents.clear(); plates.clear(); vanes.clear();
     liftBox = -1;
     lava = r == REGION_HIGHLANDS;
+    cloudSea = r == REGION_SKY;
     food.clear();
     if (r == REGION_HUB) buildHub();
     else if (r == REGION_CAVERNS) buildCaverns();
@@ -345,6 +385,7 @@ void World::build(const TextureBank& tex, Region r) {
     else if (r == REGION_HIGHLANDS) buildHighlands();
     else if (r == REGION_KEEP) buildKeep();
     else if (r == REGION_SANCTUM) buildSanctum();
+    else if (r == REGION_SKY) buildSky();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -441,6 +482,7 @@ void World::buildHub() {
     addGate({18.4f, 0, 18.4f}, kPi / 4, REGION_HIGHLANDS, 0, REGION_FROSTFALL);  // south-east
     addGate({-18.4f, 0, -18.4f}, kPi / 4, REGION_KEEP, 0, REGION_HIGHLANDS);      // north-west
     addGate({18.4f, 0, -18.4f}, -kPi / 4, REGION_SANCTUM, 0, REGION_KEEP);        // north-east
+    addGate({0, 0, -5.2f}, 0.f, REGION_SKY, 0, kNeedAllSeven);                    // the Skyroot door in the trunk
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
     arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
@@ -448,6 +490,7 @@ void World::buildHub() {
     arrivals.push_back({{15.5f, terrainHeight(15.5f, 15.5f), 15.5f}, kPi / 4});  // from highlands (face the tree)
     arrivals.push_back({{-15.5f, terrainHeight(-15.5f, -15.5f), -15.5f}, -3 * kPi / 4});  // from the keep
     arrivals.push_back({{13, terrainHeight(13, -19.5f), -19.5f}, kPi - 0.6f});  // from the sanctum (clear of the pond)
+    arrivals.push_back({{0, terrainHeight(0, -8.6f), -8.6f}, 0.f});              // from the Skyreach Isles
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -761,6 +804,58 @@ void World::buildSanctum() {
              onGround(-4, -22, 0.8f), onGround(4, -22, 0.8f)};                        // the island
     food = {onGround(18, 34, 0.3f), onGround(-24, 30, 0.3f), onGround(6, -20, 0.3f)};
     enemySpawns = {onGround(12, 30), onGround(-16, 32), onGround(24, 28)};
+}
+
+void World::buildSky() {
+    // Skyreach Isles (original): rock isles standing out of a sea of cloud. Three sky beacons
+    // (fire, storm, wind) raise the Sky Stair to the Crown, where the eighth Heartstone rests.
+    hasHeartstone = true;
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 33);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 37.5f}, 0.f, REGION_HUB, 7, -1);
+    // The Gale Spout: a wind column off Galeroot's west edge, up toward the Windward isle.
+    Updraft spout;
+    spout.base = {-12.5f, 0, -2};
+    spout.radius = 2.4f;
+    spout.top = 16.f;
+    spout.wind = true;
+    updrafts.push_back(spout);
+    // Ember Spire: a sheer stack on Galeroot with the fire beacon on top (Springhop leaps it).
+    const float g = terrainHeight(-4.5f, 4.5f);
+    addRockBox({-6, g - 2, 3}, {-3, g + 6.3f, 6});
+    braziers.push_back({-4.5f, g + 6.3f, 4.5f});
+    // Lightning rods east across the gap to Thunderhead, where the storm beacon's dynamo stands.
+    float sy = 10.5f;
+    addRockBox({12, -20, -3}, {14, sy, -1});  // a lone stone needle in the gap
+    rods.push_back({{5, terrainHeight(5, -1.5f) + 3.2f, -1.5f}, -1});
+    rods.push_back({{13, sy + 2.5f, -2}, -1});
+    rods.push_back({{20, terrainHeight(20, -3.5f) + 3.2f, -3.5f}, -1});
+    rods.push_back({{26, terrainHeight(26, -6) + 1.4f, -6}, 1});
+    // The wind beacon: a tall vane on the Windward isle. A gust of air spins it.
+    vanes.push_back(onGround(-26, -6));
+    // The Sky Stair: cloud-stone steps from Galeroot up to the Crown, raised by all three beacons.
+    const float base = terrainHeight(0, -6);
+    for (int i = 0; i < 8; ++i) {
+        float z1 = -7.f - 1.75f * i, top = base + 0.85f * (i + 1);
+        addRockBox({-1.6f, top - 1.f, z1 - 1.75f}, {1.6f, top, z1}, BoxKind::Crust);
+    }
+    // The Crown: a ring of standing stones around the Heartstone.
+    float cy = terrainHeight(0, -28);
+    for (int i = 0; i < 6; ++i) {
+        float a = i * kPi / 3;  // leaves an opening facing the Sky Stair
+        Vec3 c{std::cos(a) * 4.5f, 0, -28 + std::sin(a) * 4.5f};
+        addRockBox({c.x - 0.5f, cy - 1, c.z - 0.5f}, {c.x + 0.5f, cy + 3.2f + 0.6f * float(i % 2), c.z + 0.5f});
+    }
+    heartstone = {0, cy + 1.2f, -28};
+    motes = {onGround(-5, 30, 0.8f), onGround(5, 32, 0.8f), onGround(0, 15, 0.8f), onGround(4, 4, 0.8f),
+             {-3.6f, g + 7.1f, 3.6f},                       // on top of the Ember Spire
+             onGround(-22, -2, 0.8f), onGround(-27, -1, 0.8f), // Windward
+             onGround(22, -1, 0.8f), onGround(23, -8, 0.8f),   // Thunderhead
+             onGround(4, -27, 0.8f)};                          // the Crown
+    food = {onGround(6, 27, 0.3f), onGround(-24, -8, 0.3f), onGround(24, 0, 0.3f)};
+    enemySpawns = {onGround(-4, 26), onGround(3, -3), onGround(-3, -4)};
+    digSpots = {onGround(-6, 34)};
 }
 
 void World::buildBoxMeshes() {
@@ -1135,8 +1230,8 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             d.tint = {1.2f, 0.95f, 0.5f};
         } else if (b.kind == BoxKind::Crust) {
             d.model = Mat4::translate(c);
-            d.tex = tex.get(TEX_CRACKED);
-            d.tint = {0.5f, 0.42f, 0.42f};
+            d.tex = tex.get(region == REGION_SKY ? TEX_STONE : TEX_CRACKED);
+            d.tint = region == REGION_SKY ? Vec3{1.15f, 1.15f, 1.3f} : Vec3{0.5f, 0.42f, 0.42f};  // cloud-stone or cooled basalt
         } else if (b.kind == BoxKind::Lift) {
             d.model = Mat4::translate(c);
             d.tex = tex.get(TEX_STONE);
@@ -1191,6 +1286,15 @@ void World::renderWater(Rasterizer& r, const TextureBank& tex, float time) const
     Mesh w = water_;
     for (auto& v : w.verts) v.p.y += 0.08f * std::sin(time * 1.7f + v.p.x * 0.5f + v.p.z * 0.3f);
     DrawParams d;
+    if (cloudSea) {  // a soft, slowly drifting sea of cloud far below the isles
+        d.tex = tex.get(TEX_CLOUD);
+        d.cull = false;
+        d.uOffset = time * 0.008f;
+        d.vOffset = time * 0.004f;
+        d.tint = {1.15f, 1.15f, 1.2f};
+        r.draw(w, d);
+        return;
+    }
     if (lava) {  // molten rock: opaque, slow churn, unaffected by the dusk light
         d.tex = tex.get(TEX_LAVA);
         d.cull = false;

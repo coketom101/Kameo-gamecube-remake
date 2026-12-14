@@ -89,7 +89,7 @@ void Game::enterRegion(int region, int arrival) {
         if (b.kind == BoxKind::Ice && (region == REGION_CAVERNS ? save_.cavernIce : save_.iceMelted)) b.alive = false;
         if (b.kind == BoxKind::Obsidian && save_.obsidianBroken) b.alive = false;
         if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
-        if (b.kind == BoxKind::Crust) b.alive = save_.wyrmDefeated;
+        if (b.kind == BoxKind::Crust) b.alive = region == REGION_SKY ? save_.skyBeacons == 7 : save_.wyrmDefeated;
     }
     projectiles_.clear();
     particles_.clear();
@@ -203,7 +203,7 @@ void Game::equipSlot(int slot, int form) {
 
 int Game::heartstoneCount() const {
     return int(save_.heartstone) + int(save_.cavernHeartstone) + int(save_.ruinsHeartstone) + int(save_.frostHeartstone) +
-           int(save_.emberHeartstone) + int(save_.gearHeartstone) + int(save_.tideHeartstone);
+           int(save_.emberHeartstone) + int(save_.gearHeartstone) + int(save_.tideHeartstone) + int(save_.skyHeartstone);
 }
 
 int Game::totalMotes() const {
@@ -472,6 +472,9 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
             }
         }
     }
+    if (el == Element::Air && region_ == REGION_SKY)  // a gust spins the Windward vane
+        for (const Vec3& v : world_.vanes)
+            if (length(v + Vec3{0, 2.4f, 0} - pt) < radius + 1.4f) lightSkyBeacon(4);
     if (el == Element::Fire) {
         lightBraziers(pt, radius);
         for (Box& b : world_.boxes) {
@@ -601,7 +604,7 @@ void Game::updateProjectiles(float dt) {
                 hitWorldAt(pr.pos, pr.radius, pr.element, pr.damage);
                 pr.life = 0;
             }
-        if (pr.element == Element::Fire) hitWorldAt(pr.pos, pr.radius, Element::Fire, 0.f);
+        if (pr.element == Element::Fire || pr.element == Element::Air) hitWorldAt(pr.pos, pr.radius, pr.element, 0.f);
     }
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(), [](const Projectile& p) { return p.life <= 0; }),
                        projectiles_.end());
@@ -661,6 +664,16 @@ void Game::updatePickups(float) {
         autosave();
     }
     if (!world_.hasHeartstone) return;
+    if (region_ == REGION_SKY) {
+        if (!save_.skyHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
+            save_.skyHeartstone = true;
+            synth_.play(Sfx::Heartstone);
+            burst(world_.heartstone, {0.9f, 0.95f, 1.0f}, 80, 8.f, 0.7f, 2.f);
+            showMessage("The Sky Heartstone, the eighth and last! Take it home to the Great Tree.", 5.f);
+            autosave();
+        }
+        return;
+    }
     if (region_ == REGION_SANCTUM) {
         if (!save_.tideHeartstone && !save_.gloomeelDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
             if (messageT_ <= 0) showMessage("A murky glamour clouds the Heartstone. Out in the basin, a lure-light keeps it there.");
@@ -780,7 +793,7 @@ bool Game::saveToSlot(int slot) const {
       << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\ngloomeel=" << save_.gloomeelDefeated << "\nplates=" << save_.sanctumPlates
-      << "\ntideheart=" << save_.tideHeartstone;
+      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -835,6 +848,8 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "gearheart") save_.gearHeartstone = v == "1";
             else if (k == "seneschal") save_.seneschalDefeated = v == "1";
             else if (k == "gloomeel") save_.gloomeelDefeated = v == "1";
+            else if (k == "skybeacons") save_.skyBeacons = std::clamp(std::stoi(v), 0, 7);
+            else if (k == "skyheart") save_.skyHeartstone = v == "1";
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);
             else if (k == "tideheart") save_.tideHeartstone = v == "1";
             else if (k == "dug") {

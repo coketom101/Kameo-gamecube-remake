@@ -696,7 +696,7 @@ TEST(waygate_glade_to_hub_and_back) {
     walk(s, 120);
     CHECK(s.g.region() == REGION_HUB);
     CHECK(s.g.world().npcs.size() == 1);
-    CHECK(s.g.world().portals.size() == 7);
+    CHECK(s.g.world().portals.size() == 8);
     CHECK(s.g.world().pedestals.size() == 8);
     // south gate returns to the glade
     s.place(0, 22, kPi);
@@ -2131,6 +2131,103 @@ TEST(gloomeel_bites_the_shell) {
     Sim t;
     CHECK(t.g.loadFromSlot(6));
     CHECK(t.g.save().gloomeelDefeated);
+    return ok;
+}
+
+TEST(skyreach_isles_beacons_and_stair) {
+    bool ok = true;
+    Sim s;
+    SaveData& sv = s.g.save();
+    // The Skyroot door in the Great Tree stays sealed until all seven realm Heartstones are home.
+    s.g.enterRegion(REGION_HUB, 0);
+    s.place(0, -8.6f, kPi);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    sv.heartstone = sv.cavernHeartstone = sv.ruinsHeartstone = sv.frostHeartstone = sv.emberHeartstone =
+        sv.gearHeartstone = sv.tideHeartstone = true;
+    s.place(0, -8.6f, kPi);
+    s.run(130);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_SKY);
+    if (s.g.region() != REGION_SKY) return ok;
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    const World& w = s.g.world();
+    Player& p = s.g.player();
+    for (int f = 0; f < FORM_COUNT; ++f) sv.unlocked[f] = true;
+    // Walking off the Landing drops into the clouds and a gust brings Fenna back.
+    s.place(0, 30, 0);
+    float h0 = p.health;
+    s.run(240, [&](InputState& in, int) { steer(s, in, 20, 30); });
+    std::printf("    after the cloud fall: (%.1f, %.1f, %.1f) health %.1f -> %.1f\n", p.pos.x, p.pos.y, p.pos.z, h0, p.health);
+    CHECK(p.health < h0 && p.pos.y > 4.f);
+    s.g.runCommand("god");
+    // The Sky Stair isn't there yet.
+    bool stair = false;
+    for (const Box& b : w.boxes) stair |= b.kind == BoxKind::Crust && b.alive;
+    CHECK(!stair);
+    // Galecrest glides into the Gale Spout, rides it up and glides on to the Windward isle.
+    s.place(-6.5f, -2, kPi / 2);
+    CHECK(s.g.transformTo(FORM_GALECREST));
+    float peak = 0;
+    s.run(400, [&](InputState& in, int i) {
+        in.held[BTN_JUMP] = i < 2 || i > 8;
+        if (p.pos.y < 15.f && i < 250) steer(s, in, -12.5f, -2, 0.3f);
+        else steer(s, in, -24, -4, 0.3f);
+        peak = std::max(peak, p.pos.y);
+    });
+    std::printf("    galecrest peaked at %.1f m, ended at (%.1f, %.1f, %.1f)\n", peak, p.pos.x, p.pos.y, p.pos.z);
+    CHECK(peak > 13.f);
+    CHECK(p.pos.x < -18.f && p.pos.y > 10.f);
+    // A gust spins the wind vane.
+    Vec3 vane = w.vanes[0];
+    s.place(vane.x + 4.f, vane.z, kPi / 2);
+    s.run(40, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 2; });
+    CHECK(sv.skyBeacons == 4);
+    // Stormtail bolts across the rod chain to the storm beacon's dynamo on Thunderhead.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(2, -1.5f, -kPi / 2);
+    CHECK(s.g.transformTo(FORM_STORMTAIL));
+    for (int k = 0; k < 4; ++k) {
+        p.energy = 100;
+        Vec3 d = w.rods[k].tip - p.pos;
+        p.yaw = std::atan2(-d.x, -d.z);
+        s.run(50, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+        if (p.perchRod != k) std::printf("    bolt %d: perched on %d at (%.1f, %.1f, %.1f)\n", k, p.perchRod, p.pos.x, p.pos.y, p.pos.z);
+        CHECK(p.perchRod == k);
+    }
+    CHECK(sv.skyBeacons == 6);
+    // Springhop leaps the Ember Spire; Emberclaw lights the fire beacon on top.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-1.5f, 4.5f, kPi / 2);
+    CHECK(s.g.transformTo(FORM_SPRINGHOP));
+    s.run(200, [&](InputState& in, int i) {
+        in.held[BTN_SPECIAL] = i < 45;  // full coil, then drift onto the spire near the apex
+        if (i > 72 && i < 110) steer(s, in, -4.5f, 4.5f, 1.f);
+    });
+    std::printf("    springhop at (%.1f, %.1f, %.1f)\n", p.pos.x, p.pos.y, p.pos.z);
+    CHECK(p.pos.y > w.braziers[0].y - 0.3f);
+    s.g.transformTo(FORM_EMBERCLAW);
+    p.pos = w.braziers[0] + Vec3{1.2f, 0, 1.2f};
+    p.yaw = std::atan2(1.2f, 1.2f);
+    s.run(40, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 2; });
+    CHECK(sv.skyBeacons == 7);
+    stair = false;
+    for (const Box& b : w.boxes) stair |= b.kind == BoxKind::Crust && b.alive;
+    CHECK(stair);
+    // Fenna climbs the Sky Stair to the Crown and takes the eighth Heartstone.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(0, -4, 0);
+    for (int i = 0; i < 900 && !sv.skyHeartstone; ++i)
+        s.run(1, [&](InputState& in, int) {
+            steer(s, in, 0, -28, 0.5f);
+            in.held[BTN_JUMP] = (i % 40) < 12;
+        });
+    std::printf("    fenna reached (%.1f, %.1f, %.1f)\n", p.pos.x, p.pos.y, p.pos.z);
+    CHECK(sv.skyHeartstone && s.g.heartstoneCount() == 8);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().skyBeacons == 7 && t.g.save().skyHeartstone);
     return ok;
 }
 

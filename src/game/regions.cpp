@@ -24,12 +24,18 @@ bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_HIGHLANDS) return s.emberHeartstone;
     if (region == REGION_KEEP) return s.gearHeartstone;
     if (region == REGION_SANCTUM) return s.tideHeartstone;
+    if (region == REGION_SKY) return s.skyHeartstone;
     return false;
 }
 
 enum class GateState { Open, Locked, Dormant };
 GateState gateState(const Portal& p, const SaveData& s) {
     if (p.to < 0 || p.to >= REGION_COUNT) return GateState::Dormant;
+    if (p.needHeartstone == kNeedAllSeven) {
+        for (int r = 0; r < REGION_SKY; ++r)
+            if (r != REGION_HUB && !regionHeartstone(s, r)) return GateState::Locked;
+        return GateState::Open;
+    }
     if (p.needHeartstone >= 0 && !regionHeartstone(s, p.needHeartstone)) return GateState::Locked;
     return GateState::Open;
 }
@@ -50,6 +56,11 @@ void Game::lightBraziers(const Vec3& pt, float radius) {
         mask |= bit;
         synth_.play(Sfx::Melt);
         burst(world_.braziers[i] + Vec3{0, 1.2f, 0}, {1.0f, 0.7f, 0.3f}, 30, 4.f, 0.6f, 0.9f);
+        if (region_ == REGION_SKY) {
+            mask &= ~bit;  // lightSkyBeacon sets it and reports
+            lightSkyBeacon(bit);
+            continue;
+        }
         if (region_ == REGION_HIGHLANDS) {
             if (mask == 3) {
                 for (Updraft& u : world_.updrafts) u.active = true;
@@ -80,8 +91,37 @@ void Game::lightBraziers(const Vec3& pt, float radius) {
     }
 }
 
+// Skyreach Isles: three beacons (fire, storm, wind) together raise the Sky Stair to the Crown.
+void Game::lightSkyBeacon(int bit) {
+    if (region_ != REGION_SKY || (save_.skyBeacons & bit)) return;
+    save_.skyBeacons |= bit;
+    synth_.play(Sfx::Rescue);
+    int lit = 0;
+    for (int k = 0; k < 3; ++k) lit += (save_.skyBeacons >> k) & 1;
+    if (save_.skyBeacons == 7) {
+        for (Box& b : world_.boxes)
+            if (b.kind == BoxKind::Crust && !b.alive) {
+                b.alive = true;
+                burst((b.mn + b.mx) * 0.5f, {0.9f, 0.95f, 1.0f}, 20, 4.f, 0.6f, 1.0f);
+            }
+        showMessage("All three sky beacons shine! Cloud-stone steps drift together into a stair up to the Crown.", 5.f);
+    } else {
+        const char* what = bit == 1 ? "The fire beacon blazes" : bit == 2 ? "The storm beacon crackles" : "The wind vane spins and sings";
+        showMessage(std::string(what) + "! " + std::to_string(lit) + " of 3 sky beacons lit.", 3.f);
+    }
+    autosave();
+}
+
 // Clockspire Keep: Stormtail perching on a dynamo's rod charges it.
 void Game::chargeDynamo(int bit) {
+    if (region_ == REGION_SKY) {
+        if (save_.skyBeacons & (1 << bit)) {
+            if (messageT_ <= 0) showMessage("The storm beacon is already crackling.", 1.5f);
+        } else {
+            lightSkyBeacon(1 << bit);
+        }
+        return;
+    }
     if (region_ != REGION_KEEP || bit < 0 || bit > 1) return;
     if (save_.keepDynamos & (1 << bit)) {
         if (messageT_ <= 0) showMessage("The dynamo is already humming.", 1.5f);
@@ -145,6 +185,11 @@ void Game::updatePortals(float dt) {
                 portalCd_ = 2.f;
                 return;
             case GateState::Locked:
+                if (pt.needHeartstone == kNeedAllSeven) {
+                    showMessage("The Skyroot door in the trunk is sealed. It will open when all seven realm Heartstones are home.");
+                    portalCd_ = 2.f;
+                    return;
+                }
                 showMessage(std::string("The waygate is dark. It needs the light of the ") +
                             (pt.needHeartstone == REGION_GLADE ? "Forest" : "missing") + " Heartstone.");
                 portalCd_ = 2.f;
@@ -235,7 +280,7 @@ void Game::renderRegionProps(Rasterizer& r) {
     }
     // Hub pedestals: recovered Heartstones float above their slot.
     for (size_t i = 0; i < world_.pedestals.size(); ++i) {
-        if (!regionHeartstone(save_, int(i))) continue;
+        if (!regionHeartstone(save_, i == REGION_HUB ? REGION_SKY : int(i))) continue;  // the hub's own slot waits for the sky
         DrawParams d;
         d.dynamicLight = true;
         Vec3 at = world_.pedestals[i] + Vec3{0, 0.9f + 0.15f * std::sin(time_ * 2 + i), 0};
@@ -275,14 +320,36 @@ void Game::renderRegionProps(Rasterizer& r) {
             float ph = std::fmod(time_ * (u.active ? 0.6f : 0.15f) + i * 0.618f + k * 0.3f, 1.f);
             float a = i * 2.39996f + time_ * 1.3f;
             Vec3 q = u.base + Vec3{std::cos(a) * u.radius * 0.6f, 3.f + ph * (h - 3.f), std::sin(a) * u.radius * 0.6f};
-            Vec3 c = u.active ? lerp(Vec3{1.0f, 0.75f, 0.3f}, Vec3{1.0f, 0.35f, 0.1f}, ph) : Vec3{0.35f, 0.3f, 0.3f};
+            Vec3 c = u.wind     ? Vec3{0.45f, 0.7f, 1.0f}
+                     : u.active ? lerp(Vec3{1.0f, 0.75f, 0.3f}, Vec3{1.0f, 0.35f, 0.1f}, ph)
+                                : Vec3{0.35f, 0.3f, 0.3f};
             r.billboard(q, u.active ? 1.2f + 1.4f * ph : 1.5f + ph, c, (1.f - ph) * (u.active ? 0.9f : 0.35f),
-                        u.active ? Blend::Additive : Blend::Alpha, tex_.get(TEX_SPARK));
+                        u.active && !u.wind ? Blend::Additive : Blend::Alpha, tex_.get(TEX_SPARK));
         }
-        if (u.active)  // a faint heat column over a bright vent mouth
+        if (u.active && !u.wind)  // a faint heat column over a bright vent mouth
             for (int j = 0; j < 4; ++j)
                 r.billboard(Vec3{u.base.x, 0.4f + j * h * 0.22f, u.base.z}, u.radius * (2.6f - 0.3f * j),
                             {1.0f, 0.55f, 0.2f}, j == 0 ? 0.7f : 0.18f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Skyreach wind vanes: a mast with four sails; it spins and sings once a gust has struck it.
+    static Mesh mast, sails;
+    if (mast.verts.empty()) {
+        addCylinder(mast, 0.18f, 0.12f, 2.4f, 6, col({0.75f, 0.68f, 0.55f}));
+        for (int i = 0; i < 4; ++i)
+            addBox(sails, {0.12f, 0.9f, 0.05f}, col(i % 2 ? Vec3{0.95f, 0.92f, 0.85f} : Vec3{0.55f, 0.75f, 0.95f},
+                                                     Mat4::rotateZ(i * kPi / 2) * Mat4::translate({0, 0.95f, 0})));
+    }
+    for (const Vec3& v : world_.vanes) {
+        bool spun = region_ == REGION_SKY && (save_.skyBeacons & 4);
+        DrawParams d;
+        d.dynamicLight = true;
+        d.model = Mat4::translate(v);
+        r.draw(mast, d);
+        d.model = Mat4::translate(v + Vec3{0, 2.4f, 0.2f}) * Mat4::rotateZ(spun ? time_ * 6.f : 0.3f);
+        r.draw(sails, d);
+        if (spun)
+            r.billboard(v + Vec3{0, 2.4f, 0.3f}, 1.8f + 0.2f * std::sin(time_ * 5.f), {0.7f, 0.9f, 1.0f}, 0.6f, Blend::Additive,
+                        tex_.get(TEX_SPARK));
     }
     // Lightning rods: copper poles with a glowing tip; dynamo rods blaze once charged.
     static Mesh pole, housing;
@@ -302,7 +369,7 @@ void Game::renderRegionProps(Rasterizer& r) {
         d.dynamicLight = true;
         d.model = Mat4::translate({rd.tip.x, base, rd.tip.z}) * Mat4::scale({1, std::max(0.5f, rd.tip.y - base), 1});
         r.draw(pole, d);
-        bool charged = rd.dynamo >= 0 && (save_.keepDynamos & (1 << rd.dynamo));
+        bool charged = rd.dynamo >= 0 && ((region_ == REGION_SKY ? save_.skyBeacons : save_.keepDynamos) & (1 << rd.dynamo));
         float pulse = 0.75f + 0.25f * std::sin(time_ * 6.f + i);
         r.billboard(rd.tip, (charged ? 1.6f : 0.9f) * pulse, {0.55f, 0.85f, 1.0f}, charged ? 0.9f : 0.6f, Blend::Additive,
                     tex_.get(TEX_SPARK));

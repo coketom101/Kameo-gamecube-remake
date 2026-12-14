@@ -274,16 +274,20 @@ void Game::updatePlayer(float dt, const InputState& in) {
                 else p_.vel.y = std::max(p_.vel.y, p_.form == FORM_GALECREST ? -0.9f : p_.form == FORM_PYROWING ? -1.4f : -2.2f);
             }
             // Lava updrafts lift Pyrowing; anyone else just feels the scorching heat.
+            // Wind columns also carry a gliding Galecrest.
             for (const Updraft& u : world_.updrafts) {
                 if (!u.active || lenXZ(p_.pos - u.base) > u.radius || p_.pos.y > u.top) continue;
-                if (p_.form == FORM_PYROWING && !p_.emberDive) {
+                bool rides = (p_.form == FORM_PYROWING && !p_.emberDive) ||
+                             (u.wind && p_.form == FORM_GALECREST && p_.state == PState::Glide);
+                if (rides) {
                     float want = (in.held[BTN_JUMP] ? 10.f : 6.f) * saturate((u.top - p_.pos.y) / 2.5f);
                     p_.vel.y = approach(p_.vel.y, want, 45.f * dt);
                     p_.flaps = 0;
                     if (int(time_ * 10) != int((time_ - dt) * 10))
                         burst(p_.pos, {1.0f, 0.7f, 0.3f}, 2, 2.f, 0.3f, 0.4f);
                 } else if (messageT_ <= 0) {
-                    showMessage("A scorching updraft! Only wings of fire could ride it.", 2.f);
+                    showMessage(u.wind ? "A rushing column of wind! Spread some wings and glide into it."
+                                       : "A scorching updraft! Only wings of fire could ride it.", 2.f);
                 }
             }
             if (p_.vel.y < -30.f) p_.vel.y = -30.f;
@@ -504,6 +508,19 @@ void Game::updatePlayer(float dt, const InputState& in) {
     // Water handling for land states
     float newDepth = world_.inWater(p_.pos.x, p_.pos.z) ? wl - ground : 0.f;
     bool nowDeep = newDepth > fs.height * 0.6f;
+    if (world_.cloudSea && p_.pos.y < wl + 0.05f && newDepth > 0.15f && p_.state != PState::Climb) {
+        // Through the clouds: a kindly gust carries the fall back up to the last safe footing.
+        synth_.play(Sfx::Splash);
+        burst(Vec3{p_.pos.x, wl, p_.pos.z}, {0.95f, 0.97f, 1.0f}, 20, 4.f, 0.5f, 0.8f);
+        showMessage("Whoosh! Down through the clouds... a gust carries you back up.", 2.5f);
+        hurtPlayer(1, p_.pos);
+        p_.pos = p_.lastSafe;
+        p_.vel = {0, 0, 0};
+        p_.emberDive = false;
+        setState(PState::Ground);
+        nowDeep = false;
+        newDepth = 0;
+    }
     if (world_.lava && newDepth > 0.15f && p_.pos.y < wl + 0.05f && p_.state != PState::Climb) {
         // Molten rock: nobody swims here. Singe and hop back to the last safe footing.
         synth_.play(Sfx::Flame);
@@ -1040,7 +1057,7 @@ void Game::renderBombs(Rasterizer& r) {
 // Freeze a 2.2 m floe onto the water at p (snapped to a 2 m grid so breath builds a walkway).
 void Game::freezeWaterAt(const Vec3& p) {
     float gx = std::round(p.x / 2.f) * 2.f, gz = std::round(p.z / 2.f) * 2.f;
-    if (world_.lava) return;  // frost just hisses away on molten rock
+    if (world_.lava || world_.cloudSea) return;  // frost just hisses away on molten rock, or drifts off into cloud
     if (world_.terrainHeight(gx, gz) > world_.waterLevel() - 0.05f) return;  // dry ground (shallows freeze too)
     for (const Box& b : world_.boxes)
         if (b.kind == BoxKind::Floe && b.alive && std::fabs((b.mn.x + b.mx.x) * 0.5f - gx) < 0.1f &&

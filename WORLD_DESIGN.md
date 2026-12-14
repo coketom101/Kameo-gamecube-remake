@@ -10,7 +10,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal (built) | **Playable** (0.13), boss built (0.16) |
 | Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Gloomeel (built) | **Playable** (0.14), boss built (0.17) |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
-| Celestial Islands | Floating islands, wind | Galecrest | Storm Roc | Planned |
+| Skyreach Isles (renamed from "Celestial Islands") | Rock isles over a cloud sea, wind columns, three sky beacons | Galecrest, Stormtail, Springhop | (boss to do) | **Playable** (0.18) |
 | The Dark Citadel | Final fortress | (all) | The Thornwarden | Planned |
 
 ## Great Tree Hollow (implemented)
@@ -40,6 +40,15 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Sanctum interior:** the Amber Heartstone, plus Lumisprite's cage (0.8).
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
+
+## Skyreach Isles (implemented in 0.18, original reconstruction)
+- Reached through the Skyroot door in the Great Tree's trunk once all seven realm Heartstones are home. Bright high-altitude light; rock isles stand out of a sea of cloud (a fall costs a heart and a gust returns you to the last footing).
+- **The Landing** (waygate home) joins **Galeroot** isle by the narrow Cloudspine ridge.
+- Fire beacon on the **Ember Spire**, a 6.3 m stack on Galeroot: Springhop leaps it, then a fire form lights it.
+- **Gale Spout**: a wind column off Galeroot's west edge. Gliding Galecrest (or Pyrowing) rides it to 16 m and glides to the **Windward** isle, where a gust spins the wind vane.
+- Four lightning rods run east across a stone needle to **Thunderhead** isle and the storm beacon's dynamo.
+- All three beacons raise the **Sky Stair**: eight cloud-stone steps up to **the Crown**, a ring of standing stones around the **Sky Heartstone** (the eighth; it fills the hub's empty pedestal).
+- 10 motes, 3 glowgrubs, 3 enemies, 1 dig spot. Boss still to do.
 
 ## Tidewell Sanctum (implemented in 0.14, original reconstruction)
 - Reached through the hub's north-east waygate once the Clockwork Heartstone is home. A deep, drowned temple basin (bed about 6 m down) under cool sea light, with broken pillars rising from the water.

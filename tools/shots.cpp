@@ -516,5 +516,40 @@ int main(int argc, char** argv) {
     g.gloomeel().head = g.player().pos + Vec3{-0.6f, 0.5f, -2.2f};
     step(g, 30);
     shot("63_gloomeel_stunned", 640, 480, false);
+    // Skyreach Isles: the Landing over the cloud sea, Galecrest in the Gale Spout, the Sky Stair to the Crown.
+    for (int f = 0; f < FORM_COUNT; ++f) g.save().unlocked[f] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_SKY, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("64_skyreach_landing", 640, 480, false);
+    g.runCommand("tp -7 7.5 -2");
+    g.transformTo(FORM_GALECREST);
+    g.player().pos = {-12.5f, 12.f, -2};
+    g.player().state = PState::Glide;
+    g.player().yaw = kPi / 2;
+    g.setCameraYaw(kPi / 2 - 0.5f);
+    {
+        InputState in;
+        in.held[BTN_JUMP] = true;
+        for (int i = 0; i < 20; ++i) g.update(1.f / 60.f, in);
+    }
+    shot("65_galecrest_gale_spout", 640, 480, false);
+    g.save().skyBeacons = 7;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_SKY, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 0 7.5 2");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("66_sky_stair_to_crown", 640, 480, false);
+    g.runCommand("tp -22 11.5 -2.5");
+    g.player().yaw = 0.85f;
+    g.setCameraYaw(0.85f);
+    step(g, 40);
+    shot("67_windward_vane", 640, 480, false);
     return 0;
 }

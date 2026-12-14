@@ -1,6 +1,6 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.17._
+_Updated 2026-12-14. Prototype 0.18._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
@@ -70,6 +70,8 @@ Verified by `k64_tests`, 61/61 passing on Linux.
 - **0.16 additions (tested):** the Clockwork Seneschal wakes when Fenna enters the keep hall; plain blows do nothing; Stormtail's storm hits fill its overload and stun it; it falls after three overloads; the Clockwork Heartstone stays locked until then.
 - Screenshots reviewed (0.16): the Seneschal awake in the hall (new flagstone floor), then overloaded.
 - **0.17 additions (tested):** the Gloomeel wakes when Abysshell walks the bed near its burrow; plain blows do nothing; an open shell gets bitten (Abysshell loses health); a bite on a closed Shell Guard stuns it; Shell Bash beats it in three stuns; the Tide Heartstone stays clouded until then; the defeat persists through save/load.
+- **0.18 additions (tested):** the Skyroot door stays sealed with six Heartstones and opens with seven; walking off an isle drops into the clouds, costs health and returns Fenna to solid ground; Galecrest rides the Gale Spout to 16 m and glides to Windward; its gust spins the vane; Stormtail bolts across all four rods and charges the storm dynamo; Springhop leaps the Ember Spire and Emberclaw lights the fire beacon; the Sky Stair appears and Fenna climbs it to the Sky Heartstone (8 of 8); save/load keeps it all.
+- Screenshots reviewed (0.18): the Landing over the cloud sea, Galecrest by the Gale Spout (the wind column is faint against the clouds), the Sky Stair up to the Crown, the Windward vane.
 - Screenshots reviewed (0.17): the Gloomeel risen from its burrow with its lure lit (murky by design: underwater fog), then stunned beside Abysshell.
 - **0.14 additions (tested):**
   - the hub's north-east gate stays shut until the Clockwork Heartstone is home
