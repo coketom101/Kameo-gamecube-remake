@@ -1,6 +1,6 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.16._
+_Updated 2026-12-14. Prototype 0.17._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
@@ -69,6 +69,8 @@ Verified by `k64_tests`, 61/61 passing on Linux.
 - Screenshots reviewed (0.15): the Cinder Wyrm molten over the rim, then cooled and slumped.
 - **0.16 additions (tested):** the Clockwork Seneschal wakes when Fenna enters the keep hall; plain blows do nothing; Stormtail's storm hits fill its overload and stun it; it falls after three overloads; the Clockwork Heartstone stays locked until then.
 - Screenshots reviewed (0.16): the Seneschal awake in the hall (new flagstone floor), then overloaded.
+- **0.17 additions (tested):** the Gloomeel wakes when Abysshell walks the bed near its burrow; plain blows do nothing; an open shell gets bitten (Abysshell loses health); a bite on a closed Shell Guard stuns it; Shell Bash beats it in three stuns; the Tide Heartstone stays clouded until then; the defeat persists through save/load.
+- Screenshots reviewed (0.17): the Gloomeel risen from its burrow with its lure lit (murky by design: underwater fog), then stunned beside Abysshell.
 - **0.14 additions (tested):**
   - the hub's north-east gate stays shut until the Clockwork Heartstone is home
   - Tidefin dives and bubbles open Abysshell's cage on the bed; it is too light for a plate; the Undertow pushes it back out of the channel

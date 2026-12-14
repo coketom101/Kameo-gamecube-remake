@@ -1866,6 +1866,7 @@ TEST(tidewell_sanctum_plates_and_undertow) {
     Sim s;
     s.g.runCommand("god");
     SaveData& sv = s.g.save();
+    sv.gloomeelDefeated = true;  // the basin boss has its own test
     // The hub's north-east gate stays dark until the Clockwork Heartstone is home.
     s.g.enterRegion(REGION_HUB, 0);
     const float toGate = std::atan2(-5.4f, -1.1f);
@@ -2063,6 +2064,73 @@ TEST(clockwork_seneschal_overload) {
     s.place(16, -38, 0);
     walk(s, 60);
     CHECK(s.g.save().gearHeartstone);
+    return ok;
+}
+
+TEST(gloomeel_bites_the_shell) {
+    bool ok = true;
+    Sim s;
+    SaveData& sv = s.g.save();
+    sv.sanctumPlates = 7;
+    sv.unlocked[FORM_ABYSSHELL] = sv.unlocked[FORM_STONEHORN] = true;
+    s.g.enterRegion(REGION_SANCTUM, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    Player& p = s.g.player();
+    Gloomeel& e = s.g.gloomeel();
+    CHECK(!e.awake && !e.defeated);
+    // Its lure-light holds a glamour over the Heartstone.
+    Vec3 hs = s.g.world().heartstone;
+    s.place(hs.x, hs.z + 1.5f, 0);
+    s.run(5);
+    CHECK(!sv.tideHeartstone);
+    CHECK(s.g.lastMessage().find("glamour") != std::string::npos);
+    // Abysshell walks the bed toward its burrow and it uncoils.
+    s.place(0, 22, kPi);
+    CHECK(s.g.transformTo(FORM_ABYSSHELL));
+    auto onBed = [&](float x, float z) {
+        p.pos = {x, s.g.world().terrainHeight(x, z) + 0.05f, z};
+        p.vel = {};
+        p.state = PState::Ground;
+        p.yaw = std::atan2(x - e.lair.x, z - e.lair.z);
+        s.g.setCameraYaw(p.yaw);
+    };
+    onBed(0, -4);
+    s.run(2);
+    CHECK(e.awake);
+    float hp0 = e.hp;
+    s.g.hitGloomeel(e.head, 1.f, Element::Earth, 3.f);
+    CHECK(e.hp == hp0);
+    // An open shell gets bitten.
+    float health0 = p.health;
+    for (int i = 0; i < 400 && !e.bit; ++i) s.run(1);
+    CHECK(e.bit && e.stunT <= 0);
+    CHECK(p.health < health0);
+    s.run(120);
+    // A closed shell jars its jaw; then Shell Bash the stunned head.
+    int rounds = 0, stuns = 0;
+    while (!e.defeated && rounds < 10) {
+        ++rounds;
+        onBed(0, -4);
+        p.energy = 100;
+        for (int i = 0; i < 400 && e.stunT <= 0; ++i) s.run(1, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+        if (e.stunT <= 0) continue;
+        ++stuns;
+        Vec3 d = e.head - p.pos;
+        p.yaw = std::atan2(-d.x, -d.z);
+        for (int i = 0; i < 300 && e.stunT > 0 && !e.defeated; ++i)
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 30) < 2; });
+    }
+    std::printf("    gloomeel fell after %d rounds (%d stuns), health %.1f\n", rounds, stuns, p.health);
+    CHECK(e.defeated && sv.gloomeelDefeated);
+    CHECK(stuns >= 3);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(hs.x, hs.z + 1.f, 0);
+    s.run(5);
+    CHECK(sv.tideHeartstone);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().gloomeelDefeated);
     return ok;
 }
 

@@ -37,6 +37,7 @@ add_library(k64core STATIC
     src/game/hailmother.cpp
     src/game/wyrm.cpp
     src/game/seneschal.cpp
+    src/game/gloomeel.cpp
 )
 target_include_directories(k64core PUBLIC src)
 # Vendored single-header libraries (cgltf: MIT, stb_image: MIT/public domain). See third_party/README.md.

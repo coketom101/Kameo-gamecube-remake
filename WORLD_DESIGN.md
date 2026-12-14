@@ -8,7 +8,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Crystal Caverns | Glowing crystals, mining trench, underground lake | Magmaback (built); Burrowfang, Lumisprite (planned) | Prism Golem (built) | **First chamber playable** |
 | Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm (built) | **Playable** (0.11), boss built (0.15) |
 | Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal (built) | **Playable** (0.13), boss built (0.16) |
-| Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Tide Leviathan | **Playable** (0.14), boss planned |
+| Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Gloomeel (built) | **Playable** (0.14), boss built (0.17) |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
 | Celestial Islands | Floating islands, wind | Galecrest | Storm Roc | Planned |
 | The Dark Citadel | Final fortress | (all) | The Thornwarden | Planned |
@@ -46,7 +46,8 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - Abysshell's cage lies on the bed in the south-west; Tidefin dives to free it.
 - Three heavy **bed plates**: one in open water, one in the west hollow, one at the far end of **the Undertow**, a walled channel whose current throws swimmers and divers straight back out. Abysshell walks through it.
 - With all three plates down, the temple's **Tide Gate** sinks open on the island, and the **Tide Heartstone** waits inside (seven in all).
-- 10 motes (three on the bed, two on the island), 3 glowgrubs, 3 enemies. Boss (Tide Leviathan) still to do.
+- 10 motes (three on the bed, two on the island), 3 glowgrubs, 3 enemies.
+- **Gloomeel** (boss, 0.17, original reconstruction): a huge eel with a glowing lure that lives in a burrow on the bed in front of the island. It wakes when someone comes into the water within 12 m, coils back with its eyes flaring, then lunges up to 10 m. Its slick hide turns blows; a bite on Abysshell's closed Shell Guard jars its jaw and it lies stunned on the bed for 5 s (damage capped per stun). Three stuns beat it. Its lure-light holds a glamour over the Tide Heartstone until then.
 
 ## Clockspire Keep (implemented in 0.13, original reconstruction)
 - Reached through the hub's north-west waygate once the Ember Heartstone is home. A ruined clockwork castle under a grey, thundery sky.

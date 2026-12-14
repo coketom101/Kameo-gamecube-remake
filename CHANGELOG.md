@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0 (2026-12-14)
+- **Gloomeel** (original boss): a huge lure-lit eel that lives in a burrow on the Tidewell basin floor, in front of the temple island. It uncoils when someone comes down into the water nearby.
+  - It coils back (eyes flaring), then lunges out of its hole at swimmers and bed walkers. Its slick hide turns every blow.
+  - If it bites Abysshell while Shell Guard is held, it jars its jaw on the shell and lies stunned on the bed for a few seconds of free hits.
+  - It takes three stuns to beat. Its lure-light holds a glamour over the Tide Heartstone until it falls.
+- All seven regions now have a boss.
+- 63 headless tests.
+
 ## 0.16.0 (2026-12-14)
 - **Clockwork Seneschal** (original boss): a brass automaton that guards the Clockwork Heartstone inside the Clockspire Keep hall. It steps down from its plinth when Fenna enters.
   - It stamps out shockwave rings (watch the wind-up and jump them) and plods after intruders.

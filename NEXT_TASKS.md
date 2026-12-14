@@ -38,7 +38,7 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 21. ~~**West waygate region**~~ done in 0.9 (Frostfall Shelf, Frostmaw, Frost Heartstone).
 22. ~~Frostfall boss~~ done in 0.10 (Hailmother). Still to do: floes melting or persisting (they reset when you leave the region).
 23. ~~Pyrowing and region 5 (Molten Highlands)~~ done in 0.11. Burrowfang done in 0.12, Stormtail and region 6 (Clockspire Keep) in 0.13. Abysshell and region 7 (Tidewell Sanctum) in 0.14. All 14 creatures are in. Still to do: region 8, the final citadel, and buried switches for dig spots.
-24. ~~Molten Highlands boss (Cinder Wyrm) and a way back from the mesa~~ done in 0.15. Clockwork Seneschal (Keep boss) done in 0.16. Still to do: a Tidewell Sanctum boss (original design); and Magmaback walking on cooled lava crust.
+24. ~~Molten Highlands boss (Cinder Wyrm) and a way back from the mesa~~ done in 0.15. Clockwork Seneschal (Keep boss) done in 0.16. Gloomeel (Sanctum boss) done in 0.17; every region has a boss. Still to do: and Magmaback walking on cooled lava crust.
 
 ## Keep limited
 - No free flight: Galecrest stays at glide plus gust jump.

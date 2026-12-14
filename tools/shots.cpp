@@ -493,5 +493,28 @@ int main(int argc, char** argv) {
     g.seneschal().stunT = Seneschal::kStun;
     step(g, 20);
     shot("61_seneschal_overloaded", 640, 480, false);
+    // The Gloomeel in the drowned basin: lure-lit and lunging, then jaw-jarred on the bed.
+    g.save().sanctumPlates = 7;
+    g.save().unlocked[FORM_ABYSSHELL] = true;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_SANCTUM, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 0 0 22");
+    step(g, 5);
+    g.transformTo(FORM_ABYSSHELL);
+    g.player().pos = {2.f, g.world().terrainHeight(2.f, -5) + 0.05f, -5};
+    g.player().state = PState::Ground;
+    g.player().yaw = 0.2f;
+    g.setCameraYaw(0.2f);
+    step(g, 30);
+    g.setMode(Mode::Playing);
+    g.gloomeel().lungeCd = 100.f;
+    step(g, 260);
+    shot("62_gloomeel_lurking", 640, 480, false);
+    g.gloomeel().stunT = Gloomeel::kStun;
+    g.gloomeel().phase = 5;
+    g.gloomeel().head = g.player().pos + Vec3{-0.6f, 0.5f, -2.2f};
+    step(g, 30);
+    shot("63_gloomeel_stunned", 640, 480, false);
     return 0;
 }

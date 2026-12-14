@@ -117,6 +117,10 @@ void Game::enterRegion(int region, int arrival) {
     sene_ = Seneschal{};
     sene_.pos = {16, world_.groundHeight(16, -44, 50.f, 0.5f), -44};
     sene_.defeated = region != REGION_KEEP || save_.seneschalDefeated;
+    eel_ = Gloomeel{};
+    eel_.lair = {0, world_.terrainHeight(0, -12), -12};
+    eel_.head = eel_.lair + Vec3{0, 0.9f, 0};
+    eel_.defeated = region != REGION_SANCTUM || save_.gloomeelDefeated;
     for (Updraft& u : world_.updrafts) u.active = !u.needsBeacons || save_.highlandBeacons == 3;
     for (Box& b : world_.boxes)
         if (b.kind == BoxKind::Gate)
@@ -353,6 +357,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateHailmother(dt);
     updateWyrm(dt);
     updateSeneschal(dt);
+    updateGloomeel(dt);
     updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
@@ -433,6 +438,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
     if (dmg > 0) hitHailmother(pt, radius, el, dmg);
     if (dmg > 0) hitWyrm(pt, radius, el, dmg);
     if (dmg > 0) hitSeneschal(pt, radius, el, dmg);
+    if (dmg > 0) hitGloomeel(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -579,7 +585,8 @@ void Game::updateProjectiles(float dt) {
              hitHydra(pr.pos, pr.radius, pr.element, pr.damage) ||
              hitHailmother(pr.pos, pr.radius, pr.element, pr.damage) ||
              hitWyrm(pr.pos, pr.radius, pr.element, pr.damage) ||
-             hitSeneschal(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
+             hitSeneschal(pr.pos, pr.radius, pr.element, pr.damage) ||
+             hitGloomeel(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
             pr.life = 0;
             continue;
         }
@@ -655,6 +662,10 @@ void Game::updatePickups(float) {
     }
     if (!world_.hasHeartstone) return;
     if (region_ == REGION_SANCTUM) {
+        if (!save_.tideHeartstone && !save_.gloomeelDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
+            if (messageT_ <= 0) showMessage("A murky glamour clouds the Heartstone. Out in the basin, a lure-light keeps it there.");
+            return;
+        }
         if (!save_.tideHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
             save_.tideHeartstone = true;
             synth_.play(Sfx::Heartstone);
@@ -768,7 +779,7 @@ bool Game::saveToSlot(int slot) const {
       << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated
       << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
-    f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\nplates=" << save_.sanctumPlates
+    f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\ngloomeel=" << save_.gloomeelDefeated << "\nplates=" << save_.sanctumPlates
       << "\ntideheart=" << save_.tideHeartstone;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
@@ -823,6 +834,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "dynamos") save_.keepDynamos = std::clamp(std::stoi(v), 0, 3);
             else if (k == "gearheart") save_.gearHeartstone = v == "1";
             else if (k == "seneschal") save_.seneschalDefeated = v == "1";
+            else if (k == "gloomeel") save_.gloomeelDefeated = v == "1";
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);
             else if (k == "tideheart") save_.tideHeartstone = v == "1";
             else if (k == "dug") {

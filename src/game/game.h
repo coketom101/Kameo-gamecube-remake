@@ -160,6 +160,16 @@ struct Seneschal {
     static constexpr float kRadius = 1.4f, kStun = 5.f, kStunCap = 4.f;
 };
 
+// The Gloomeel, the Tidewell Sanctum boss (original design).
+struct Gloomeel {
+    Vec3 lair, head, from, target;
+    float yaw = 0;
+    bool awake = false, defeated = false, bit = false;
+    int phase = 0;  // 0 lurk, 1 wind-up, 2 lunge, 3 hold, 4 retract, 5 stunned
+    float phaseT = 0, lungeCd = 2.5f, hp = 12, stunT = 0, stunDamage = 0, flash = 0, hitCd = 0, animTime = 0;
+    static constexpr float kReach = 10.f, kWakeR = 12.f, kWindUp = 0.7f, kStun = 5.f, kStunCap = 4.f, kHeadR = 1.0f;
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -216,6 +226,7 @@ struct SaveData {
     int keepDynamos = 0;           // Clockspire Keep: bitmask of charged dynamos (1 lift, 2 gate)
     bool gearHeartstone = false;
     bool seneschalDefeated = false;
+    bool gloomeelDefeated = false;
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
@@ -246,6 +257,8 @@ public:
     Hailmother& hailmother() { return hail_; }
     Wyrm& wyrm() { return wyrm_; }
     Seneschal& seneschal() { return sene_; }
+    Gloomeel& gloomeel() { return eel_; }
+    bool hitGloomeel(const Vec3& pt, float radius, Element el, float dmg);
     bool hitSeneschal(const Vec3& pt, float radius, Element el, float dmg);
     Vec3 wyrmHead() const;
     bool hitWyrm(const Vec3& pt, float radius, Element el, float dmg);
@@ -307,6 +320,10 @@ private:
     void updateWyrm(float dt);
     void updateSeneschal(float dt);
     void renderSeneschal(Rasterizer& r);
+    void updateGloomeel(float dt);
+    void renderGloomeel(Rasterizer& r);
+    Vec3 gloomeelRest() const;
+    Vec3 gloomeelBody(float t) const;
     void renderWyrm(Rasterizer& r);
     void renderHailmother(Rasterizer& r);
     void freezeWaterAt(const Vec3& p);
@@ -346,6 +363,7 @@ private:
     Hailmother hail_;
     Wyrm wyrm_;
     Seneschal sene_;
+    Gloomeel eel_;
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);
