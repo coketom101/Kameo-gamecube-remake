@@ -484,6 +484,8 @@ void Game::updatePlayer(float dt, const InputState& in) {
                 ground = oldGround;
             }
             if (airborne && p_.vel.y < -8.f) synth_.play(Sfx::Land);
+            if (airborne && p_.vel.y < -6.f && !world_.inWater(p_.pos.x, p_.pos.z))  // landing dust ring
+                burst(p_.pos + Vec3{0, 0.1f, 0}, {0.78f, 0.7f, 0.58f}, 8 + int(formStats(p_.form).radius * 8), 2.5f, 0.35f, 0.45f);
             if (airborne) p_.leaping = false;
             if (airborne && p_.leapStomp) {  // Springhop's landing thump
                 p_.leapStomp = false;
@@ -1130,8 +1132,15 @@ void Game::updateCamera(float dt, const InputState& in) {
     if (p_.state == PState::Climb) camPitch_ = approach(camPitch_, 0.15f, dt);
 
     Vec3 target = p_.pos + Vec3{0, fs.height * 0.85f + 0.5f, 0};
-    camTarget_ = lerp(camTarget_, target, saturate(dt * 10));
-    float dist = camDist_ * (p_.form == FORM_STONEHORN ? 1.15f : 1.f);
+    // Look a little ahead of a moving character so the path ahead stays in frame.
+    Vec3 ahead{p_.vel.x, 0, p_.vel.z};
+    float aheadLen = lenXZ(ahead);
+    if (aheadLen > 0.5f) target += ahead * (std::min(aheadLen * 0.16f, 1.4f) / aheadLen);
+    // With a lock-on, frame the target too: aim part-way toward it.
+    if (lockTarget_ >= 0) target = lerp(target, enemies_[lockTarget_].pos + Vec3{0, 0.8f, 0}, 0.3f);
+    camTarget_ = lerp(camTarget_, target, saturate(dt * 8));
+    // Bigger forms pull the camera back so the whole body stays in shot.
+    float dist = camDist_ * clampf(0.82f + fs.height * 0.16f, 1.f, 1.35f);
     Vec3 off{std::sin(camYaw_) * std::cos(camPitch_), std::sin(camPitch_), std::cos(camYaw_) * std::cos(camPitch_)};
     float safe = world_.cameraRay(camTarget_, off, dist);
     Vec3 want = camTarget_ + off * safe;

@@ -88,8 +88,19 @@ void Rasterizer::draw(const Mesh& mesh, const DrawParams& p) {
         Vec3 col = v.c;
         if (p.dynamicLight) {
             Vec3 n = normalize(p.model.transformDir(v.n));
-            float d = std::max(0.f, dot(n, sunDir));
-            col = col * (ambient + sunColor * d);
+            float d = std::max(0.f, (dot(n, sunDir) + lightWrap) / (1.f + lightWrap));
+            if (rimStrength > 0) {
+                Vec3 amb = ambient * (0.82f + 0.18f * n.y);  // brighter from the sky, darker from the ground
+                Vec3 base = col;
+                col = col * (amb + sunColor * d);
+                Vec3 wp = p.model.transformPoint(v.p);
+                float facing = std::max(0.f, dot(n, normalize(eye - wp)));
+                float rim = 1.f - facing;
+                rim = rim * rim * rim * rimStrength;
+                col += (rimColor * 0.55f + base * 0.45f) * rim;
+            } else {
+                col = col * (ambient + sunColor * d);
+            }
         }
         col = col * p.tint;
         o.r = col.x; o.g = col.y; o.b = col.z;

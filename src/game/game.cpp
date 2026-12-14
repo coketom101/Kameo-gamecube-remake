@@ -384,6 +384,10 @@ void Game::update(float dt, const InputState& in) {
                 if (companions_.empty()) showMessage("No companions yet. Capture a weakened creature with the Spirit Lantern.", 3.f);
                 else setCompanionOrder(CompanionOrder((order_ + 1) % ORDER_COUNT));
             }
+            if (hitStop_ > 0) {  // a landed hit freezes the action for a few frames
+                hitStop_ -= dt;
+                break;
+            }
             updatePlaying(dt, in);
             break;
     }
@@ -401,6 +405,8 @@ void Game::updatePlaying(float dt, const InputState& in) {
             stepT_ = 0.42f;
             bool heavy = p_.form == FORM_STONEHORN || p_.form == FORM_MAGMABACK || p_.form == FORM_ABYSSHELL || p_.form == FORM_FROSTMAW;
             synth_.play(heavy ? Sfx::StepHeavy : Sfx::Step);
+            if ((heavy || lenXZ(p_.vel) > 6.f) && !world_.inWater(p_.pos.x, p_.pos.z))  // kicked-up dust
+                burst(p_.pos + Vec3{0, 0.08f, 0}, {0.78f, 0.7f, 0.58f}, heavy ? 4 : 2, 1.2f, heavy ? 0.3f : 0.2f, 0.35f);
         }
     } else {
         stepT_ = 0.05f;
@@ -501,6 +507,8 @@ void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
     e.vel.y = 5.f;
     synth_.play(Sfx::Hit);
     burst(e.pos + Vec3{0, 0.8f, 0}, mul > 1 ? Vec3{1, 0.5f, 0.1f} : Vec3{1, 1, 0.7f}, mul > 1 ? 14 : 6, 4.f, 0.35f, 0.4f);
+    burst(e.pos + Vec3{0, 0.8f, 0}, {1, 1, 1}, 3, 1.5f, 0.6f, 0.12f);  // white impact flash
+    if (settings_.hitStop) hitStop_ = std::max(hitStop_, e.hp <= 0 ? 0.09f : mul > 1 ? 0.07f : 0.045f);
     if (mul > 1) showMessage("Super effective!", 1.0f);
     if (mul < 1) showMessage("The bramble soaks it up... try another element.", 2.f);
     if (e.hp <= 0) {

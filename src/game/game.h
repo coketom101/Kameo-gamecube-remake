@@ -527,6 +527,7 @@ private:
     int lockTarget_ = -1;
     float strafeR_ = 0;  // orbit radius held while circle-strafing a locked target
     float shake_ = 0;
+    float hitStop_ = 0;  // brief freeze on a landed hit (game feel)
     float idleCamT_ = 0;
     bool quit_ = false;
     std::string consoleLine_;

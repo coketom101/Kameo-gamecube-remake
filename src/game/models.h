@@ -3,6 +3,7 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "render/raster.h"
@@ -30,6 +31,7 @@ struct AnimState {
     int stage = 0;        // evolution stage 0..2
     float flash = 0;      // hurt / transform flash 0..1
     float alpha = 1;      // < 1 draws the model see-through (morph shell)
+    const void* owner = nullptr;  // set for long-lived characters: imported models cross-fade between clips
 };
 
 struct Part {
@@ -60,6 +62,15 @@ private:
     Model models_[MDL_COUNT];
     std::shared_ptr<ImportedModel> overrides_[MDL_COUNT];
     void drawImported(Rasterizer& r, ModelId id, const Mat4& root, const AnimState& a, const Vec3& tint) const;
+    struct BlendTrack {
+        ModelId model = MDL_COUNT;
+        int clip = -1, fromClip = -1;
+        float lastT = 0, fromT = 0, switchAt = -1e9f, lastSeen = 0;
+    };
+    mutable std::unordered_map<const void*, BlendTrack> tracks_;
+
+public:
+    static constexpr float kBlendTime = 0.12f;  // seconds to cross-fade between clips
 };
 
 }  // namespace k64

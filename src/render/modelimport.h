@@ -85,10 +85,18 @@ public:
     int findClip(const std::string& name) const;  // case-insensitive, -1 if missing
     // Global node matrices for clip `clip` at time `t` (looped). clip < 0 = bind pose.
     void pose(int clip, float t, std::vector<Mat4>& nodeGlobal) const;
+    // Local node transforms for a clip (clip < 0 = bind pose).
+    void sampleLocal(int clip, float t, std::vector<Vec3>& T, std::vector<Quat>& R, std::vector<Vec3>& S) const;
+    void composeGlobal(const std::vector<Vec3>& T, const std::vector<Quat>& R, const std::vector<Vec3>& S,
+                       std::vector<Mat4>& nodeGlobal) const;
     // Skin/transform every primitive into model space (rootFix applied).
     void buildMeshes(const std::vector<Mat4>& nodeGlobal, int stage, std::vector<Mesh>& out) const;
     // Pose, skin and draw. `base` supplies tint/lighting flags; model/texture/blend are set per primitive.
     void draw(Rasterizer& r, const Mat4& root, int clip, float t, int stage, const DrawParams& base) const;
+    // Cross-fade: pose `fromClip` at `fromT` blended into `clip` at `t` with weight w (0 = all from, 1 = all to).
+    void poseBlend(int fromClip, float fromT, int clip, float t, float w, std::vector<Mat4>& nodeGlobal) const;
+    void drawBlend(Rasterizer& r, const Mat4& root, int fromClip, float fromT, int clip, float t, float w, int stage,
+                   const DrawParams& base) const;
 };
 
 // Loads .gltf, .glb or .obj by extension. On failure returns false and fills `err`.

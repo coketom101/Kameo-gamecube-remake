@@ -110,6 +110,8 @@ void Game::render(Rasterizer& r) {
     }
     r.eye = eye;
     r.view = Mat4::lookAt(eye, target, {0, 1, 0});
+    r.lightWrap = retro ? 0.f : 0.35f;  // N64 Retro keeps plain Lambert lighting
+    r.rimStrength = retro ? 0.f : 0.5f;
     bool underwater = world_.inWater(eye.x, eye.z) && eye.y < world_.waterLevel();
     float fogScale = retro ? 0.65f : 1.f;  // N64 Retro keeps its shorter draw distance
     r.fogColor = underwater ? Vec3{0.15f, 0.35f, 0.55f} : world_.horizon;
@@ -244,7 +246,14 @@ void Game::render(Rasterizer& r) {
             a.specialT = p_.specialT;
             a.flash = p_.transformFlash;
             a.stage = p_.form == FORM_HEROINE ? 0 : save_.progress[p_.form].stage();
+            a.owner = &p_;
             Mat4 root = Mat4::translate(p_.pos) * Mat4::rotateY(p_.yaw);
+            if (p_.transformFlash > 0 && !retro) {  // the new body pops in: starts small, overshoots, settles
+                float k = p_.transformFlash;
+                float sxz = 1.f - 0.3f * k * k + 0.14f * std::sin(k * kPi);
+                float sy = 1.f - 0.4f * k * k + 0.2f * std::sin(k * kPi);
+                root = root * Mat4::scale({sxz, sy, sxz});
+            }
             if (p_.state == PState::Dodge) root = root * Mat4::translate({0, 0.5f, 0}) * Mat4::rotateX(-p_.stateT / 0.38f * 2 * kPi) * Mat4::translate({0, -0.5f, 0});
             if (p_.form != FORM_HEROINE && settings_.ghostShell) {
                 // Morph shell: Fenna rides inside, curled up and glowing faintly, and the creature

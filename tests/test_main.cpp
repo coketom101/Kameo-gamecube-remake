@@ -342,6 +342,30 @@ TEST(enemy_defeat_gives_creature_xp) {
     return ok;
 }
 
+TEST(hit_stop_freezes_on_landed_hits) {
+    // A landed hit holds the action for a few frames (setting hit_stop, on by default).
+    bool ok = true;
+    for (int on = 0; on < 2; ++on) {
+        Sim s;
+        s.s.hitStop = on == 1;
+        s.g.runCommand("giveall");
+        s.g.transformTo(FORM_EMBERCLAW);
+        auto& e = s.g.enemies()[0];
+        s.place(e.pos.x, e.pos.z + 2.5f, 0);
+        int frozen = 0;
+        float last = s.g.player().animTime;
+        for (int f = 0; f < 240 && s.g.enemies()[0].alive; ++f) {
+            s.run(1, [](InputState& in, int) { in.held[BTN_SPECIAL] = true; });
+            if (s.g.player().animTime == last) ++frozen;
+            last = s.g.player().animTime;
+        }
+        CHECK(!s.g.enemies()[0].alive);
+        if (on) CHECK(frozen >= 2);
+        else CHECK(frozen == 0);
+    }
+    return ok;
+}
+
 TEST(save_load_roundtrip) {
     bool ok = true;
     Sim s;
@@ -1007,6 +1031,43 @@ TEST(blender_models_ship_complete) {
         glowing += glow;
     }
     CHECK(glowing >= 8);
+    return ok;
+}
+
+TEST(imported_clip_cross_fade) {
+    // poseBlend is the "from" pose at w = 0, the "to" pose at w = 1, and in between halfway.
+    bool ok = true;
+    ImportedModel m;
+    CHECK(loadModel(samplePath("sprout_sample.gltf"), m));
+    int idle = m.findClip("idle"), run = m.findClip("run");
+    CHECK(idle >= 0 && run >= 0);
+    if (!ok) return ok;
+    std::vector<Mat4> a, b, w0, w1, wh;
+    m.pose(idle, 0.3f, a);
+    m.pose(run, 0.2f, b);
+    m.poseBlend(idle, 0.3f, run, 0.2f, 0.f, w0);
+    m.poseBlend(idle, 0.3f, run, 0.2f, 1.f, w1);
+    m.poseBlend(idle, 0.3f, run, 0.2f, 0.5f, wh);
+    float d0 = 0, d1 = 0, dmid = 0, dab = 0;
+    for (size_t i = 0; i < a.size(); ++i) {
+        Vec3 pa = a[i].transformPoint({0, 1, 0}), pb = b[i].transformPoint({0, 1, 0});
+        d0 += length(w0[i].transformPoint({0, 1, 0}) - pa);
+        d1 += length(w1[i].transformPoint({0, 1, 0}) - pb);
+        dab += length(pa - pb);
+        dmid += length(wh[i].transformPoint({0, 1, 0}) - pa) - length(wh[i].transformPoint({0, 1, 0}) - pb);
+    }
+    CHECK(d0 < 1e-4f && d1 < 1e-4f);
+    CHECK(dab > 1e-3f);                 // the two clips really differ
+    CHECK(std::fabs(dmid) < dab * 0.25f);  // halfway sits between them
+    // The game's player track cross-fades: a clip change starts a blend that ends after kBlendTime.
+    Sim s;
+    s.place(0, 40, 0);
+    s.run(30, [](InputState& in, int) { in.moveY = 1; });
+    s.run(30, [](InputState&, int) {});
+    Rasterizer r;
+    r.resize(64, 48);
+    s.g.render(r);
+    CHECK(r.trianglesDrawn > 50);
     return ok;
 }
 

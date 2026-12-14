@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.25.0 (2026-12-14)
+- **Character lighting, GameCube-era style** (GameCube and Enhanced modes; N64 Retro keeps plain lighting): the sun wraps softly round the dark side, ambient light is brighter from the sky than from the ground, and a soft rim light outlines characters against the scene.
+- **Animation cross-fades**: imported models blend between clips over 0.12 s (walk to run, run to jump, landing, attacks) instead of snapping. Used for the player's model.
+- **Hit-stop**: a landed hit freezes the action for 3 to 5 frames (longer for a super-effective hit or a defeat), with a white impact flash. `hit_stop=0` in settings.ini turns it off.
+- **Dust**: a ring of dust on hard landings, and kicked-up dust from heavy footsteps and fast runs.
+- **Camera**: looks a little ahead of a moving character, frames a locked-on enemy as well as the player, and pulls back for bigger forms (Magmaback, Abysshell, Stonehorn).
+- **Transformation pop**: the new body starts small, overshoots and settles over a third of a second.
+- 79 headless tests (new: clip cross-fade maths, hit-stop on and off).
+
 ## 0.24.0 (2026-12-14)
 - **Blender models for Fenna and all 14 creatures** (original reconstruction; same original designs as before, with more detail):
   - built by Python scripts that drive Blender (`tools/blender/build.py all`); each writes `assets/models/<name>.glb`, which the game loads, and an editable `art/blender/<name>.blend`

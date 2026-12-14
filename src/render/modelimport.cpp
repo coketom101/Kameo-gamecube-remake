@@ -488,31 +488,35 @@ int ImportedModel::findClip(const std::string& name) const {
     return -1;
 }
 
-void ImportedModel::pose(int clip, float t, std::vector<Mat4>& g) const {
-    std::vector<Vec3> T(nodes.size()), S(nodes.size());
-    std::vector<Quat> R(nodes.size());
+void ImportedModel::sampleLocal(int clip, float t, std::vector<Vec3>& T, std::vector<Quat>& R, std::vector<Vec3>& S) const {
+    T.resize(nodes.size());
+    R.resize(nodes.size());
+    S.resize(nodes.size());
     for (size_t i = 0; i < nodes.size(); ++i) { T[i] = nodes[i].t; R[i] = nodes[i].r; S[i] = nodes[i].s; }
-    if (clip >= 0 && clip < int(clips.size())) {
-        const AnimClip& c = clips[clip];
-        if (c.duration > 0) t = std::fmod(std::max(0.f, t), c.duration);
-        for (const AnimChannel& ch : c.channels) {
-            if (ch.node < 0 || ch.node >= int(nodes.size()) || ch.times.empty()) continue;
-            int comps = ch.path == 1 ? 4 : 3;
-            size_t k = 0;
-            while (k + 1 < ch.times.size() && ch.times[k + 1] <= t) ++k;
-            size_t k2 = std::min(k + 1, ch.times.size() - 1);
-            float span = ch.times[k2] - ch.times[k];
-            float a = (ch.step || span <= 0 || t <= ch.times[k]) ? 0.f : std::min(1.f, (t - ch.times[k]) / span);
-            const float* v0 = &ch.values[k * comps];
-            const float* v1 = &ch.values[k2 * comps];
-            if (ch.path == 1) {
-                R[ch.node] = slerp(Quat{v0[0], v0[1], v0[2], v0[3]}, Quat{v1[0], v1[1], v1[2], v1[3]}, a);
-            } else {
-                Vec3 x{v0[0] + (v1[0] - v0[0]) * a, v0[1] + (v1[1] - v0[1]) * a, v0[2] + (v1[2] - v0[2]) * a};
-                (ch.path == 0 ? T : S)[ch.node] = x;
-            }
+    if (clip < 0 || clip >= int(clips.size())) return;
+    const AnimClip& c = clips[clip];
+    if (c.duration > 0) t = std::fmod(std::max(0.f, t), c.duration);
+    for (const AnimChannel& ch : c.channels) {
+        if (ch.node < 0 || ch.node >= int(nodes.size()) || ch.times.empty()) continue;
+        int comps = ch.path == 1 ? 4 : 3;
+        size_t k = 0;
+        while (k + 1 < ch.times.size() && ch.times[k + 1] <= t) ++k;
+        size_t k2 = std::min(k + 1, ch.times.size() - 1);
+        float span = ch.times[k2] - ch.times[k];
+        float a = (ch.step || span <= 0 || t <= ch.times[k]) ? 0.f : std::min(1.f, (t - ch.times[k]) / span);
+        const float* v0 = &ch.values[k * comps];
+        const float* v1 = &ch.values[k2 * comps];
+        if (ch.path == 1) {
+            R[ch.node] = slerp(Quat{v0[0], v0[1], v0[2], v0[3]}, Quat{v1[0], v1[1], v1[2], v1[3]}, a);
+        } else {
+            Vec3 x{v0[0] + (v1[0] - v0[0]) * a, v0[1] + (v1[1] - v0[1]) * a, v0[2] + (v1[2] - v0[2]) * a};
+            (ch.path == 0 ? T : S)[ch.node] = x;
         }
     }
+}
+
+void ImportedModel::composeGlobal(const std::vector<Vec3>& T, const std::vector<Quat>& R, const std::vector<Vec3>& S,
+                                  std::vector<Mat4>& g) const {
     g.assign(nodes.size(), Mat4::identity());
     // parents always precede children in our traversal: resolve recursively with memo
     std::vector<char> done(nodes.size(), 0);
@@ -526,6 +530,27 @@ void ImportedModel::pose(int clip, float t, std::vector<Mat4>& g) const {
             done[n] = 1;
         }
     }
+}
+
+void ImportedModel::pose(int clip, float t, std::vector<Mat4>& g) const {
+    static thread_local std::vector<Vec3> T, S;
+    static thread_local std::vector<Quat> R;
+    sampleLocal(clip, t, T, R, S);
+    composeGlobal(T, R, S, g);
+}
+
+void ImportedModel::poseBlend(int fromClip, float fromT, int clip, float t, float w, std::vector<Mat4>& g) const {
+    static thread_local std::vector<Vec3> T0, S0, T1, S1;
+    static thread_local std::vector<Quat> R0, R1;
+    sampleLocal(fromClip, fromT, T0, R0, S0);
+    sampleLocal(clip, t, T1, R1, S1);
+    w = std::clamp(w, 0.f, 1.f);
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        T1[i] = T0[i] + (T1[i] - T0[i]) * w;
+        S1[i] = S0[i] + (S1[i] - S0[i]) * w;
+        R1[i] = slerp(R0[i], R1[i], w);
+    }
+    composeGlobal(T1, R1, S1, g);
 }
 
 void ImportedModel::buildMeshes(const std::vector<Mat4>& g, int stage, std::vector<Mesh>& out) const {
@@ -567,9 +592,15 @@ void ImportedModel::buildMeshes(const std::vector<Mat4>& g, int stage, std::vect
 }
 
 void ImportedModel::draw(Rasterizer& r, const Mat4& root, int clip, float t, int stage, const DrawParams& base) const {
+    drawBlend(r, root, -1, 0.f, clip, t, 1.f, stage, base);
+}
+
+void ImportedModel::drawBlend(Rasterizer& r, const Mat4& root, int fromClip, float fromT, int clip, float t, float w, int stage,
+                              const DrawParams& base) const {
     static thread_local std::vector<Mat4> g;
     static thread_local std::vector<Mesh> meshes;
-    pose(clip, t, g);
+    if (w >= 1.f) pose(clip, t, g);
+    else poseBlend(fromClip, fromT, clip, t, w, g);
     buildMeshes(g, stage, meshes);
     for (size_t i = 0; i < prims.size(); ++i) {
         if (meshes[i].idx.empty()) continue;

@@ -59,8 +59,8 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 - Still to do:
   - ~~the same model pass for the other 12 creatures~~ done in 0.24 as Blender-scripted models (`tools/blender`)
   - Blender models for the bosses, villagers and props (bramble, cage, mote, heartstone)
-  - visual polish: rim light on characters, better terrain textures, hit sparks and dust, animation blending between clips
-  - game feel: hit-stop, knockback, attack combos, camera framing, faster transformation
+  - ~~visual polish: rim light, hit sparks and dust, animation blending~~ done in 0.25; still open: better terrain textures, cross-fades for enemies and companions
+  - ~~game feel: hit-stop, camera framing, transformation pop~~ done in 0.25; still open: attack combos (a 3-hit string per form), knockback on bosses
   - human play-testing on Windows for feel and balance
 
 ## Phase 8 status after 0.22

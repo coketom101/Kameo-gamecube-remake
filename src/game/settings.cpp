@@ -58,6 +58,7 @@ bool Settings::load(const std::string& path) {
             else if (k == "invert_y") invertY = b();
             else if (k == "auto_camera") autoCamera = b();
             else if (k == "screen_shake") screenShake = b();
+            else if (k == "hit_stop") hitStop = b();
             else if (k == "boss_intros") bossIntros = b();
             else if (k == "ghost_shell") ghostShell = b();
             else if (k == "large_text") largeText = b();
@@ -90,7 +91,7 @@ bool Settings::save(const std::string& path) const {
       << "\nmusic_volume=" << musicVolume << "\nsfx_volume=" << sfxVolume << "\n[controls]\nmouse_sensitivity="
       << mouseSensitivity << "\nstick_sensitivity=" << stickSensitivity << "\ninvert_y=" << invertY
       << "\nauto_camera=" << autoCamera << "\ndifficulty=" << difficulty << "\nhold_to_glide=" << holdToGlide << "\ntutorial_hints=" << tutorialHints
-      << "\n[accessibility]\nscreen_shake=" << screenShake << "\nlarge_text=" << largeText
+      << "\n[accessibility]\nscreen_shake=" << screenShake << "\nhit_stop=" << hitStop << "\nlarge_text=" << largeText
       << "\nhigh_contrast_hud=" << highContrastHud << "\nboss_intros=" << bossIntros << "\nghost_shell=" << ghostShell << "\ngame_speed=" << gameSpeed << "\n[keys]\n";
     for (auto& [k, v] : keys) f << "key." << k << "=" << v << "\n";
     f << "[gamepad]\n";

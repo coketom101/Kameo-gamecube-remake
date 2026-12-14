@@ -75,6 +75,11 @@ public:
     Vec3 sunDir = normalize(Vec3{0.4f, 0.8f, 0.3f});
     Vec3 sunColor{0.85f, 0.8f, 0.7f};
     Vec3 ambient{0.45f, 0.45f, 0.55f};
+    // Character lighting (dynamicLight draws). GameCube-era style: wrapped sun, sky/ground
+    // ambient and a soft rim light that outlines characters against the scene. 0 = plain Lambert.
+    float lightWrap = 0;    // 0..1: how far the sun wraps round the dark side
+    float rimStrength = 0;  // 0..1
+    Vec3 rimColor{0.95f, 0.95f, 1.0f};
     TexFilter filter = TexFilter::ThreePoint;
 
     void clearSky(const Vec3& top, const Vec3& horizon, const Vec3& below);

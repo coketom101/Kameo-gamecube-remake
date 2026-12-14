@@ -28,6 +28,7 @@ struct Settings {
     bool invertY = false;
     bool autoCamera = true;
     bool screenShake = true;
+    bool hitStop = true;  // freeze a few frames when an attack lands
     bool bossIntros = true;     // face-off intro before boss fights
     bool ghostShell = true;     // creature forms drawn see-through with Fenna inside
     bool largeText = false;

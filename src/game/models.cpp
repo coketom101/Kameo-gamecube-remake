@@ -866,6 +866,23 @@ void ModelBank::drawImported(Rasterizer& r, ModelId id, const Mat4& root, const 
     dp.dynamicLight = true;
     dp.tint = a.flash > 0 ? lerp(tint, Vec3{3, 3, 3}, a.flash) : tint;
     dp.alpha = a.alpha;
+    if (a.owner) {  // cross-fade when the clip changes (track time on the owner's own clock)
+        BlendTrack& tr = tracks_[a.owner];
+        if (tr.model != id || a.time < tr.lastSeen) tr = BlendTrack{id, clip, -1, t, 0, -1e9f, a.time};
+        if (clip != tr.clip) {
+            tr.fromClip = tr.clip;
+            tr.fromT = tr.lastT;
+            tr.clip = clip;
+            tr.switchAt = a.time;
+        }
+        tr.lastT = t;
+        tr.lastSeen = a.time;
+        float w = (a.time - tr.switchAt) / kBlendTime;
+        if (tr.fromClip != clip && w < 1.f) {
+            m.drawBlend(r, root * Mat4::scale({s, s, s}), tr.fromClip, tr.fromT, clip, t, w, a.stage, dp);
+            return;
+        }
+    }
     m.draw(r, root * Mat4::scale({s, s, s}), clip, t, a.stage, dp);
 }
 
