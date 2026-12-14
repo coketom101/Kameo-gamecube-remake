@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.12._
+_Updated 2026-12-14. Prototype 0.13._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 57/57 passing on Linux.
+Verified by `k64_tests`, 59/59 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -65,6 +65,14 @@ Verified by `k64_tests`, 57/57 passing on Linux.
   - in Frostfall, Fenna can't swim the lake and is sent back with a "too cold" message
   - Frostmaw breathes a walkway of floes from the shore to the island
   - Fenna walks it and collects the Frost Heartstone, which makes four
+- **0.13 additions (tested):**
+  - the hub's north-west gate stays shut until the Ember Heartstone is home
+  - Stormtail's cage is inside the Old Stable stockade; Fenna can't climb the rampart
+  - Stormtail perches on rods 1 to 4 in turn and charges the Lift Dynamo; the gate stays shut with one dynamo
+  - the Gear Lift rises above 9 m and carries Fenna up, and she steps off onto the rampart
+  - Stormtail bolts up the spire rods, charges the Gate Dynamo (gate opens) and hops onto the spire top
+  - Fenna walks into the hall for the Clockwork Heartstone (six in all); dynamos, gate and Heartstone survive save and load
+- Screenshots reviewed (0.13): keep courtyard with rods and rampart, Stormtail mid Bolt Dash, the spire and open hall.
 - **0.12 additions (tested):** Fenna is stopped by the Ash Hollow stockade; Burrowfang burrows, can't transform or surface under the stakes, tunnels inside, pops up on the dig spot (glowgrub +1), collects the mote, tunnels back out; dug spots survive save and load.
 - Screenshots reviewed (0.12): Burrowfang at the stockade, the burrow mound tunnelling toward it.
 - **0.11 additions (tested):**

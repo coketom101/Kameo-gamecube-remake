@@ -31,6 +31,8 @@ const FormStats& formStats(Form f) {
          "Fire Dart", "Ember Dive"},
         {"Burrowfang", Element::Earth, 3.4f, 6.5f, 30.f, 8.0f, 30.f, 0.6f, 1.0f, false, false, false, false, 0.f,
          "Claw Rake", "Burrow"},
+        {"Stormtail", Element::Storm, 4.2f, 10.0f, 45.f, 10.5f, 30.f, 0.45f, 0.9f, false, false, false, false, 0.f,
+         "Spark Snap", "Bolt Dash"},
     };
     return kStats[f];
 }
@@ -82,7 +84,7 @@ const std::array<RosterEntry, 14>& roster() {
         {"Clingtail", Element::Earth, "Nimble climber, tongue snap", "Scales mossy walls", "Reaches high alcoves, snatches items",
          {"Stickling", "Clingtail", "Cragclinger"}, true},
         {"Stormtail", Element::Storm, "Lightning dasher", "Chain-dash between rods", "Powers machinery",
-         {"Zapkit", "Stormtail", "Tempesttail"}, false},
+         {"Zapkit", "Stormtail", "Tempesttail"}, true},
         {"Springhop", Element::Storm, "Bouncy striker, landing thump", "Coiled super-leap", "Reaches high perches",
          {"Hopling", "Springhop", "Thunderhop"}, true},
         {"Galecrest", Element::Air, "Wind manipulator", "Long glide, gust jump", "Turns windmills, clears fog",

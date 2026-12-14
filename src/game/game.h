@@ -42,6 +42,9 @@ struct Player {
     int flaps = 0;           // Pyrowing: wing beats used since leaving the ground
     bool emberDive = false;  // Pyrowing: diving head first; bursts into flame on landing
     bool burrowed = false;   // Burrowfang: tunnelling underground
+    int perchRod = -1;       // Stormtail: perched on this lightning rod
+    int dashRod = -1;        // Stormtail: bolting toward this rod
+    float dashT = -1;        // Stormtail: time left in a plain Bolt Dash
 };
 
 struct Enemy {
@@ -190,7 +193,9 @@ struct SaveData {
     bool hailDefeated = false;
     int highlandBeacons = 0;       // bitmask of lit beacon braziers in the Molten Highlands (3 = both)
     bool emberHeartstone = false;
-    std::array<int, REGION_COUNT> dug{};  // per region: bitmask of dig spots already dug up
+    std::array<int, REGION_COUNT> dug{};
+    int keepDynamos = 0;           // Clockspire Keep: bitmask of charged dynamos (1 lift, 2 gate)
+    bool gearHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -282,6 +287,11 @@ private:
     int maxFlaps() const;
     bool digNear(const Vec3& at);  // Burrowfang digs up a nearby mound; true if it found one
     void surface();               // Burrowfang pops back out of the ground
+    int boltTarget() const;       // Stormtail: the rod a Bolt Dash would snap to, or -1
+    void chargeDynamo(int bit);
+    void updateKeep(float dt);
+    float liftT_ = 0, liftWait_ = 0;
+    int liftDir_ = 1;
     bool& wallFlag(int region) {
         return region == REGION_CAVERNS ? save_.cavernWall : region == REGION_RUINS ? save_.ruinsWall : save_.wallBroken;
     }

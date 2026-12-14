@@ -396,5 +396,50 @@ int main(int argc, char** argv) {
         g.update(1.f / 60.f, in);
     }
     shot("51_burrowfang_tunnelling", 640, 480, false);
+    // Clockspire Keep: the courtyard and rods, Stormtail bolting up them, the spire and open hall.
+    g.save().emberHeartstone = true;
+    g.save().unlocked[FORM_STORMTAIL] = true;
+    {
+        InputState in;
+        in.held[BTN_SPECIAL] = in.pressed[BTN_SPECIAL] = true;
+        g.update(1.f / 60.f, in);  // surface first
+    }
+    step(g, 30);
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_KEEP, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 3 0 10");
+    g.player().yaw = 0.1f;
+    g.setCameraYaw(0.1f);
+    step(g, 230);
+    shot("52_keep_courtyard_rods", 640, 480, false);
+    g.transformTo(FORM_STORMTAIL);
+    g.runCommand("tp 0 0 0");
+    g.player().yaw = 0;
+    g.setCameraYaw(0.6f);
+    step(g, 20);
+    for (int k = 0; k < 2; ++k) {
+        InputState in;
+        in.held[BTN_SPECIAL] = in.pressed[BTN_SPECIAL] = true;
+        g.update(1.f / 60.f, in);
+        step(g, 40);
+    }
+    {
+        InputState in;
+        in.held[BTN_SPECIAL] = in.pressed[BTN_SPECIAL] = true;
+        g.update(1.f / 60.f, in);
+        step(g, 4);
+    }
+    shot("53_stormtail_bolt_dash", 640, 480, false);
+    step(g, 40);  // let the dash land on its rod before changing form
+    g.save().keepDynamos = 3;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_KEEP, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 6 9 -24");
+    g.player().yaw = -0.5f;
+    g.setCameraYaw(-0.5f);
+    step(g, 230);
+    shot("54_keep_spire_and_hall", 640, 480, false);
     return 0;
 }

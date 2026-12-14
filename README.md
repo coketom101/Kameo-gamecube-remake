@@ -34,7 +34,7 @@ See PROJECT_STATUS.md for the full status.
 | Transformation wheel (hold, point, release) | Q | RB |
 | Quick-swap form slots | Z / X / C | D-pad left / Y / D-pad right |
 | Companion order (Follow, Attack, Hold) | V | Back |
-| Direct transform | 1 Fenna, 2 Stonehorn, 3 Emberclaw, 4 Tidefin, 5 Thornroot, 6 Galecrest, 7 Magmaback, 8 Clingtail, 9 Springhop, 0 Lumisprite, - Frostmaw, = Pyrowing, [ Burrowfang | |
+| Direct transform | 1 Fenna, 2 Stonehorn, 3 Emberclaw, 4 Tidefin, 5 Thornroot, 6 Galecrest, 7 Magmaback, 8 Clingtail, 9 Springhop, 0 Lumisprite, - Frostmaw, = Pyrowing, [ Burrowfang, ] Stormtail | |
 | Pause | Esc | Start |
 | Presentation / CRT / dither / filter | F2 / F3 / F4 / F5 | |
 | Fullscreen / screenshot / console | F11 / F12 / F1 or ` | |

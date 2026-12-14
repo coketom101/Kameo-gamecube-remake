@@ -37,6 +37,9 @@ bool Game::transformTo(Form f) {
         showMessage("Surface first (press K).");
         return false;
     }
+    if (p_.dashRod >= 0) return false;
+    p_.perchRod = -1;
+    p_.dashT = -1;
     // Make sure the larger body fits here.
     Vec3 test = p_.pos;
     world_.resolveCylinder(test, to.radius, to.height);
@@ -65,6 +68,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_FROSTMAW ? Vec3{0.75f, 0.9f, 1.0f}
              : f == FORM_PYROWING ? Vec3{1.0f, 0.55f, 0.15f}
              : f == FORM_BURROWFANG ? Vec3{0.75f, 0.6f, 0.35f}
+             : f == FORM_STORMTAIL ? Vec3{0.5f, 0.85f, 1.0f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -166,6 +170,48 @@ void Game::updatePlayer(float dt, const InputState& in) {
         synth_.play(Sfx::Jump);
     }
 
+    // Stormtail: bolting along a line of lightning to a rod, or perched on a rod's tip.
+    if (p_.dashRod >= 0) {
+        Vec3 goal = world_.rods[p_.dashRod].tip - Vec3{0, 0.35f, 0};
+        Vec3 d = goal - p_.pos;
+        float l = length(d), stepLen = 32.f * dt;
+        if (lenXZ(d) > 0.1f) p_.yaw = yawOf(Vec3{d.x, 0, d.z});
+        burst(p_.pos + Vec3{0, 0.4f, 0}, {0.6f, 0.9f, 1.0f}, 2, 1.5f, 0.2f, 0.25f);
+        if (l <= stepLen) {
+            p_.pos = goal;
+            p_.vel = {0, 0, 0};
+            p_.perchRod = p_.dashRod;
+            p_.dashRod = -1;
+            setState(PState::Air);
+            synth_.play(Sfx::Bolt);
+            burst(world_.rods[p_.perchRod].tip, {0.6f, 0.9f, 1.0f}, 16, 4.f, 0.3f, 0.4f);
+            if (world_.rods[p_.perchRod].dynamo >= 0) chargeDynamo(world_.rods[p_.perchRod].dynamo);
+        } else {
+            p_.vel = d / l * 32.f;
+            p_.pos += d / l * stepLen;
+        }
+        p_.speed01 = 1.f;
+        p_.onGround = false;
+        return;
+    }
+    if (p_.perchRod >= 0) {
+        p_.pos = world_.rods[p_.perchRod].tip - Vec3{0, 0.35f, 0};
+        p_.vel = {0, 0, 0};
+        p_.onGround = false;
+        faceWish(6.f);
+        if (in.pressed[BTN_JUMP]) {  // let go: a little hop off the rod
+            p_.perchRod = -1;
+            p_.vel = forwardOf(p_.yaw) * 3.f;
+            p_.vel.y = 6.f;
+            setState(PState::Air);
+            synth_.play(Sfx::Jump);
+        } else {
+            setState(PState::Air);
+            p_.speed01 = 0;
+            return;
+        }
+    }
+
     const float wl = world_.waterLevel();
     int groundBox = -1;
     float ground = world_.groundHeight(p_.pos.x, p_.pos.z, p_.pos.y, fs.radius, 0.55f, &groundBox);
@@ -176,6 +222,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
         case PState::Ground: {
             p_.gustUsed = false;
             p_.flaps = 0;
+            p_.dashT = -1;
             steerHorizontal(fs.accel, targetSpeed);
             faceWish(12.f);
             p_.vel.y = 0;
@@ -189,6 +236,13 @@ void Game::updatePlayer(float dt, const InputState& in) {
         }
         case PState::Air:
         case PState::Glide: {
+            if (p_.dashT > 0) {  // Stormtail's plain Bolt Dash: a straight, gravity-free streak
+                p_.dashT -= dt;
+                if (int(p_.dashT * 20) != int((p_.dashT + dt) * 20))
+                    hitWorldAt(p_.pos + Vec3{0, 0.5f, 0}, 1.1f, Element::Storm, 1.2f * stageMul(save_, FORM_STORMTAIL, 0.25f));
+                burst(p_.pos + Vec3{0, 0.4f, 0}, {0.6f, 0.9f, 1.0f}, 2, 1.5f, 0.2f, 0.25f);
+                break;
+            }
             steerHorizontal(fs.accel * 0.45f, std::max(targetSpeed, p_.state == PState::Glide ? 6.5f * mag : 0.f));
             faceWish(6.f);
             p_.vel.y -= fs.gravity * dt;
@@ -569,6 +623,12 @@ void Game::playerAttack() {
             burst(origin + forwardOf(p_.yaw) * 0.6f, {0.6f, 0.5f, 0.35f}, 5, 3.f, 0.4f, 0.3f);
             synth_.play(Sfx::Hit);
             break;
+        case FORM_STORMTAIL:  // Spark Snap: a crackling bite
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.5f, 1.5f, Element::Storm, 1.6f * stageMul(save_, FORM_STORMTAIL, 0.25f));
+            burst(origin + forwardOf(p_.yaw) * 0.5f, {0.6f, 0.9f, 1.0f}, 6, 3.f, 0.2f, 0.25f);
+            synth_.play(Sfx::Bolt);
+            break;
         case FORM_LUMISPRITE:  // Flare: a quick bolt of light
             p_.attackT = 0;
             projectiles_.push_back({origin, aim * 18.f, 0.9f, 1.f * stageMul(save_, FORM_LUMISPRITE, 0.25f), 0.4f,
@@ -782,6 +842,31 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 tongueSnap();
             }
             break;
+        case FORM_STORMTAIL: {
+            // Bolt Dash: snap to the nearest lightning rod ahead, or streak forward if there is none.
+            bool free = p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Glide;
+            if (!pressed || p_.dashRod >= 0 || !free) break;
+            if (p_.energy < 15) {
+                showMessage("Stormtail needs to build up a charge.", 1.5f);
+                break;
+            }
+            p_.energy -= 15;
+            int t = boltTarget();
+            if (t >= 0) {
+                p_.dashRod = t;
+                p_.perchRod = -1;
+            } else {
+                p_.perchRod = -1;
+                p_.dashT = 0.22f;
+                p_.vel = forwardOf(p_.yaw) * 24.f;
+                p_.vel.y = 1.5f;
+                p_.state = PState::Air;
+                p_.stateT = 0;
+            }
+            synth_.play(Sfx::Charge);
+            burst(p_.pos + Vec3{0, 0.4f, 0}, {0.6f, 0.9f, 1.0f}, 12, 4.f, 0.3f, 0.3f);
+            break;
+        }
         case FORM_BURROWFANG:
             // Burrow: dig into soft ground and tunnel along (under stockades), K again to pop up.
             if (p_.burrowed) {
@@ -1030,6 +1115,26 @@ bool Game::digNear(const Vec3& at) {
         return true;
     }
     return false;
+}
+
+// The rod a Bolt Dash would snap to: the nearest one within range and roughly ahead.
+int Game::boltTarget() const {
+    float range = 9.f + 1.f * save_.progress[FORM_STORMTAIL].stage();
+    Vec3 f = forwardOf(p_.yaw), from = p_.pos + Vec3{0, 0.5f, 0};
+    int best = -1;
+    float bestD = 1e9f;
+    for (size_t i = 0; i < world_.rods.size(); ++i) {
+        if (int(i) == p_.perchRod) continue;
+        Vec3 to = world_.rods[i].tip - from;
+        float d = length(to), h = lenXZ(to);
+        if (d > range || d < 0.5f) continue;
+        if (h > 0.5f && dot(Vec3{to.x, 0, to.z} / h, f) < 0.8f) continue;  // within about 37 degrees of facing
+        if (d < bestD) {
+            bestD = d;
+            best = int(i);
+        }
+    }
+    return best;
 }
 
 }  // namespace k64

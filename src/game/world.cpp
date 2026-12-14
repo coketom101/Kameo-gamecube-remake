@@ -29,6 +29,7 @@ const char* regionName(int r) {
         case REGION_RUINS: return "Mossgate Ruins";
         case REGION_FROSTFALL: return "Frostfall Shelf";
         case REGION_HIGHLANDS: return "Molten Highlands";
+        case REGION_KEEP: return "Clockspire Keep";
         default: return "???";
     }
 }
@@ -86,6 +87,16 @@ float World::rawHeight(float x, float z) const {
         h = lerp(h, 11.f + 0.2f * std::sin(x * 0.3f), smoothstep(-28.f, -31.f, z));
         float r = std::max(std::fabs(x), std::fabs(z));
         if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.8f;  // smoking crater walls
+        return h;
+    }
+    if (region == REGION_KEEP) {
+        float h = 0.5f + 0.3f * std::sin(x * 0.18f) * std::cos(z * 0.15f) + 0.1f * std::sin(x * 0.5f + z * 0.35f);
+        // flagstone road from the gate to the rampart
+        h = lerp(h, 0.5f, smoothstep(5.f, 3.f, std::fabs(x)) * smoothstep(-19.f, -15.f, z));
+        // the keep's rampart: a sheer 9 m step along the north
+        h = lerp(h, 9.f, smoothstep(-20.f, -23.f, z));
+        float r = std::max(std::fabs(x), std::fabs(z));
+        if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.6f;  // crumbling outer walls
         return h;
     }
     if (region == REGION_RUINS) {
@@ -147,6 +158,7 @@ void World::buildTerrain() {
                     m = &terrainPath_;
                 if (region == REGION_CAVERNS && std::fabs(ctr.z + 2.f) < 3.f) m = &terrainPath_;
                 if (region == REGION_RUINS && std::fabs(ctr.x) < 4.f && ctr.z > -20.f) m = &terrainPath_;
+                if (region == REGION_KEEP && std::fabs(ctr.x) < 4.f && ctr.z > -19.f) m = &terrainPath_;
                 if (waterFactor(ctr.x, ctr.z) > 0.05f && ctr.y < 0.9f) m = &terrainSand_;
             }
             // two triangles: (a, d, c) and (a, c, b) -> CCW seen from above
@@ -265,6 +277,15 @@ void World::build(const TextureBank& tex, Region r) {
         fogNear = 35;
         fogFar = 115;
         waterX0_ = -56; waterX1_ = 56; waterZ0_ = -27; waterZ1_ = -1;
+    } else if (r == REGION_KEEP) {
+        // a grey, thundery sky over a ruined clockwork castle
+        sun_ = normalize(Vec3{-0.4f, 0.75f, 0.45f});
+        sunCol_ = {0.7f, 0.72f, 0.8f};
+        amb_ = {0.45f, 0.47f, 0.56f};
+        skyTop = {0.24f, 0.28f, 0.4f};
+        horizon = {0.62f, 0.66f, 0.74f};
+        fogNear = 35;
+        fogFar = 120;
     } else if (r == REGION_RUINS) {
         // late-afternoon amber light over overgrown stone
         sun_ = normalize(Vec3{-0.6f, 0.55f, 0.3f});
@@ -285,7 +306,8 @@ void World::build(const TextureBank& tex, Region r) {
     boxes.clear();
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
-    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear(); rods.clear();
+    liftBox = -1;
     lava = r == REGION_HIGHLANDS;
     food.clear();
     if (r == REGION_HUB) buildHub();
@@ -293,6 +315,7 @@ void World::build(const TextureBank& tex, Region r) {
     else if (r == REGION_RUINS) buildRuins();
     else if (r == REGION_FROSTFALL) buildFrostfall();
     else if (r == REGION_HIGHLANDS) buildHighlands();
+    else if (r == REGION_KEEP) buildKeep();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -387,11 +410,13 @@ void World::buildHub() {
     addGate({0, 0, -26}, 0.f, REGION_RUINS, 0, REGION_CAVERNS);
     addGate({-26, 0, 0}, kPi / 2, REGION_FROSTFALL, 0, REGION_RUINS);
     addGate({18.4f, 0, 18.4f}, kPi / 4, REGION_HIGHLANDS, 0, REGION_FROSTFALL);  // south-east
+    addGate({-18.4f, 0, -18.4f}, kPi / 4, REGION_KEEP, 0, REGION_HIGHLANDS);      // north-west
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
     arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
     arrivals.push_back({{-21, terrainHeight(-21, 0), 0}, -kPi / 2});       // from frostfall (face east)
     arrivals.push_back({{15.5f, terrainHeight(15.5f, 15.5f), 15.5f}, kPi / 4});  // from highlands (face the tree)
+    arrivals.push_back({{-15.5f, terrainHeight(-15.5f, -15.5f), -15.5f}, -3 * kPi / 4});  // from the keep
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -601,6 +626,66 @@ void World::buildHighlands() {
     enemySpawns = {onGround(12, 18), onGround(-14, 10), onGround(20, 4)};
 }
 
+void World::buildKeep() {
+    // Clockspire Keep (original): a ruined clockwork castle. Its machines are dead; Stormtail
+    // carries lightning from rod to rod to wake them. See WORLD_DESIGN.md.
+    hasHeartstone = true;
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 38);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 44}, 0.f, REGION_HUB, 5, -1);
+    // Broken courtyard walls and fallen masonry (low, so nothing climbs the rampart from them).
+    const float rubble[][4] = {{-20, 4, 3, 1.8f}, {22, 10, 2.5f, 1.4f}, {14, 28, 2, 1.2f}, {-12, 30, 2.5f, 2.f}};
+    for (const auto& k : rubble) {
+        float g = terrainHeight(k[0], k[1]);
+        addRockBox({k[0] - k[2], g - 1, k[1] - 1.2f}, {k[0] + k[2], g + k[3], k[1] + 1.2f});
+    }
+    // The Old Stable: a gateless stockade. Stormtail is caged inside (Burrowfang digs in).
+    {
+        float g = terrainHeight(-30, 20) - 1.5f, t = terrainHeight(-30, 20) + 8.5f;
+        addRockBox({-34.3f, g, 15.7f}, {-25.7f, t, 16.3f}, BoxKind::Palisade);
+        addRockBox({-34.3f, g, 23.7f}, {-25.7f, t, 24.3f}, BoxKind::Palisade);
+        addRockBox({-34.3f, g, 16.3f}, {-33.7f, t, 23.7f}, BoxKind::Palisade);
+        addRockBox({-26.3f, g, 16.3f}, {-25.7f, t, 23.7f}, BoxKind::Palisade);
+    }
+    cageSpots = {{onGround(-30, 20), 13 /* FORM_STORMTAIL */}};
+    // Lightning rods up the rampart to the Lift Dynamo, then up the Clock Spire to the Gate Dynamo.
+    rods = {{{0, 4.f, -6}, -1}, {{0, 7.5f, -13}, -1}, {{0, 10.5f, -19}, -1}, {{0, 11.8f, -25.5f}, 0},
+            {{-7, 13.f, -24.5f}, -1}, {{-7, 17.f, -26.8f}, -1}, {{-7, 22.8f, -31}, 1}};
+    addRockBox({-0.8f, 8.f, -26.3f}, {0.8f, 10.6f, -24.7f});  // Lift Dynamo housing
+    // The rampart's stone face, with a gap for the Gear Lift shaft and merlons along the top.
+    addRockBox({-56, -1, -21.f}, {11.6f, 9.f, -20.f});
+    addRockBox({16.4f, -1, -21.f}, {56, 9.f, -20.f});
+    for (float x = -50; x <= 50; x += 4.f) {
+        if (x > 9.f && x < 18.f) continue;
+        addRockBox({x - 0.7f, 9.f, -20.5f}, {x + 0.7f, 10.2f, -20.f});
+    }
+    addRockBox({-9.5f, 8.f, -33.5f}, {-4.5f, 21.5f, -28.5f});  // the Clock Spire
+    // The Gear Lift: rests at courtyard level until the Lift Dynamo is charged.
+    liftLow = terrainHeight(14, -17) + 0.3f;
+    liftHigh = 9.2f;
+    addRockBox({12, liftLow - 1.2f, -22.5f}, {16, liftLow, -18.5f}, BoxKind::Lift);
+    liftBox = int(boxes.size()) - 1;
+    // The keep hall: 9 m walls; its bronze gate opens when both dynamos are charged.
+    const float wy = 8.f, wt = 18.f;
+    addRockBox({8, wy, -48.4f}, {24, wt, -47.6f});
+    addRockBox({7.6f, wy, -48}, {8.4f, wt, -36}, BoxKind::Solid);
+    addRockBox({23.6f, wy, -48}, {24.4f, wt, -36}, BoxKind::Solid);
+    addRockBox({8, wy, -36.4f}, {14, wt, -35.6f});
+    addRockBox({18, wy, -36.4f}, {24, wt, -35.6f});
+    addRockBox({14, 15.f, -36.4f}, {18, wt, -35.6f});
+    addRockBox({14, wy, -36.2f}, {18, 15.f, -35.8f}, BoxKind::Gate);
+    heartstone = {16, terrainHeight(16, -42) + 1.2f, -42};
+    motes = {onGround(0, 30, 0.8f), onGround(-8, 20, 0.8f), onGround(10, 16, 0.8f), onGround(-20, 0, 0.8f),
+             onGround(24, -2, 0.8f),
+             {0, 8.7f, -13}, {0, 11.7f, -19},              // at the rod tips
+             onGround(-6, -40, 0.8f), {-7, 22.3f, -30.f},  // keep yard, top of the spire
+             onGround(-28, 22, 0.8f)};                     // inside the Old Stable
+    food = {onGround(16, 32, 0.3f), onGround(-22, -8, 0.3f), onGround(4, -44, 0.3f)};
+    enemySpawns = {onGround(12, 18), onGround(-14, 8), onGround(18, -6)};
+    digSpots = {onGround(-31.5f, 18.5f), onGround(26, 24)};
+}
+
 void World::buildBoxMeshes() {
     // Meshes for static boxes / destructibles
     rocks_.clear(); ledges_.clear(); vines_.clear(); moss_.clear();
@@ -635,6 +720,8 @@ void World::buildBoxMeshes() {
             }
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
             case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
+            case BoxKind::Lift:
+            case BoxKind::Gate:
             case BoxKind::Ice:
             case BoxKind::Rune:
             case BoxKind::Phantom:
@@ -910,6 +997,7 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
     if (underground) dp.tint = {0.75f, 0.7f, 0.85f};
     if (region == REGION_FROSTFALL) dp.tint = {1.08f, 1.12f, 1.18f};  // packed snow
     if (region == REGION_HIGHLANDS) dp.tint = {0.62f, 0.48f, 0.46f};   // cracked, ashen basalt
+    if (region == REGION_KEEP) dp.tint = {0.82f, 0.88f, 0.8f};          // grey-green, storm-washed turf
     r.draw(terrainGrass_, dp);
     dp.tint = {1, 1, 1};
     dp.tex = tex.get(TEX_PATH);
@@ -967,6 +1055,14 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             d.blend = Blend::Alpha;
             d.alpha = 0.6f + 0.15f * std::sin(time * 3.f);
             d.tint = {1.2f, 0.95f, 0.5f};
+        } else if (b.kind == BoxKind::Lift) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_STONE);
+            d.tint = {1.05f, 0.8f, 0.55f};  // copper-bound platform
+        } else if (b.kind == BoxKind::Gate) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_CRACKED);
+            d.tint = {0.95f, 0.7f, 0.35f};  // bronze bars
         } else if (b.kind == BoxKind::Obsidian) {
             d.model = Mat4::translate(c);
             d.tex = tex.get(TEX_STONE);

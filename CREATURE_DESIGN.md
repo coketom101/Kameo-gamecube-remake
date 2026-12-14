@@ -13,7 +13,7 @@ All 12 creatures are **new designs** for this project. They are not recovered or
 | 7 | Stonehorn | Earth | Charging bruiser | Bulldozes rubble | Breaks cracked walls | Pebblehorn → Stonehorn → Mountainhorn | **Playable** |
 | 8 | Thornroot | Plant | Snaring support | Grows climbable vines | Vine bridges | Sproutling → Thornroot → Elderroot | **Playable** |
 | 9 | Burrowfang | Earth | Ambush digger | Tunnels under walls | Buried switches | Diglet → Burrowfang → Quakefang | Implemented (0.12) |
-| 10 | Stormtail | Storm | Lightning dasher | Chain-dash between rods | Powers machinery | Zapkit → Stormtail → Tempesttail | Planned |
+| 10 | Stormtail | Storm | Lightning dasher | Chain-dash between rods | Powers machinery | Zapkit → Stormtail → Tempesttail | Implemented (0.13) |
 | 11 | Galecrest | Air | Wind control | Long glide, gust jump | Windmills, clears fog | Breezling → Galecrest → Cyclonecrest | **Playable** |
 | 12 | Lumisprite | Light | Healing, light | Lights dark rooms | Reveals hidden platforms | Glimmer → Lumisprite → Radiance | Planned |
 
@@ -70,6 +70,12 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Dig spots: glinting mounds of turned earth in several regions. Burrowfang digs each up once for a glowgrub (or XP if the pouch is full).
   - Caged on the Ember Mesa beside the Ember Heartstone.
   - Evolution: Diglet, Burrowfang, Quakefang
+- **Stormtail** (Storm, 0.13, original reconstruction): a sleek, long-bodied storm marten with slate-blue fur, a pale belly, copper-tipped ear tufts and a jagged zigzag tail whose tips glow like charged wire.
+  - Spark Snap (J): a crackling bite
+  - Bolt Dash (K, 15 energy): snaps along a line of lightning to the nearest copper rod within about 9 m and 37 degrees of its facing, and perches on the tip. Jump lets go. With no rod in reach it streaks straight ahead, shocking whatever it passes.
+  - Perching on a dynamo's rod charges that machine (Clockspire Keep).
+  - Caged in the Old Stable stockade in Clockspire Keep (Burrowfang digs in).
+  - Evolution: Zapkit, Stormtail, Tempesttail
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)

@@ -7,7 +7,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Enchanted Forest (Whisperwood Glade) | Starting woodland, ruins, pond grotto | Stonehorn, Emberclaw, Tidefin, Thornroot, Galecrest | Bramble Matriarch (charge cracks bark, fire burns bulbs) | **Playable**, boss built |
 | Crystal Caverns | Glowing crystals, mining trench, underground lake | Magmaback (built); Burrowfang, Lumisprite (planned) | Prism Golem (built) | **First chamber playable** |
 | Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm | **Playable** (0.11), boss planned |
-| Forgotten Kingdom | Ruined castle, machinery | Stormtail | Clockwork Seneschal | Planned |
+| Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal | **Playable** (0.13), boss planned |
 | Sunken Sanctuary | Underwater temple | Abysshell | Tide Leviathan | Planned |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
 | Celestial Islands | Floating islands, wind | Galecrest | Storm Roc | Planned |
@@ -40,6 +40,15 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Sanctum interior:** the Amber Heartstone, plus Lumisprite's cage (0.8).
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
+
+## Clockspire Keep (implemented in 0.13, original reconstruction)
+- Reached through the hub's north-west waygate once the Ember Heartstone is home. A ruined clockwork castle under a grey, thundery sky.
+- The courtyard runs north to a sheer 9 m stone rampart with merlons. Nothing jumps, glides or leaps that high.
+- **The Old Stable**: a gateless stockade west of the road. Stormtail's cage is inside, along with a mote and a dig spot. Burrowfang tunnels in.
+- **Lightning rods**: three copper rods climb toward the rampart. Stormtail bolts from rod to rod and onto the **Lift Dynamo**, which sets the **Gear Lift** moving. The lift then carries anyone between the courtyard and the rampart.
+- **The Clock Spire** (21.5 m) stands in the keep yard. Two more rods lead up to the **Gate Dynamo** on its top.
+- With both dynamos humming, the keep hall's bronze gate opens on the **Clockwork Heartstone**.
+- 10 motes (two at rod tips, one on the spire top, one in the stable), 3 glowgrubs, 3 enemies, 2 dig spots. Boss (Clockwork Seneschal) still to do.
 
 ## Molten Highlands (implemented in 0.11, original reconstruction)
 - Reached through the hub's south-east waygate once the Frost Heartstone is home. A volcanic upland at smoky dusk, split wall to wall by a lava river (z -26 to -2).

@@ -550,6 +550,55 @@ void buildBurrowfang(Model& m) {
         addBox(m.parts[D_RIDGE2].mesh, {0.16f, 0.05f, 0.1f}, col(slate, T(0, 0.02f, -0.15f + 0.15f * i)));  // stone back plates
 }
 
+// ---------------- Stormtail (lightning dasher, original design) ----------------
+// A sleek, long-bodied storm marten: slate-blue fur, a pale belly, copper-tipped ear tufts
+// and a jagged zigzag tail whose tips glow like charged wire.
+enum { K_BODY, K_HEAD, K_LEG_FL, K_LEG_FR, K_LEG_BL, K_LEG_BR, K_TAIL, K_TUFTS, K_TAILTIP };
+void buildStormtail(Model& m) {
+    const Vec3 fur{0.36f, 0.45f, 0.62f}, belly{0.82f, 0.85f, 0.9f}, copper{0.9f, 0.6f, 0.35f}, glow{0.55f, 0.9f, 1.0f},
+        eye{0.7f, 0.95f, 1.0f};
+    addPart(m, {0, 0.42f, 0}, -1);
+    addPart(m, {0, 0.12f, -0.55f}, K_BODY);
+    addPart(m, {-0.18f, -0.12f, -0.32f}, K_BODY);
+    addPart(m, {0.18f, -0.12f, -0.32f}, K_BODY);
+    addPart(m, {-0.18f, -0.12f, 0.32f}, K_BODY);
+    addPart(m, {0.18f, -0.12f, 0.32f}, K_BODY);
+    addPart(m, {0, 0.06f, 0.45f}, K_BODY);
+    addPart(m, {0, 0.16f, 0.0f}, K_HEAD, 1);
+    addPart(m, {0, 0.2f, 0.9f}, K_TAIL, 2);
+    Mesh& b = m.parts[K_BODY].mesh;
+    addSphere(b, 0.3f, 7, 5, col(fur, S(0.75f, 0.7f, 1.7f)));
+    addSphere(b, 0.22f, 6, 4, col(belly, T(0, -0.08f, -0.05f) * S(0.7f, 0.5f, 1.5f)));
+    Mesh& h = m.parts[K_HEAD].mesh;
+    addSphere(h, 0.2f, 6, 5, col(fur, S(0.95f, 0.85f, 1.2f)));
+    addSphere(h, 0.1f, 5, 4, col(belly, T(0, -0.05f, -0.17f)));  // muzzle
+    addSphere(h, 0.04f, 4, 3, col({0.1f, 0.1f, 0.15f}, T(0, -0.02f, -0.27f)));
+    addSphere(h, 0.045f, 4, 3, col(eye, T(-0.1f, 0.05f, -0.15f)));
+    addSphere(h, 0.045f, 4, 3, col(eye, T(0.1f, 0.05f, -0.15f)));
+    for (int s = 0; s < 2; ++s) {
+        float sx = s ? 1.f : -1.f;
+        addCylinder(h, 0.06f, 0.02f, 0.16f, 4, col(fur, T(sx * 0.12f, 0.14f, 0.02f) * Mat4::rotateZ(-sx * 0.3f)));  // ears
+        addCylinder(m.parts[K_TUFTS].mesh, 0.03f, 0.0f, 0.18f, 4, col(copper, T(sx * 0.16f, 0.12f, 0.02f) * Mat4::rotateZ(-sx * 0.5f)));
+    }
+    for (int i = 0; i < 4; ++i) {
+        addCylinder(m.parts[K_LEG_FL + i].mesh, 0.07f, 0.06f, 0.3f, 5, col(fur * 0.85f, Mat4::rotateX(kPi)));
+        addSphere(m.parts[K_LEG_FL + i].mesh, 0.07f, 4, 3, col(belly, T(0, -0.31f, -0.03f)));
+    }
+    // Zigzag tail: alternating angled segments, tips glowing like charged wire.
+    Mesh& t = m.parts[K_TAIL].mesh;
+    Vec3 p{0, 0, 0};
+    for (int i = 0; i < 4; ++i) {
+        Vec3 q = p + Vec3{(i % 2 ? -0.16f : 0.16f), 0.08f, 0.2f};
+        Vec3 d = q - p;
+        float len = length(d);
+        Mat4 xf = Mat4::translate(p) * Mat4::rotateY(std::atan2(d.x, d.z)) * Mat4::rotateX(kPi / 2 - std::asin(d.y / len));
+        addCylinder(t, 0.08f - 0.012f * i, 0.07f - 0.012f * i, len, 5, col(i == 3 ? glow : fur, xf));
+        addSphere(t, 0.07f - 0.012f * i, 4, 3, col(i % 2 ? glow : fur, Mat4::translate(q)));
+        p = q;
+    }
+    addCylinder(m.parts[K_TAILTIP].mesh, 0.07f, 0.0f, 0.3f, 4, col(glow, Mat4::rotateX(kPi / 2 + 0.4f)));
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -573,11 +622,12 @@ void ModelBank::build() {
     buildFrostmaw(models_[MDL_FROSTMAW]);
     buildPyrowing(models_[MDL_PYROWING]);
     buildBurrowfang(models_[MDL_BURROWFANG]);
+    buildStormtail(models_[MDL_STORMTAIL]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing", "burrowfang"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing", "burrowfang", "stormtail"};
     return kNames[id];
 }
 
@@ -859,6 +909,19 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             local[W_HEAD] = Mat4::rotateY(std::sin(t * 1.1f) * 0.12f);
             if (a.specialT >= 0) local[W_HEAD] = Mat4::rotateX(0.25f);
             if (a.attackT >= 0) local[W_LEG_FR] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_STORMTAIL: {
+            // a quick bounding lope; stretched flat while dashing, curled up when perched
+            bool air = a.mode == AnimMode::Air;
+            float amt = a.mode == AnimMode::Ground ? 0.9f * sp : 0.f;
+            local[K_LEG_FL] = local[K_LEG_FR] = Mat4::rotateX(std::sin(cyc * 1.2f) * amt + (air ? -0.8f * sp : 0.f));
+            local[K_LEG_BL] = local[K_LEG_BR] = Mat4::rotateX(-std::sin(cyc * 1.2f) * amt + (air ? 0.8f * sp : 0.f));
+            rootPitch = std::cos(cyc * 1.2f) * 0.12f * sp;
+            rootOffset.y = std::fabs(std::sin(cyc * 1.2f)) * 0.1f * sp;
+            local[K_TAIL] = Mat4::rotateY(std::sin(t * 3.f) * 0.3f) * Mat4::rotateX(air && sp < 0.1f ? 0.8f : 0.f);
+            local[K_HEAD] = Mat4::rotateY(std::sin(t * 1.4f) * 0.15f);
+            if (a.attackT >= 0) local[K_HEAD] = Mat4::rotateX(0.5f * std::sin(a.attackT * kPi));
             break;
         }
         case MDL_BURROWFANG: {

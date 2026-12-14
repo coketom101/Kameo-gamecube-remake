@@ -8,9 +8,10 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe, Palisade };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe, Palisade, Lift, Gate };
 // Moss: a thin climbable face that only Clingtail can grip. Rune: a sealed barrier lifted by a puzzle.
 // Floe: an ice platform Frostmaw freezes onto water (added at runtime).
+// Lift: a machine platform that moves (Clockspire Keep). Gate: bronze bars opened by machinery.
 // Palisade: a stake wall sunk in soft soil; Burrowfang tunnels underneath it.
 // Phantom: a crystal step that is only solid (and clearly visible) while Lumisprite glows nearby.
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
@@ -25,7 +26,7 @@ struct Box {
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_COUNT };
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_KEEP, REGION_COUNT };
 const char* regionName(int r);
 
 // A waygate: walking into it moves Fenna to another region.
@@ -42,6 +43,12 @@ struct Updraft {
     float radius = 2.f, top = 8.f;
     bool needsBeacons = false;  // dormant until the region's beacon braziers are lit
     bool active = true;
+};
+// A copper lightning rod. Stormtail's Bolt Dash snaps from rod to rod and perches on the tip.
+// Rods with a dynamo charge a machine when Stormtail perches on them.
+struct Rod {
+    Vec3 tip;
+    int dynamo = -1;  // -1 none, else bit index in the region's dynamo mask
 };
 struct Npc {
     Vec3 pos;
@@ -82,6 +89,9 @@ public:
     bool lava = false;  // the "water" here is molten rock
     bool burrowing = false;  // set each frame: Burrowfang is underground, so Palisades don't block it
     std::vector<Vec3> digSpots;  // soft mounds Burrowfang can dig up
+    std::vector<Rod> rods;
+    int liftBox = -1;            // index of the Lift box, if any
+    float liftLow = 0, liftHigh = 0;  // its top height at rest and fully raised
     bool revealPhantoms = false;  // set each frame: Lumisprite's glow makes Phantom boxes solid  // Mossgate Ruins: rune braziers Emberclaw must light
     std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form
@@ -108,6 +118,7 @@ private:
     void buildRuins();
     void buildFrostfall();
     void buildHighlands();
+    void buildKeep();
     void buildBoxMeshes();
     void gladeSpots();
     void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);

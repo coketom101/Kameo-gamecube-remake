@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 14 && implemented == 12);
+    CHECK(roster().size() == 14 && implemented == 13);
     return ok;
 }
 
@@ -696,7 +696,7 @@ TEST(waygate_glade_to_hub_and_back) {
     walk(s, 120);
     CHECK(s.g.region() == REGION_HUB);
     CHECK(s.g.world().npcs.size() == 1);
-    CHECK(s.g.world().portals.size() == 5);
+    CHECK(s.g.world().portals.size() == 6);
     CHECK(s.g.world().pedestals.size() == 8);
     // south gate returns to the glade
     s.place(0, 22, kPi);
@@ -1747,6 +1747,106 @@ TEST(burrowfang_tunnels_under_stockade) {
     Sim t;
     CHECK(t.g.loadFromSlot(6));
     CHECK(t.g.save().dug[REGION_HIGHLANDS] & 1);
+    return ok;
+}
+
+TEST(clockspire_keep_rods_and_dynamos) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    // The hub's north-west gate stays dark until the Ember Heartstone is home.
+    s.g.enterRegion(REGION_HUB, 0);
+    const float toGate = kPi / 4.f;
+    s.place(-15.5f, -15.5f, toGate);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    SaveData& sv = s.g.save();
+    sv.heartstone = sv.cavernHeartstone = sv.ruinsHeartstone = sv.frostHeartstone = sv.emberHeartstone = true;
+    s.place(-15.5f, -15.5f, toGate);
+    s.run(130);
+    walk(s, 90);
+    CHECK(s.g.region() == REGION_KEEP);
+    if (s.g.region() != REGION_KEEP) return ok;
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    const World& w = s.g.world();
+    CHECK(w.rods.size() == 7 && w.liftBox >= 0);
+    // Stormtail's cage sits inside the gateless Old Stable stockade.
+    CHECK(s.g.cages().size() == 1 && s.g.cages()[0].pos.x > -34.f && s.g.cages()[0].pos.x < -26.f);
+    // Fenna can't get up the rampart.
+    s.place(0, 0, 0);
+    walk(s, 150);
+    CHECK(s.g.player().pos.y < 3.f);
+    // Stormtail bolts rod to rod up the rampart and charges the Lift Dynamo.
+    sv.unlocked[FORM_STORMTAIL] = true;
+    s.place(0, 0, 0);
+    CHECK(s.g.transformTo(FORM_STORMTAIL));
+    auto bolt = [&]() {
+        s.g.player().energy = 100;
+        s.run(50, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    };
+    for (int k = 0; k < 4; ++k) {
+        bolt();
+        if (s.g.player().perchRod != k) std::printf("    bolt %d: perched on %d at (%.1f, %.1f, %.1f)\n", k, s.g.player().perchRod,
+                                                    s.g.player().pos.x, s.g.player().pos.y, s.g.player().pos.z);
+        CHECK(s.g.player().perchRod == k);
+    }
+    CHECK(sv.keepDynamos == 1);
+    bool gate = false;
+    for (const Box& b : w.boxes) gate |= b.kind == BoxKind::Gate && b.alive;
+    CHECK(gate);
+    s.run(60, [](InputState& in, int i) { in.held[BTN_JUMP] = i < 2; });
+    CHECK(s.g.player().perchRod < 0 && s.g.player().pos.y > 8.5f);
+    // The Gear Lift now carries anyone between the courtyard and the rampart.
+    float liftMax = 0;
+    s.run(600, [&](InputState&, int) { liftMax = std::max(liftMax, w.boxes[w.liftBox].mx.y); });
+    CHECK(liftMax > 9.f);
+    // Up the Clock Spire to the Gate Dynamo.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-7, -22.5f, 0);
+    s.g.transformTo(FORM_STORMTAIL);
+    for (int k = 4; k < 7; ++k) {
+        bolt();
+        CHECK(s.g.player().perchRod == k);
+    }
+    CHECK(sv.keepDynamos == 3);
+    gate = false;
+    for (const Box& b : w.boxes) gate |= b.kind == BoxKind::Gate && b.alive;
+    CHECK(!gate);
+    s.run(60, [](InputState& in, int i) { in.held[BTN_JUMP] = i < 2; });
+    CHECK(s.g.player().pos.y > 21.f);  // on top of the spire
+    // Through the open gate for the Clockwork Heartstone.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(16, -30, 0);
+    walk(s, 150);
+    CHECK(sv.gearHeartstone);
+    CHECK(s.g.heartstoneCount() == 6);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().keepDynamos == 3 && t.g.save().gearHeartstone);
+    gate = false;
+    for (const Box& b : t.g.world().boxes) gate |= b.kind == BoxKind::Gate && b.alive;
+    CHECK(!gate);
+    return ok;
+}
+
+TEST(gear_lift_carries_fenna) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().keepDynamos = 1;
+    s.g.enterRegion(REGION_KEEP, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    const World& w = s.g.world();
+    s.place(14, -20.5f, 0);
+    float top = 0;
+    s.run(420, [&](InputState&, int) { top = std::max(top, s.g.player().pos.y); });
+    std::printf("    gear lift carried fenna to %.2f m\n", top);
+    CHECK(top > 9.f);
+    // Step off at the top onto the rampart.
+    for (int i = 0; i < 900 && w.boxes[w.liftBox].mx.y < 9.1f; ++i) s.run(1);
+    s.run(60, [](InputState& in, int) { in.moveY = 1.f; });
+    CHECK(s.g.player().pos.y > 8.5f && s.g.player().pos.z < -22.5f);
     return ok;
 }
 

@@ -22,6 +22,7 @@ bool regionHeartstone(const SaveData& s, int region) {
     if (region == REGION_RUINS) return s.ruinsHeartstone;
     if (region == REGION_FROSTFALL) return s.frostHeartstone;
     if (region == REGION_HIGHLANDS) return s.emberHeartstone;
+    if (region == REGION_KEEP) return s.gearHeartstone;
     return false;
 }
 
@@ -78,6 +79,60 @@ void Game::lightBraziers(const Vec3& pt, float radius) {
     }
 }
 
+// Clockspire Keep: Stormtail perching on a dynamo's rod charges it.
+void Game::chargeDynamo(int bit) {
+    if (region_ != REGION_KEEP || bit < 0 || bit > 1) return;
+    if (save_.keepDynamos & (1 << bit)) {
+        if (messageT_ <= 0) showMessage("The dynamo is already humming.", 1.5f);
+        return;
+    }
+    save_.keepDynamos |= 1 << bit;
+    synth_.play(Sfx::Rescue);
+    if (save_.keepDynamos == 3) {
+        for (Box& b : world_.boxes)
+            if (b.kind == BoxKind::Gate && b.alive) {
+                b.alive = false;
+                burst((b.mn + b.mx) * 0.5f, {0.6f, 0.9f, 1.0f}, 60, 6.f, 0.7f, 1.4f);
+            }
+        showMessage("Both dynamos hum! Gears turn deep in the keep, and the hall's bronze gate rattles open.", 5.f);
+    } else if (bit == 0) {
+        showMessage("The Lift Dynamo hums! Down in the courtyard, the Gear Lift grinds into motion.", 5.f);
+    } else {
+        showMessage("The Gate Dynamo hums! The hall gate shudders, but it needs more power.", 5.f);
+    }
+    autosave();
+}
+
+// The Gear Lift rides between the courtyard and the rampart once its dynamo is charged.
+void Game::updateKeep(float dt) {
+    if (region_ != REGION_KEEP || world_.liftBox < 0) return;
+    Box& b = world_.boxes[world_.liftBox];
+    float oldTop = b.mx.y;
+    if (save_.keepDynamos & 1) {
+        if (liftWait_ > 0) {
+            liftWait_ -= dt;
+        } else {
+            liftT_ += liftDir_ * 2.f * dt / std::max(1.f, world_.liftHigh - world_.liftLow);
+            if (liftT_ >= 1.f || liftT_ <= 0.f) {
+                liftT_ = saturate(liftT_);
+                liftDir_ = -liftDir_;
+                liftWait_ = 2.5f;
+            }
+        }
+    } else {
+        liftT_ = 0;
+    }
+    float top = lerp(world_.liftLow, world_.liftHigh, liftT_);
+    b.mn.y = top - 1.2f;
+    b.mx.y = top;
+    // Carry whoever stands on it.
+    const FormStats& fs = formStats(p_.form);
+    float in = fs.radius * 0.5f;
+    if (p_.pos.x > b.mn.x - in && p_.pos.x < b.mx.x + in && p_.pos.z > b.mn.z - in && p_.pos.z < b.mx.z + in &&
+        std::fabs(p_.pos.y - oldTop) < 0.15f && p_.state == PState::Ground)
+        p_.pos.y = top;
+}
+
 void Game::updatePortals(float dt) {
     portalCd_ = std::max(0.f, portalCd_ - dt);
     if (portalCd_ > 0) return;
@@ -124,8 +179,10 @@ bool Game::talkToNpc() {
             lines.push_back("Warden Olm: Brr, feel that? The west gate opens on Frostfall Shelf. Its lake is far too cold to swim.");
         else if (!save_.emberHeartstone)
             lines.push_back("Warden Olm: The south-east gate glows like a coal. The Molten Highlands lie beyond. Only wings of fire ride the heat there.");
+        else if (!save_.gearHeartstone)
+            lines.push_back("Warden Olm: The north-west gate crackles. Clockspire Keep's old machines sleep for want of lightning.");
         else
-            lines.push_back("Warden Olm: Five Heartstones home! The old tree is more awake than it has been in an age.");
+            lines.push_back("Warden Olm: Six Heartstones home! The old tree is more awake than it has been in an age.");
         if (!save_.thornlings.empty())
             lines.push_back("Warden Olm: Your thornlings look strong. Creatures raised with care grow into new shapes.");
         if (!save_.ruinsHeartstone)
@@ -223,6 +280,46 @@ void Game::renderRegionProps(Rasterizer& r) {
             for (int j = 0; j < 4; ++j)
                 r.billboard(Vec3{u.base.x, 0.4f + j * h * 0.22f, u.base.z}, u.radius * (2.6f - 0.3f * j),
                             {1.0f, 0.55f, 0.2f}, j == 0 ? 0.7f : 0.18f, Blend::Additive, tex_.get(TEX_SPARK));
+    }
+    // Lightning rods: copper poles with a glowing tip; dynamo rods blaze once charged.
+    static Mesh pole, housing;
+    if (pole.verts.empty()) {
+        addCylinder(pole, 0.12f, 0.08f, 1.f, 6, col({0.85f, 0.55f, 0.35f}));
+        addCylinder(pole, 0.35f, 0.35f, 0.08f, 8, col({0.9f, 0.65f, 0.4f}, Mat4::translate({0, 0.85f, 0})));  // coil ring
+        addCylinder(housing, 0.5f, 0.5f, 0.25f, 10, col({0.8f, 0.6f, 0.35f}));
+        for (int i = 0; i < 8; ++i) {  // gear teeth
+            float a = i * kPi / 4;
+            addBox(housing, {0.12f, 0.12f, 0.08f}, col({0.75f, 0.55f, 0.3f}, Mat4::translate({std::cos(a) * 0.58f, 0.12f, std::sin(a) * 0.58f})));
+        }
+    }
+    for (size_t i = 0; i < world_.rods.size(); ++i) {
+        const Rod& rd = world_.rods[i];
+        float base = rd.dynamo >= 0 ? rd.tip.y - 1.3f : world_.groundHeight(rd.tip.x, rd.tip.z, rd.tip.y - 0.5f, 0.2f);
+        DrawParams d;
+        d.dynamicLight = true;
+        d.model = Mat4::translate({rd.tip.x, base, rd.tip.z}) * Mat4::scale({1, std::max(0.5f, rd.tip.y - base), 1});
+        r.draw(pole, d);
+        bool charged = rd.dynamo >= 0 && (save_.keepDynamos & (1 << rd.dynamo));
+        float pulse = 0.75f + 0.25f * std::sin(time_ * 6.f + i);
+        r.billboard(rd.tip, (charged ? 1.6f : 0.9f) * pulse, {0.55f, 0.85f, 1.0f}, charged ? 0.9f : 0.6f, Blend::Additive,
+                    tex_.get(TEX_SPARK));
+        if (rd.dynamo >= 0) {
+            DrawParams g;
+            g.dynamicLight = true;
+            g.model = Mat4::translate({rd.tip.x, base - 0.05f, rd.tip.z}) * Mat4::rotateY(charged ? time_ * 3.f : 0.f);
+            r.draw(housing, g);
+            if (charged && int(time_ * 7 + i) % 3 == 0)
+                r.billboard(rd.tip + Vec3{std::sin(time_ * 31.f) * 0.5f, -0.6f, std::cos(time_ * 23.f) * 0.5f}, 0.6f,
+                            {0.7f, 0.95f, 1.0f}, 0.9f, Blend::Additive, tex_.get(TEX_SPARK));
+        }
+    }
+    if (p_.dashRod >= 0 && p_.dashRod < int(world_.rods.size())) {  // the lightning line Stormtail rides
+        Vec3 a = p_.pos + Vec3{0, 0.4f, 0}, b = world_.rods[p_.dashRod].tip;
+        for (int i = 0; i <= 6; ++i) {
+            float t = i / 6.f;
+            Vec3 q = lerp(a, b, t) + Vec3{std::sin(time_ * 40.f + i * 2.f) * 0.2f, std::cos(time_ * 33.f + i) * 0.2f, 0};
+            r.billboard(q, 0.5f, {0.7f, 0.95f, 1.0f}, 0.9f, Blend::Additive, tex_.get(TEX_SPARK));
+        }
     }
     // Blossoms open on the Great Tree as Heartstones return.
     if (region_ == REGION_HUB) {

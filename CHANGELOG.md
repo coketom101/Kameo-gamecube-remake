@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0 (2026-12-14)
+- **Stormtail** (original, Storm): a sleek storm marten with a zigzag tail. Select it with the ] key.
+  - **Bolt Dash** (K) snaps along a line of lightning to the nearest copper rod ahead and perches on its tip; jump to let go. With no rod in reach it streaks forward, shocking what it passes.
+  - Spark Snap (J) is a crackling bite.
+- **Clockspire Keep** (original region) behind the hub's new north-west waygate, which opens once the Ember Heartstone is home.
+  - Burrowfang tunnels into the Old Stable to free Stormtail.
+  - Stormtail bolts up the rods to charge the Lift Dynamo, which starts the Gear Lift so everyone can reach the rampart. More rods lead up the Clock Spire to the Gate Dynamo.
+  - With both dynamos humming, the hall gate opens on the **Clockwork Heartstone** (six in all).
+- 13 of 14 creatures playable. 59 headless tests.
+
 ## 0.12.0 (2026-12-14)
 - **Burrowfang** (original, Earth): a stocky digger with a slate shovel plate, jutting lower fangs and big amber claws. It is caged on the Ember Mesa; select it with the [ key.
   - **Burrow** (K on soft ground): tunnel along as a moving hump of earth, safe from harm, and pass under stockade walls. K again pops up with a shower of earth that knocks back anything nearby.

@@ -22,6 +22,7 @@ ModelId modelFor(Form f) {
         case FORM_FROSTMAW: return MDL_FROSTMAW;
         case FORM_PYROWING: return MDL_PYROWING;
         case FORM_BURROWFANG: return MDL_BURROWFANG;
+        case FORM_STORMTAIL: return MDL_STORMTAIL;
         default: return MDL_FENNA;
     }
 }
