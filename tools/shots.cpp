@@ -551,5 +551,28 @@ int main(int argc, char** argv) {
     g.setCameraYaw(0.85f);
     step(g, 40);
     shot("67_windward_vane", 640, 480, false);
+    // The Veilwing over the Crown: veiled and swooping, then bare and stunned on the stones.
+    g.save().skyBeacons = 7;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_SKY, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("god");
+    g.runCommand("tp 0 15 -20.5");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 30);
+    g.setMode(Mode::Playing);
+    g.veilwing().swoopCd = 100.f;
+    step(g, 200);
+    g.veilwing().angle = -kPi / 2 + 0.5f;
+    g.veilwing().pos = g.veilwing().centre + Vec3{std::cos(g.veilwing().angle) * 9.f, 4.f, std::sin(g.veilwing().angle) * 9.f};
+    step(g, 10);
+    shot("68_veilwing_veiled", 640, 480, false);
+    g.veilwing().phase = 2;
+    g.veilwing().stunT = Veilwing::kStun;
+    g.veilwing().to = g.veilwing().centre + Vec3{-1.5f, 0, 2.8f};
+    step(g, 90);
+    shot("69_veilwing_bare", 640, 480, false);
+    g.runCommand("god");
     return 0;
 }

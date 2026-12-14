@@ -2138,6 +2138,7 @@ TEST(skyreach_isles_beacons_and_stair) {
     bool ok = true;
     Sim s;
     SaveData& sv = s.g.save();
+    sv.veilwingDefeated = true;  // the Crown's boss has its own test
     // The Skyroot door in the Great Tree stays sealed until all seven realm Heartstones are home.
     s.g.enterRegion(REGION_HUB, 0);
     s.place(0, -8.6f, kPi);
@@ -2228,6 +2229,76 @@ TEST(skyreach_isles_beacons_and_stair) {
     Sim t;
     CHECK(t.g.loadFromSlot(6));
     CHECK(t.g.save().skyBeacons == 7 && t.g.save().skyHeartstone);
+    return ok;
+}
+
+TEST(veilwing_unveiled_by_light) {
+    bool ok = true;
+    Sim s;
+    SaveData& sv = s.g.save();
+    sv.skyBeacons = 7;
+    for (int f = 0; f < FORM_COUNT; ++f) sv.unlocked[f] = true;
+    s.g.enterRegion(REGION_SKY, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    Player& p = s.g.player();
+    Veilwing& v = s.g.veilwing();
+    CHECK(!v.awake && !v.defeated);
+    // Stepping onto the Crown wakes it; its veil wraps the Heartstone.
+    Vec3 hs = s.g.world().heartstone;
+    s.place(hs.x, hs.z + 1.5f, 0);
+    s.run(5);
+    CHECK(v.awake);
+    s.run(300);  // let the wake-up message fade
+    s.place(hs.x, hs.z + 1.5f, 0);
+    s.run(5);
+    CHECK(!sv.skyHeartstone && s.g.lastMessage().find("veil") != std::string::npos);
+    // Blows pass through the veil.
+    float hp0 = v.hp;
+    s.g.hitVeilwing(v.pos, 1.f, Element::Earth, 3.f);
+    CHECK(v.hp == hp0 && v.phase != 2);
+    // Its swoops hurt.
+    s.place(v.centre.x + 1.f, v.centre.z + 1.f, 0);
+    float h0 = p.health;
+    for (int i = 0; i < 600 && p.health >= h0; ++i) s.run(1);
+    CHECK(p.health < h0);
+    s.g.runCommand("god");
+    // A Radiant Pulse as it swoops low burns the veil away; Stonehorn rams the bare ray.
+    int rounds = 0, stuns = 0;
+    while (!v.defeated && rounds < 10) {
+        ++rounds;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(v.centre.x + 1.f, v.centre.z + 1.f, 0);
+        CHECK(s.g.transformTo(FORM_LUMISPRITE));
+        bool pulsed = false;
+        for (int i = 0; i < 900 && v.phase != 2; ++i) {
+            p.energy = 100;
+            bool close = v.phase == 1 && length(v.pos - p.pos) < 4.f && !pulsed;
+            pulsed |= close;
+            s.run(1, [&](InputState& in, int) { in.held[BTN_SPECIAL] = close; });
+            if (v.phase != 1) pulsed = false;
+        }
+        if (v.phase != 2) continue;
+        ++stuns;
+        s.run(30);  // let it land
+        s.g.transformTo(FORM_HEROINE);
+        Vec3 f = normalize(Vec3{v.pos.x - v.centre.x, 0, v.pos.z - v.centre.z} + Vec3{0.01f, 0, 0});
+        Vec3 at = v.pos - f * 2.4f;
+        s.place(at.x, at.z, std::atan2(-f.x, -f.z));
+        s.g.transformTo(FORM_STONEHORN);
+        for (int i = 0; i < 300 && v.phase == 2 && !v.defeated; ++i)
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+    }
+    std::printf("    veilwing fell after %d rounds (%d unveilings)\n", rounds, stuns);
+    CHECK(v.defeated && sv.veilwingDefeated);
+    CHECK(stuns >= 3);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(hs.x, hs.z + 1.f, 0);
+    s.run(5);
+    CHECK(sv.skyHeartstone);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().veilwingDefeated);
     return ok;
 }
 

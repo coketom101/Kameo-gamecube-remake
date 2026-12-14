@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Shapebloom VERSION 0.18.0 LANGUAGES C CXX)
+project(Shapebloom VERSION 0.19.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,6 +38,7 @@ add_library(k64core STATIC
     src/game/wyrm.cpp
     src/game/seneschal.cpp
     src/game/gloomeel.cpp
+    src/game/veilwing.cpp
 )
 target_include_directories(k64core PUBLIC src)
 target_compile_definitions(k64core PUBLIC K64_VERSION="${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")

@@ -10,7 +10,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal (built) | **Playable** (0.13), boss built (0.16) |
 | Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Gloomeel (built) | **Playable** (0.14), boss built (0.17) |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
-| Skyreach Isles (renamed from "Celestial Islands") | Rock isles over a cloud sea, wind columns, three sky beacons | Galecrest, Stormtail, Springhop | (boss to do) | **Playable** (0.18) |
+| Skyreach Isles (renamed from "Celestial Islands") | Rock isles over a cloud sea, wind columns, three sky beacons | Galecrest, Stormtail, Springhop | Veilwing (built) | **Playable** (0.18), boss built (0.19) |
 | The Dark Citadel | Final fortress | (all) | The Thornwarden | Planned |
 
 ## Great Tree Hollow (implemented)
@@ -48,7 +48,8 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Gale Spout**: a wind column off Galeroot's west edge. Gliding Galecrest (or Pyrowing) rides it to 16 m and glides to the **Windward** isle, where a gust spins the wind vane.
 - Four lightning rods run east across a stone needle to **Thunderhead** isle and the storm beacon's dynamo.
 - All three beacons raise the **Sky Stair**: eight cloud-stone steps up to **the Crown**, a ring of standing stones around the **Sky Heartstone** (the eighth; it fills the hub's empty pedestal).
-- 10 motes, 3 glowgrubs, 3 enemies, 1 dig spot. Boss still to do.
+- 10 motes, 3 glowgrubs, 3 enemies, 1 dig spot.
+- **Veilwing** (boss, 0.19, original reconstruction): a great sky ray wrapped in whirling cloud that circles the Crown 6 m up and swoops low across it every few seconds. Blows pass through the veil; light (a Lumisprite Flare or Radiant Pulse) burns it off and the bare ray tumbles onto the Crown for 5 s of hits (capped per stun). Three unveilings beat it. Its veil wraps the Sky Heartstone until then.
 
 ## Tidewell Sanctum (implemented in 0.14, original reconstruction)
 - Reached through the hub's north-east waygate once the Clockwork Heartstone is home. A deep, drowned temple basin (bed about 6 m down) under cool sea light, with broken pillars rising from the water.

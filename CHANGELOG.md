@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.0 (2026-12-14)
+- **Veilwing** (original boss): a great sky ray wrapped in a veil of whirling cloud, circling the Crown of the Skyreach Isles. It wakes when someone steps onto the Crown.
+  - It swoops low across the Crown and hurts whoever it hits. Blows pass straight through its veil.
+  - Light burns the veil away: a Lumisprite Flare, or a Radiant Pulse as it swoops past. The bare ray then tumbles onto the stones, stunned, for a few seconds of free hits.
+  - It takes three unveilings to beat. Its veil wraps the Sky Heartstone until it falls.
+- The title screen footer no longer runs off the screen.
+- 65 headless tests.
+
 ## 0.18.0 (2026-12-14)
 - **Skyreach Isles** (original region 8): rock isles standing out of a sea of cloud. It is reached through the **Skyroot door** in the Great Tree's trunk, which opens once all seven realm Heartstones are home.
   - Falling into the clouds costs a heart and a gust carries you back to your last footing.
