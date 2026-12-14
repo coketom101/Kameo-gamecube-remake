@@ -86,10 +86,11 @@ class Model:
         self.bone_index[name] = len(self.bones)
         self.bones.append((name, Vector(head), parent))
 
-    def part(self, bone, stage=0):
-        """Following shapes belong to `bone`; coordinates are relative to its head."""
+    def part(self, bone, stage=0, at=(0, 0, 0)):
+        """Following shapes belong to `bone`; coordinates are relative to its head (plus `at`).
+        stage 1 / 2 shapes only show once the creature has evolved that far."""
         self.cur_bone = bone
-        self.offset = self.bones[self.bone_index[bone]][1]
+        self.offset = self.bones[self.bone_index[bone]][1] + Vector(at)
         self.cur_stage = stage
         return self
 
@@ -298,3 +299,61 @@ def sinf(a):
 
 def cosf(a):
     return math.cos(2 * math.pi * a)
+
+
+def add(a, b):
+    return tuple(x + y for x, y in zip(a, b))
+
+
+def quad_anims(m, legs, head="head", tail=None, body="body", stride=26, bob=0.04, swim=False, extra=None):
+    """A standard animation set for four-legged creatures. legs = (front-left, front-right, back-left, back-right)."""
+    fl, fr, bl, br = legs
+    n = 8
+    keys = lambda d: {k: v for k, v in d.items() if k}
+    m.action("idle", 48, keys({
+        body: loop(48, n, lambda a: (sinf(a) * 1.5, 0, 0)),
+        head: loop(48, n, lambda a: (sinf(a + 0.3) * 4, sinf(a) * 10, 0)),
+        tail: loop(48, n, lambda a: (0, sinf(a) * 18, 0)) if tail else None,
+    }), root=loop(48, n, lambda a: (0, sinf(a) * 0.01, 0)))
+
+    def gait(name, frames, amp, b):
+        m.action(name, frames, keys({
+            fl: loop(frames, n, lambda a: (-sinf(a) * amp, 0, 0)),
+            br: loop(frames, n, lambda a: (-sinf(a) * amp, 0, 0)),
+            fr: loop(frames, n, lambda a: (sinf(a) * amp, 0, 0)),
+            bl: loop(frames, n, lambda a: (sinf(a) * amp, 0, 0)),
+            head: loop(frames, n, lambda a: (sinf(a * 2) * 4, 0, 0)),
+            tail: loop(frames, n, lambda a: (sinf(a * 2) * 8, sinf(a) * 14, 0)) if tail else None,
+            body: loop(frames, n, lambda a: (0, 0, sinf(a) * 3)),
+        }), root=loop(frames, n, lambda a: (0, abs(sinf(a)) * b, 0)))
+
+    gait("walk", 18, stride, bob)
+    gait("run", 12, stride * 1.5, bob * 1.6)
+    m.action("jump", 12, keys({fl: [(0, (-40, 0, 0)), (12, (-40, 0, 0))], fr: [(0, (-40, 0, 0)), (12, (-40, 0, 0))],
+                               bl: [(0, (35, 0, 0)), (12, (35, 0, 0))], br: [(0, (35, 0, 0)), (12, (35, 0, 0))],
+                               head: [(0, (-12, 0, 0)), (12, (-12, 0, 0))]}))
+    m.action("fall", 12, keys({fl: [(0, (-15, 0, 0)), (12, (-15, 0, 0))], fr: [(0, (-15, 0, 0)), (12, (-15, 0, 0))],
+                               bl: [(0, (15, 0, 0)), (12, (15, 0, 0))], br: [(0, (15, 0, 0)), (12, (15, 0, 0))],
+                               head: [(0, (8, 0, 0)), (12, (8, 0, 0))]}))
+    m.action("attack", 12, keys({  # a forward butt / bite
+        head: [(0, (0, 0, 0)), (3, (-20, 0, 0)), (6, (25, 0, 0)), (12, (0, 0, 0))],
+        body: [(0, (0, 0, 0)), (3, (-6, 0, 0)), (6, (6, 0, 0)), (12, (0, 0, 0))],
+        fl: [(0, (0, 0, 0)), (6, (-25, 0, 0)), (12, (0, 0, 0))], fr: [(0, (0, 0, 0)), (6, (-25, 0, 0)), (12, (0, 0, 0))],
+    }), root=[(0, (0, 0, 0)), (6, (0, 0, -0.12)), (12, (0, 0, 0))])
+    m.action("special", 16, keys({  # rear up and slam / breathe
+        body: [(0, (0, 0, 0)), (6, (-18, 0, 0)), (10, (4, 0, 0)), (16, (0, 0, 0))],
+        head: [(0, (0, 0, 0)), (6, (-15, 0, 0)), (10, (15, 0, 0)), (16, (0, 0, 0))],
+        fl: [(0, (0, 0, 0)), (6, (-45, 0, 0)), (10, (-5, 0, 0)), (16, (0, 0, 0))],
+        fr: [(0, (0, 0, 0)), (6, (-45, 0, 0)), (10, (-5, 0, 0)), (16, (0, 0, 0))],
+    }))
+    m.action("hurt", 10, keys({body: [(0, (0, 0, 0)), (3, (6, 0, 8)), (10, (0, 0, 0))],
+                               head: [(0, (0, 0, 0)), (3, (-20, 0, 0)), (10, (0, 0, 0))]}))
+    m.action("dodge", 10, keys({body: [(0, (0, 0, 0)), (5, (0, 0, 25)), (10, (0, 0, 0))]}))
+    if swim:
+        m.action("swim", 20, keys({
+            fl: loop(20, n, lambda a: (-sinf(a) * 40, 0, 0)), fr: loop(20, n, lambda a: (sinf(a) * 40, 0, 0)),
+            bl: loop(20, n, lambda a: (sinf(a) * 30, 0, 0)), br: loop(20, n, lambda a: (-sinf(a) * 30, 0, 0)),
+            tail: loop(20, n, lambda a: (0, sinf(a) * 25, 0)) if tail else None,
+        }))
+    if extra:
+        extra(m)
