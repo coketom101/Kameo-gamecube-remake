@@ -615,5 +615,38 @@ int main(int argc, char** argv) {
     g.startCredits(Mode::Title);
     step(g, 900);
     shot("76_credits", 640, 480, false);
+    // Save files: write two, then open the Load Game menu from the title.
+    g.startNewGame();
+    g.save().heartstone = g.save().cavernHeartstone = true;
+    g.save().unlocked[FORM_STONEHORN] = g.save().unlocked[FORM_EMBERCLAW] = true;
+    g.save().playTime = 3725;
+    g.saveToSlot(1);
+    g.enterRegion(REGION_HUB, 0);
+    g.save().playTime = 9000;
+    g.save().thornwardenDefeated = true;
+    g.saveToSlot(0);
+    g.setMode(Mode::Title);
+    g.runCommand("noop");
+    {
+        InputState in;
+        in.pressed[BTN_DOWN] = true;
+        g.update(1.f / 60.f, in);
+        g.update(1.f / 60.f, in);
+        InputState c;
+        c.pressed[BTN_CONFIRM] = true;
+        g.update(1.f / 60.f, c);
+    }
+    step(g, 5);
+    shot("77_load_menu", 640, 480, false);
+    // Post-game: the Great Tree in full bloom.
+    g.startNewGame();
+    g.save().thornwardenDefeated = true;
+    g.setMode(Mode::Playing);
+    g.enterRegion(REGION_HUB, 0);
+    g.player().pos = {0, g.world().terrainHeight(0, 22), 22};
+    g.setCameraYaw(0.f);
+    g.setCameraPitch(-0.25f);
+    step(g, 200);
+    shot("78_hub_full_bloom", 640, 480, false);
     return 0;
 }

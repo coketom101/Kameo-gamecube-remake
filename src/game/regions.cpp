@@ -216,7 +216,25 @@ bool Game::talkToNpc() {
     for (const Npc& n : world_.npcs) {
         if (lenXZ(p_.pos - n.pos) > 2.6f) continue;
         // Warden Olm, keeper of the Great Tree (original character).
-        std::vector<std::string> lines = {
+        std::vector<std::string> lines;
+        if (save_.thornwardenDefeated) {
+            // Post-game: Olm thanks Fenna, then points at what is left to find.
+            lines = {"Warden Olm: Look at her bloom! You did this, Fenna. The whole Hollow thanks you, little wing.",
+                     "Warden Olm: The Hollow Bloom is gone and the creatures roam free again. Rest, or wander as you like."};
+            int motes = totalMotes(), allMotes = 0;
+            for (const auto& v : save_.motes) allMotes += int(v.size());  // every realm has been visited by now
+            if (motes < allMotes)
+                lines.push_back("Warden Olm: Glimmer motes still twinkle out in the realms. " + std::to_string(allMotes - motes) +
+                                " are waiting, by my count.");
+            else
+                lines.push_back("Warden Olm: Every glimmer mote gathered! Not even I managed that in my youth.");
+            lines.push_back("Warden Olm: Raise your thornlings well. Some shapes only bloom after many battles.");
+            showMessage(lines[talkLine_ % lines.size()], 5.f);
+            ++talkLine_;
+            synth_.play(Sfx::MenuSelect);
+            return true;
+        }
+        lines = {
             "Warden Olm: Welcome to the Great Tree Hollow, little wing. Eight waygates ring this old tree.",
             "Warden Olm: Each realm guards a Heartstone. Set them on these pedestals and the tree will wake.",
         };
@@ -423,13 +441,29 @@ void Game::renderRegionProps(Rasterizer& r) {
     }
     // Blossoms open on the Great Tree as Heartstones return.
     if (region_ == REGION_HUB) {
-        int n = heartstoneCount() * 10;
+        bool full = save_.thornwardenDefeated;
+        int n = full ? 160 : heartstoneCount() * 10;
         for (int i = 0; i < n; ++i) {
             float a = i * 2.39996f, rr = 4.f + float((i * 37) % 60) / 10.f;
             Vec3 q{std::cos(a) * rr, 19.f + float((i * 53) % 50) / 10.f, std::sin(a) * rr};
             float tw = 0.75f + 0.25f * std::sin(time_ * 2.f + i);
-            r.billboard(q, 1.1f, Vec3{1.0f, 0.75f, 0.85f} * tw, 0.7f, Blend::Additive, tex_.get(TEX_SPARK));
+            Vec3 c = full && i % 3 == 0 ? Vec3{1.0f, 0.9f, 0.5f} : Vec3{1.0f, 0.75f, 0.85f};
+            r.billboard(q, full ? 1.3f : 1.1f, c * tw, 0.7f, Blend::Additive, tex_.get(TEX_SPARK));
         }
+        if (full)  // full bloom: flowers hang from the underside of the canopy, where they can be seen
+            for (int i = 0; i < 120; ++i) {
+                float a = i * 2.39996f, rr = 5.f + float((i * 41) % 100) / 10.f;
+                Vec3 q{std::cos(a) * rr, 16.6f + float((i * 17) % 20) / 10.f - rr * 0.08f, std::sin(a) * rr};
+                Vec3 c = i % 4 == 0 ? Vec3{1.0f, 0.92f, 0.55f} : Vec3{1.0f, 0.62f, 0.78f};
+                r.billboard(q, 1.0f, c, 0.95f, Blend::Alpha, tex_.get(TEX_SPARK));
+            }
+        if (full)  // petals drift down over the hollow
+            for (int i = 0; i < 40; ++i) {
+                float a = i * 2.39996f, rr = 3.f + float((i * 29) % 90) / 10.f;
+                float fall = std::fmod(time_ * 0.6f + i * 0.41f, 1.f);
+                Vec3 q{std::cos(a + fall) * rr, 21.f - fall * 20.f, std::sin(a + fall) * rr};
+                r.billboard(q, 0.35f, {1.0f, 0.8f, 0.88f}, 0.8f * (1.f - fall * 0.5f), Blend::Additive, tex_.get(TEX_SPARK));
+            }
     }
     // Keeper NPC
     for (const Npc& n : world_.npcs) {

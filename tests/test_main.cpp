@@ -2477,11 +2477,102 @@ TEST(new_game_storybook_credits_and_hints) {
     CHECK(s.g.lastMessage().find("Move with") == std::string::npos || s.g.messageTime() <= 0);
     // Credits from the title screen, and back.
     s.g.setMode(Mode::Title);
-    for (int i = 0; i < 3; ++i) press(BTN_DOWN);
+    for (int i = 0; i < 4; ++i) press(BTN_DOWN);
     press(BTN_CONFIRM);
     CHECK(s.g.mode() == Mode::Credits);
     press(BTN_BACK);
     CHECK(s.g.mode() == Mode::Title);
+    return ok;
+}
+
+TEST(post_game_bloom_and_olm_thanks) {
+    bool ok = true;
+    Sim s;
+    s.g.save().thornwardenDefeated = true;
+    s.g.enterRegion(REGION_HUB, 0);
+    CHECK(s.g.save().bloomed && s.g.lastMessage().find("full bloom") != std::string::npos);
+    // Only once.
+    s.g.enterRegion(REGION_GLADE, -1);
+    s.g.enterRegion(REGION_HUB, 0);
+    CHECK(s.g.lastMessage().find("full bloom") == std::string::npos);
+    const Npc n = s.g.world().npcs[0];
+    s.place(n.pos.x, n.pos.z + 1.8f, 0);
+    bool thanks = false, motes = false;
+    for (int k = 0; k < 4; ++k) {
+        s.run(30, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 3; });
+        thanks |= s.g.lastMessage().find("You did this, Fenna") != std::string::npos;
+        motes |= s.g.lastMessage().find("limmer mote") != std::string::npos;
+    }
+    CHECK(thanks && motes);
+    // The flag survives a save.
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6) && t.g.save().bloomed);
+    return ok;
+}
+
+TEST(save_files_menu_and_continue) {
+    bool ok = true;
+    namespace fs = std::filesystem;
+    std::string dir = (fs::temp_directory_path() / "k64_files_test").string();
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    Sim s;
+    s.g.saveDir = dir;
+    auto press = [&](Button b) {
+        s.run(2, [&](InputState& in, int i) { in.held[b] = i == 0; });
+        s.run(3);
+    };
+    CHECK(s.g.newestSlot() == -1 && !s.g.peekSlot(2).exists);
+    // Pause > Save game > File 2.
+    s.g.save().unlocked[FORM_STONEHORN] = true;
+    s.g.save().heartstone = true;
+    s.g.setMode(Mode::Paused);
+    for (int i = 0; i < 2; ++i) press(BTN_DOWN);
+    press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Files && s.g.filesSaving());
+    press(BTN_DOWN);
+    press(BTN_CONFIRM);
+    CHECK(s.g.mode() == Mode::Paused && s.g.activeFile() == 2);
+    Game::SlotSummary info = s.g.peekSlot(2);
+    CHECK(info.exists && info.heartstones == 1 && info.creatures == 1 && info.region == REGION_GLADE);
+    // Autosaves now go to File 2 and it is the newest save.
+    s.g.save().cavernHeartstone = true;
+    s.g.setMode(Mode::Playing);
+    s.g.runCommand("autosave");
+    CHECK(s.g.peekSlot(2).heartstones == 2 && s.g.newestSlot() == 2 && !s.g.peekSlot(0).exists);
+    // Saving a different game over File 2 from another playthrough asks for a second press.
+    Sim o;
+    o.g.saveDir = dir;
+    o.g.setMode(Mode::Paused);
+    auto opress = [&](Button b) {
+        o.run(2, [&](InputState& in, int i) { in.held[b] = i == 0; });
+        o.run(3);
+    };
+    for (int i = 0; i < 2; ++i) opress(BTN_DOWN);
+    opress(BTN_CONFIRM);
+    opress(BTN_DOWN);
+    opress(BTN_CONFIRM);
+    CHECK(o.g.mode() == Mode::Files && s.g.peekSlot(2).heartstones == 2);
+    opress(BTN_UP);  // change of mind: moving cancels the overwrite
+    opress(BTN_CONFIRM);
+    CHECK(o.g.mode() == Mode::Paused && o.g.activeFile() == 1 && o.g.peekSlot(2).heartstones == 2);
+    // Title > Load Game lists the autosave first; File 2 loads with its Heartstones.
+    Sim t;
+    t.g.saveDir = dir;
+    t.g.setMode(Mode::Title);
+    for (int i = 0; i < 2; ++i) { t.run(2, [&](InputState& in, int k) { in.held[BTN_DOWN] = k == 0; }); }
+    t.run(2, [&](InputState& in, int k) { in.held[BTN_CONFIRM] = k == 0; });
+    CHECK(t.g.mode() == Mode::Files && !t.g.filesSaving());
+    t.run(2, [&](InputState& in, int k) { in.held[BTN_BACK] = k == 0; });
+    CHECK(t.g.mode() == Mode::Title);
+    // Continue picks the newest file (File 1 was written last by the other game).
+    t.g.setMode(Mode::Title);
+    t.run(2, [&](InputState& in, int k) { in.held[BTN_DOWN] = k == 0; });
+    t.run(2, [&](InputState& in, int k) { in.held[BTN_CONFIRM] = k == 0; });
+    CHECK(t.g.mode() == Mode::Playing && t.g.activeFile() == 1);
+    CHECK(t.g.loadFromSlot(2) && t.g.heartstoneCount() == 2);
+    fs::remove_all(dir);
     return ok;
 }
 

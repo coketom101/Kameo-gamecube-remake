@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.21.0 (2026-12-14)
+- **Windows exe verified on real Windows.** The GitHub Actions `windows-check` workflow cross-builds with MinGW, then runs on a windows-latest machine:
+  - all headless tests passed
+  - `shapebloom.exe --smoke-test` started a new game, visited every region, saved a screenshot and exited cleanly (renderer: Direct3D 11)
+- `--smoke-test` command-line mode for the game exe (see BUILD.md).
+- **Opening storybook**: four illustrated story cards before a new game (Enter steps on, Esc skips).
+- **Credits** screen, reached from the title menu and from the ending.
+- **Tutorial hints** the first time you move, meet an enemy, find a cage, free a second creature and enter the hub (can be turned off in Settings).
+- **Original music** for every region, plus a boss theme and an ending theme.
+- Accessibility:
+  - "Hold jump to glide" option
+  - "Tutorial hints" option
+  - the final boss's ward element is spelled out on the HUD, so the fight doesn't rely on colour
+- **Save files**:
+  - three save files plus the autosave
+  - a Load Game menu with a summary of each file (realm, Heartstones, creatures, play time, cleared)
+  - Save Game from the pause menu picks a file and asks before overwriting another playthrough
+  - autosaves go to the file you are playing
+  - Continue loads whichever save is newest
+- **Post-game**: the first visit to the hub after the Thornwarden falls brings the Great Tree into full bloom, with flowers and drifting petals. Warden Olm thanks Fenna and counts the glimmer motes still out in the realms.
+- Fixed: the title menu showed four entries while six were selectable.
+- 70 headless tests.
+
 ## 0.20.0 (2026-12-14)
 - **Briarhold** (original final region): the Thornwarden's fortress, choked by the Hollow Bloom. Reached through the **Rootgate** on the south side of the Great Tree, which opens once all eight Heartstones are home.
 - Three trials bar the way in:

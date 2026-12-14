@@ -1,6 +1,7 @@
 #include "game/game.h"
 
 #include <cstdio>
+#include <chrono>
 #include <fstream>
 #include <sstream>
 
@@ -151,6 +152,14 @@ void Game::enterRegion(int region, int arrival) {
         showMessage("The Great Tree stirs! " + std::to_string(save_.heartstonesHome) + (save_.heartstonesHome == 1 ? " of 8 Heartstones is home." : " of 8 Heartstones are home."), 5.f);
         regionBannerT_ = 0;
     }
+    if (region == REGION_HUB && save_.thornwardenDefeated && !save_.bloomed) {
+        // Post-game homecoming: the Great Tree flowers in full.
+        save_.bloomed = true;
+        burst(Vec3{0, 18, 0}, {1.0f, 0.8f, 0.9f}, 160, 12.f, 1.0f, 3.0f);
+        synth_.play(Sfx::Heartstone);
+        showMessage("The Great Tree is in full bloom! Warden Olm is waiting to see you.", 6.f);
+        regionBannerT_ = 0;
+    }
     logf("entered region %s (%zu boxes, %zu motes, %zu portals)", regionName(region), world_.boxes.size(),
          world_.motes.size(), world_.portals.size());
 }
@@ -284,6 +293,10 @@ void Game::update(float dt, const InputState& in) {
             break;
         case Mode::Credits:
             updateCredits(dt, in);
+            break;
+        case Mode::Files:
+            updateFiles(in);
+            if (!filesSaving_) camYaw_ += dt * 0.08f;
             break;
         case Mode::BossIntro: {
             // Face-off: the world holds still while the boss shows off.
@@ -808,7 +821,10 @@ std::string Game::savePath(int slot) const { return saveDir + "/save" + std::to_
 bool Game::saveToSlot(int slot) const {
     std::ofstream f(savePath(slot));
     if (!f) return false;
-    f << "version=1\n";
+    static long long lastStamp = 0;
+    long long now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    lastStamp = std::max(now, lastStamp + 1);  // strictly increasing, so the newest file is always clear
+    f << "version=1\nstamp=" << lastStamp << "\n";
     f << "unlocked=";
     for (int i = 0; i < FORM_COUNT; ++i) f << (save_.unlocked[i] ? '1' : '0');
     f << "\nxp=";
@@ -828,7 +844,7 @@ bool Game::saveToSlot(int slot) const {
       << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\ngloomeel=" << save_.gloomeelDefeated << "\nplates=" << save_.sanctumPlates
-      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone << "\nveilwing=" << save_.veilwingDefeated << "\nthornwarden=" << save_.thornwardenDefeated << "\nhints=" << save_.hints;
+      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone << "\nveilwing=" << save_.veilwingDefeated << "\nthornwarden=" << save_.thornwardenDefeated << "\nbloomed=" << save_.bloomed << "\nhints=" << save_.hints;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -887,6 +903,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "skyheart") save_.skyHeartstone = v == "1";
             else if (k == "veilwing") save_.veilwingDefeated = v == "1";
             else if (k == "thornwarden") save_.thornwardenDefeated = v == "1";
+            else if (k == "bloomed") save_.bloomed = v == "1";
             else if (k == "hints") save_.hints = std::stoi(v);
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);
             else if (k == "tideheart") save_.tideHeartstone = v == "1";
@@ -940,13 +957,50 @@ bool Game::loadFromSlot(int slot) {
 
 void Game::autosave() {
     autosaveT_ = 0;
-    if (saveToSlot(0)) logf("autosaved");
+    if (saveToSlot(activeFile_)) logf("autosaved to slot %d", activeFile_);
+}
+
+Game::SlotSummary Game::peekSlot(int slot) const {
+    SlotSummary out;
+    std::ifstream f(savePath(slot));
+    if (!f) return out;
+    out.exists = true;
+    static const char* kHeartKeys[] = {"heartstone", "cavernheart", "ruinsheart", "frostheart", "emberheart", "gearheart", "tideheart", "skyheart"};
+    std::string line;
+    while (std::getline(f, line)) {
+        auto eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string k = line.substr(0, eq), v = line.substr(eq + 1);
+        try {
+            if (k == "stamp") out.stamp = std::stoll(v);
+            else if (k == "playtime") out.playTime = std::stof(v);
+            else if (k == "region") out.region = std::clamp(std::stoi(v), 0, REGION_COUNT - 1);
+            else if (k == "thornwarden") out.cleared = v == "1";
+            else if (k == "unlocked") {
+                for (size_t i = 1; i < v.size() && int(i) < FORM_COUNT; ++i) out.creatures += v[i] == '1';
+            } else
+                for (const char* hk : kHeartKeys)
+                    if (k == hk) out.heartstones += v == "1";
+        } catch (...) {
+        }
+    }
+    return out;
+}
+
+int Game::newestSlot() const {
+    int best = -1;
+    long long bestStamp = -1;
+    for (int s = 0; s <= kSaveFiles; ++s) {
+        SlotSummary info = peekSlot(s);
+        if (info.exists && info.stamp > bestStamp) { best = s; bestStamp = info.stamp; }
+    }
+    return best;
 }
 
 // ---------------- Menus ----------------
 void Game::updateMenus(const InputState& in) {
     std::vector<std::string> items;
-    if (mode_ == Mode::Title) items = {"new", "continue", "settings", "credits", "quit"};
+    if (mode_ == Mode::Title) items = {"new", "continue", "load", "settings", "credits", "quit"};
     else if (mode_ == Mode::Paused) items = {"resume", "creatures", "save", "settings", "title"};
     else if (mode_ == Mode::Collection) items = {"back"};
     else if (region_ == REGION_CITADEL && save_.thornwardenDefeated) items = {"explore", "credits", "title"};
@@ -973,23 +1027,77 @@ void Game::updateMenus(const InputState& in) {
     const std::string& it = items[menuIndex_];
     if (it == "new") {
         startNewGame();
+        activeFile_ = 0;
         mode_ = Mode::Prologue;
         storyCard_ = 0;
         storyT_ = 0;
         synth_.setMusic(Synth::kTrackEnding);  // the gentle theme under the storybook
     } else if (it == "credits") startCredits(mode_);
     else if (it == "continue") {
-        if (loadFromSlot(0) || loadFromSlot(1)) { mode_ = Mode::Playing; synth_.setMusic(1); }
+        int slot = newestSlot();
+        if (slot >= 0 && loadFromSlot(slot)) { activeFile_ = slot; mode_ = Mode::Playing; synth_.setMusic(1); }
         else showMessage("No save found.", 2.f);
-    } else if (it == "presentation") settings_.cyclePresentation();
+    } else if (it == "load") openFiles(false);
+    else if (it == "presentation") settings_.cyclePresentation();
     else if (it == "crt") settings_.crt = !settings_.crt;
     else if (it == "quit") quit_ = true;
     else if (it == "resume" || it == "explore") mode_ = Mode::Playing;
     else if (it == "settings") { settingsReturn_ = mode_; mode_ = Mode::Settings; menuIndex_ = 0; }
     else if (it == "creatures") { mode_ = Mode::Collection; menuIndex_ = 0; }
     else if (it == "back") { mode_ = Mode::Paused; menuIndex_ = 1; }
-    else if (it == "save") showMessage(saveToSlot(1) ? "Game saved to slot 1." : "Could not write save file!", 2.f);
+    else if (it == "save") openFiles(true);
     else if (it == "title") { mode_ = Mode::Title; menuIndex_ = 0; synth_.setMusic(0); }
+}
+
+// ---------------- Save files ----------------
+void Game::openFiles(bool saving) {
+    filesSaving_ = saving;
+    filesConfirm_ = -1;
+    mode_ = Mode::Files;
+    // Saving starts on the file in use; loading starts on the newest save.
+    menuIndex_ = saving ? std::max(0, activeFile_ - 1) : std::max(0, newestSlot());
+}
+
+void Game::updateFiles(const InputState& in) {
+    // Loading lists Autosave + File 1..3 + Back; saving lists File 1..3 + Back.
+    int first = filesSaving_ ? 1 : 0;
+    int n = kSaveFiles - first + 2;
+    if (in.pressed[BTN_UP]) { menuIndex_ = (menuIndex_ + n - 1) % n; filesConfirm_ = -1; synth_.play(Sfx::MenuMove); }
+    if (in.pressed[BTN_DOWN]) { menuIndex_ = (menuIndex_ + 1) % n; filesConfirm_ = -1; synth_.play(Sfx::MenuMove); }
+    Mode back = filesSaving_ ? Mode::Paused : Mode::Title;
+    bool leave = in.pressed[BTN_PAUSE] || in.pressed[BTN_BACK] ||
+                 ((in.pressed[BTN_CONFIRM] || in.pressed[BTN_JUMP]) && menuIndex_ == n - 1);
+    if (leave) {
+        mode_ = back;
+        menuIndex_ = filesSaving_ ? 2 : 2;  // back onto "Save game" / "Load game"
+        synth_.play(Sfx::MenuSelect);
+        return;
+    }
+    if (!in.pressed[BTN_CONFIRM] && !in.pressed[BTN_JUMP]) return;
+    int slot = first + menuIndex_;
+    SlotSummary info = peekSlot(slot);
+    synth_.play(Sfx::MenuSelect);
+    if (filesSaving_) {
+        // Writing over a different playthrough's file needs a second press.
+        if (info.exists && slot != activeFile_ && filesConfirm_ != slot) {
+            filesConfirm_ = slot;
+            return;
+        }
+        filesConfirm_ = -1;
+        if (saveToSlot(slot)) {
+            activeFile_ = slot;
+            showMessage("Saved to File " + std::to_string(slot) + ".", 2.f);
+        } else
+            showMessage("Could not write save file!", 2.f);
+        mode_ = Mode::Paused;
+        menuIndex_ = 2;
+    } else if (!info.exists) {
+        showMessage("That file is empty.", 1.5f);
+    } else if (loadFromSlot(slot)) {
+        activeFile_ = slot;
+        mode_ = Mode::Playing;
+        synth_.setMusic(1);
+    }
 }
 
 // ---------------- Debug console ----------------
@@ -1038,6 +1146,7 @@ std::string Game::runCommand(const std::string& cmd) {
     if (c == "kill") { for (Enemy& e : enemies_) e.alive = false; return "enemies removed"; }
     if (c == "pos") { char b[96]; std::snprintf(b, sizeof b, "%.1f %.1f %.1f", p_.pos.x, p_.pos.y, p_.pos.z); return b; }
     if (c == "save") return saveToSlot(1) ? "saved slot 1" : "save failed";
+    if (c == "autosave") { autosave(); return "autosaved"; }
     if (c == "load") return loadFromSlot(1) ? "loaded slot 1" : "load failed";
     return "unknown command: " + c;
 }
@@ -1080,7 +1189,7 @@ void Game::startCredits(Mode back) {
 void Game::updateCredits(float dt, const InputState& in) {
     creditsT_ += dt;
     camYaw_ += dt * 0.05f;
-    if (creditsT_ > 0.5f && (in.pressed[BTN_BACK] || in.pressed[BTN_PAUSE] || in.pressed[BTN_CONFIRM]) || creditsT_ > 60.f) {
+    if ((creditsT_ > 0.5f && (in.pressed[BTN_BACK] || in.pressed[BTN_PAUSE] || in.pressed[BTN_CONFIRM])) || creditsT_ > 60.f) {
         mode_ = creditsReturn_;
         menuIndex_ = 0;
     }

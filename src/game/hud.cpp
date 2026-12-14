@@ -312,6 +312,10 @@ void Game::render(Rasterizer& r) {
         case Mode::BossIntro: renderBossIntro(r); break;
         case Mode::Prologue: renderPrologue(r); break;
         case Mode::Credits: renderCredits(r); break;
+        case Mode::Files:
+            if (filesSaving_) renderHud(r);
+            renderFiles(r);
+            break;
         case Mode::Complete: renderHud(r); renderPause(r); break;
         case Mode::Collection: renderHud(r); renderCollection(r); break;
         case Mode::Settings:
@@ -475,11 +479,11 @@ void Game::renderTitle(Rasterizer& r) {
     centerText(r, 40 * sc, "FENNA AND THE GREAT TREE", kWhite, sc);
     centerText(r, 52 * sc, std::string("FAN-MADE HOMAGE - PROTOTYPE ") + K64_VERSION, kDim, sc);
     std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
-    const char* items[] = {"New Game", "Continue", "Settings", "Quit"};
-    int y = r.height() / 2 + 4 * sc;
-    for (int i = 0; i < 4; ++i) {
+    const char* items[] = {"New Game", "Continue", "Load Game", "Settings", "Credits", "Quit"};
+    int y = r.height() / 2 - 6 * sc;
+    for (int i = 0; i < 6; ++i) {
         bool sel = i == menuIndex_;
-        centerText(r, y + i * 11 * sc, (sel ? "> " : "  ") + std::string(items[i]) + (sel ? " <" : "  "), sel ? kGold : kWhite, sc);
+        centerText(r, y + i * 10 * sc, (sel ? "> " : "  ") + std::string(items[i]) + (sel ? " <" : "  "), sel ? kGold : kWhite, sc);
     }
     centerText(r, r.height() - 22 * sc, "Not affiliated with Rare or Microsoft.", kDim, sc);
     centerText(r, r.height() - 12 * sc, "All characters and assets are original.", kDim, sc);
@@ -578,7 +582,7 @@ void Game::renderPause(Rasterizer& r) {
     } else {
         centerText(r, y + 8 * sc, "PAUSED", kGold, sc * 2);
         std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
-        items = {"Resume", "Creatures", "Save game (slot 1)", "Settings", "Quit to title"};
+        items = {"Resume", "Creatures", "Save game", "Settings", "Quit to title"};
     }
     int iy = y + (complete ? 56 : 30) * sc;
     for (size_t i = 0; i < items.size(); ++i) {
@@ -587,6 +591,45 @@ void Game::renderPause(Rasterizer& r) {
     }
     if (!complete && messageT_ > 0 && message_.find("save") != std::string::npos)
         centerText(r, y + h - 12 * sc, message_, kDim, sc);
+}
+
+void Game::renderFiles(Rasterizer& r) {
+    int sc = uiScale(r, settings_.largeText);
+    int first = filesSaving_ ? 1 : 0;
+    int rows = kSaveFiles - first + 1;
+    int rowH = 22 * sc;
+    int w = std::min(r.width() - 8 * sc, 250 * sc), h = 30 * sc + rows * rowH + 14 * sc;
+    int x = (r.width() - w) / 2, y = (r.height() - h) / 2;
+    drawPanel(r, x, y, w, h, 0.9f);
+    centerText(r, y + 6 * sc, filesSaving_ ? "SAVE GAME" : "LOAD GAME", kGold, sc * 2);
+    for (int i = 0; i < rows; ++i) {
+        int slot = first + i;
+        int ry = y + 26 * sc + i * rowH;
+        bool sel = i == menuIndex_;
+        if (sel) r.fillRect(x + 4 * sc, ry - 2 * sc, w - 8 * sc, rowH - 2 * sc, {0.35f, 0.3f, 0.1f}, 0.5f);
+        SlotSummary info = peekSlot(slot);
+        std::string name = slot == 0 ? "Autosave" : "File " + std::to_string(slot);
+        if (slot == activeFile_ && slot > 0 && filesSaving_) name += " (current)";
+        if (info.cleared) name += "  * cleared *";
+        drawText(r, x + 8 * sc, ry, (sel ? "> " : "  ") + name, sel ? kGold : kWhite, sc);
+        if (!info.exists) {
+            drawText(r, x + 20 * sc, ry + 9 * sc, "- empty -", kDim, sc);
+            continue;
+        }
+        char buf[96];
+        int t = int(info.playTime);
+        std::snprintf(buf, sizeof buf, "%s  Hs %d/8  Cr %d/14  %d:%02d", regionName(info.region), info.heartstones,
+                      info.creatures, t / 3600, (t / 60) % 60);
+        drawText(r, x + 20 * sc, ry + 9 * sc, buf, kDim, sc);
+    }
+    int by = y + 26 * sc + rows * rowH;
+    bool backSel = menuIndex_ == rows;
+    drawText(r, x + 8 * sc, by, backSel ? "> Back" : "  Back", backSel ? kGold : kWhite, sc);
+    if (filesConfirm_ >= 0)
+        centerText(r, y + h + 4 * sc, "File " + std::to_string(filesConfirm_) + " holds another game. Press again to overwrite.",
+                   {1, 0.6f, 0.5f}, sc);
+    else if (messageT_ > 0 && message_ == "That file is empty.")
+        centerText(r, y + h + 4 * sc, message_, {1, 0.6f, 0.5f}, sc);
 }
 
 void Game::renderWheel(Rasterizer& r) {

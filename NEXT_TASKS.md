@@ -40,6 +40,17 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 23. ~~Pyrowing and region 5 (Molten Highlands)~~ done in 0.11. Burrowfang done in 0.12, Stormtail and region 6 (Clockspire Keep) in 0.13. Abysshell and region 7 (Tidewell Sanctum) in 0.14. All 14 creatures are in. Region 8 (Skyreach Isles) done in 0.18. Veilwing (Skyreach boss) done in 0.19. Final region (Briarhold), the Thornwarden and the ending done in 0.20; the campaign can be finished. Still to do: and buried switches for dig spots.
 24. ~~Molten Highlands boss (Cinder Wyrm) and a way back from the mesa~~ done in 0.15. Clockwork Seneschal (Keep boss) done in 0.16. Gloomeel (Sanctum boss) done in 0.17; every region has a boss. Still to do: and Magmaback walking on cooled lava crust.
 
+## Phase 7 (polish), status after 0.21
+- Done: Windows exe verified in CI, storybook opening, tutorial hints, credits, per-region music, accessibility options, save files and load menu, post-game bloom.
+- Still to do:
+  - buried switches for dig spots
+  - Magmaback walking on cooled lava crust
+  - Frostmaw floes that stay after leaving the region
+  - richer sound effects
+  - a map screen
+  - real hand-made models through the import pipeline
+  - an interactive play-test on a Windows PC
+
 ## Keep limited
 - No free flight: Galecrest stays at glide plus gust jump.
 - Raising stays light: no hunger, cleaning or timers.

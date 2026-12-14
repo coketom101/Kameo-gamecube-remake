@@ -193,7 +193,7 @@ struct Thornwarden {
                            kSpikeR = 1.8f;
 };
 
-enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro, Prologue, Credits };
+enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro, Prologue, Credits, Files };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
 // steer the lantern bubble into the vortex's heart while the creature tugs it away.
@@ -254,6 +254,7 @@ struct SaveData {
     bool skyHeartstone = false;
     bool veilwingDefeated = false;
     bool thornwardenDefeated = false;
+    bool bloomed = false;  // post-game: the hub has celebrated the Thornwarden's fall
     int hints = 0;  // tutorial hints already shown (bitmask)
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
@@ -327,6 +328,19 @@ public:
     bool saveToSlot(int slot) const;
     bool loadFromSlot(int slot);
     std::string savePath(int slot) const;
+    // Save files: slot 0 is the autosave, 1..kSaveFiles are the player's files.
+    static constexpr int kSaveFiles = 3;
+    struct SlotSummary {
+        bool exists = false;
+        int heartstones = 0, creatures = 0, region = 0;
+        float playTime = 0;
+        bool cleared = false;
+        long long stamp = 0;  // when it was written (ms since epoch); newest wins on Continue
+    };
+    SlotSummary peekSlot(int slot) const;
+    int newestSlot() const;  // -1 when there is no save at all
+    int activeFile() const { return activeFile_; }
+    bool filesSaving() const { return filesSaving_; }
     std::string saveDir = ".";
     std::string assetDir = "assets";  // imported models live in <assetDir>/models
     ModelBank& models() { return models_; }
@@ -341,6 +355,7 @@ public:
     }
     float messageTime() const { return messageT_; }
     void setCameraYaw(float y) { camYaw_ = y; }
+    void setCameraPitch(float p) { camPitch_ = p; }
     float time() const { return time_; }
 
 private:
@@ -412,6 +427,12 @@ private:
     Gloomeel eel_;
     Veilwing veil_;
     Thornwarden warden_;
+    int activeFile_ = 0;        // file the autosave writes to (0 = autosave only)
+    bool filesSaving_ = false;  // Files menu: saving (from pause) or loading (from title)
+    int filesConfirm_ = -1;     // file waiting for a second press before it is overwritten
+    void openFiles(bool saving);
+    void updateFiles(const InputState& in);
+    void renderFiles(Rasterizer& r);
     int storyCard_ = 0;
     float storyT_ = 0, creditsT_ = 0;
     Mode creditsReturn_ = Mode::Title;

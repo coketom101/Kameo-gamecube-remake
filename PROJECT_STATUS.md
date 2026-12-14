@@ -114,14 +114,20 @@ Verified by `k64_tests`, 61/61 passing on Linux.
 - Screenshots reviewed: capture vortex, Creatures screen with slots, slot HUD, morph shell (Stonehorn, Magmaback), golem intro, beam and toppled golem.
 - Screenshots reviewed: hub arrival, keeper, east gate, caverns (GameCube and N64 Retro looks), Magmaback, 7-slot wheel, model-checker preview of the sample
 
+- **0.21 additions (tested):**
+  - Save files: Pause > Save Game writes the chosen file, and autosaves then go to it. Saving over another playthrough's file needs a second press. Title > Load Game opens the file list. Continue loads the newest save. Each file's summary is read back correctly.
+  - Post-game: the full-bloom homecoming happens once and survives save/load; Warden Olm's thank-you and mote-count lines appear.
+  - New Game opens the storybook (Enter steps through it, Esc skips it); credits open from the title menu; tutorial hints show once each; every region has its own music track.
+- Screenshots reviewed (0.21): storybook card, credits, Load Game menu, the hub in full bloom.
+
 ## Built
 - Linux `shapebloom`: launched under Xvfb, initialised and ran until stopped. No interactive play-test was possible in this environment.
-- Windows `shapebloom.exe`: cross-compiled with MinGW, statically linked PE32+ GUI binary. **Not run**: Wine in the build container crashes on startup, so the Windows build is unverified at runtime.
+- Windows `shapebloom.exe`: cross-compiled with MinGW, statically linked PE32+ GUI binary. **Ran on real Windows (0.20+, GitHub Actions windows-latest, 2026-12-14):**
+  - `k64_tests.exe` passed every test
+  - `shapebloom.exe --smoke-test` created its window, used the Direct3D 11 renderer, visited every region over 630 frames, logged "SMOKE TEST PASSED" and exited with code 0
+  - Not covered: interactive play with a keyboard or gamepad on Windows. Wine in the build container still crashes, so Windows runs happen only in CI.
 
 ## Not yet built
 - Map screen
-- The remaining 6 planned creatures (Lumisprite, tiny critter and others)
-- Regions 5 to 8 (the hub has only four waygates so far) and a Frostfall boss
 - Real hand-made models: the pipeline is ready, but no final art exists yet
-- Story sequences and credits
 - GPU renderer backend
