@@ -7,7 +7,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Enchanted Forest (Whisperwood Glade) | Starting woodland, ruins, pond grotto | Stonehorn, Emberclaw, Tidefin, Thornroot, Galecrest | Bramble Matriarch (charge cracks bark, fire burns bulbs) | **Playable**, boss built |
 | Crystal Caverns | Glowing crystals, mining trench, underground lake | Magmaback (built); Burrowfang, Lumisprite (planned) | Prism Golem (built) | **First chamber playable** |
 | Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm (built) | **Playable** (0.11), boss built (0.15) |
-| Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal | **Playable** (0.13), boss planned |
+| Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal (built) | **Playable** (0.13), boss built (0.16) |
 | Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Tide Leviathan | **Playable** (0.14), boss planned |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
 | Celestial Islands | Floating islands, wind | Galecrest | Storm Roc | Planned |
@@ -55,7 +55,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Lightning rods**: three copper rods climb toward the rampart. Stormtail bolts from rod to rod and onto the **Lift Dynamo**, which sets the **Gear Lift** moving. The lift then carries anyone between the courtyard and the rampart.
 - **The Clock Spire** (21.5 m) stands in the keep yard. Two more rods lead up to the **Gate Dynamo** on its top.
 - With both dynamos humming, the keep hall's bronze gate opens on the **Clockwork Heartstone**.
-- 10 motes (two at rod tips, one on the spire top, one in the stable), 3 glowgrubs, 3 enemies, 2 dig spots. Boss (Clockwork Seneschal) still to do.
+- 10 motes (two at rod tips, one on the spire top, one in the stable), 3 glowgrubs, 3 enemies, 2 dig spots. - **Clockwork Seneschal** (boss, 0.16, original reconstruction): a brass automaton on a plinth inside the hall. It wakes when Fenna enters, plods after her and stamps out expanding shockwave rings that hurt anyone on the ground. Plain blows glance off; each storm hit adds overload, and a full gauge stuns it for 5 s of free hits (earth hits harder, capped per stun). Three overloads beat it; until then its brass lock grips the Clockwork Heartstone.
 
 ## Molten Highlands (implemented in 0.11, original reconstruction)
 - Reached through the hub's south-east waygate once the Frost Heartstone is home. A volcanic upland at smoky dusk, split wall to wall by a lava river (z -26 to -2).

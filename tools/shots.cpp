@@ -478,5 +478,20 @@ int main(int argc, char** argv) {
     g.wyrm().cooledT = Wyrm::kCooled;
     step(g, 20);
     shot("59_cinder_wyrm_cooled", 640, 480, false);
+    // The Clockwork Seneschal in the keep hall: awake, then overloaded and stunned.
+    g.save().keepDynamos = 3;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_KEEP, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 16 9 -37.5");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 30);
+    g.setMode(Mode::Playing);
+    step(g, 220);
+    shot("60_clockwork_seneschal", 640, 480, false);
+    g.seneschal().stunT = Seneschal::kStun;
+    step(g, 20);
+    shot("61_seneschal_overloaded", 640, 480, false);
     return 0;
 }

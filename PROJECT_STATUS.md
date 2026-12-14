@@ -1,6 +1,6 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.15._
+_Updated 2026-12-14. Prototype 0.16._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
@@ -67,6 +67,8 @@ Verified by `k64_tests`, 61/61 passing on Linux.
   - Fenna walks it and collects the Frost Heartstone, which makes four
 - **0.15 additions (tested):** the Cinder Wyrm rises when Fenna stands on the mesa; earth and fire hits do nothing to the molten crust; Tidefin's bubbles cool it, Stonehorn cracks the slumped head, and it falls after three coolings; the Ember Heartstone stays sealed until then; the Wyrm's Stair appears and Fenna walks and hops down it to the south shore without touching lava.
 - Screenshots reviewed (0.15): the Cinder Wyrm molten over the rim, then cooled and slumped.
+- **0.16 additions (tested):** the Clockwork Seneschal wakes when Fenna enters the keep hall; plain blows do nothing; Stormtail's storm hits fill its overload and stun it; it falls after three overloads; the Clockwork Heartstone stays locked until then.
+- Screenshots reviewed (0.16): the Seneschal awake in the hall (new flagstone floor), then overloaded.
 - **0.14 additions (tested):**
   - the hub's north-east gate stays shut until the Clockwork Heartstone is home
   - Tidefin dives and bubbles open Abysshell's cage on the bed; it is too light for a plate; the Undertow pushes it back out of the channel

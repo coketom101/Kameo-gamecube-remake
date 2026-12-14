@@ -114,6 +114,9 @@ void Game::enterRegion(int region, int arrival) {
     wyrm_ = Wyrm{};
     wyrm_.base = {-8, 0, -24};
     wyrm_.defeated = region != REGION_HIGHLANDS || save_.wyrmDefeated;
+    sene_ = Seneschal{};
+    sene_.pos = {16, world_.groundHeight(16, -44, 50.f, 0.5f), -44};
+    sene_.defeated = region != REGION_KEEP || save_.seneschalDefeated;
     for (Updraft& u : world_.updrafts) u.active = !u.needsBeacons || save_.highlandBeacons == 3;
     for (Box& b : world_.boxes)
         if (b.kind == BoxKind::Gate)
@@ -349,6 +352,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateHydra(dt);
     updateHailmother(dt);
     updateWyrm(dt);
+    updateSeneschal(dt);
     updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
@@ -428,6 +432,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
     if (dmg > 0) hitHydra(pt, radius, el, dmg);
     if (dmg > 0) hitHailmother(pt, radius, el, dmg);
     if (dmg > 0) hitWyrm(pt, radius, el, dmg);
+    if (dmg > 0) hitSeneschal(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -573,7 +578,8 @@ void Game::updateProjectiles(float dt) {
         if ((hitBoss(pr.pos, pr.radius, pr.element, pr.damage) || hitGolem(pr.pos, pr.radius, pr.element, pr.damage) ||
              hitHydra(pr.pos, pr.radius, pr.element, pr.damage) ||
              hitHailmother(pr.pos, pr.radius, pr.element, pr.damage) ||
-             hitWyrm(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
+             hitWyrm(pr.pos, pr.radius, pr.element, pr.damage) ||
+             hitSeneschal(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
             pr.life = 0;
             continue;
         }
@@ -659,6 +665,10 @@ void Game::updatePickups(float) {
         return;
     }
     if (region_ == REGION_KEEP) {
+        if (!save_.gearHeartstone && !save_.seneschalDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
+            if (messageT_ <= 0) showMessage("A brass clockwork lock grips the Heartstone. Its warden holds the key.");
+            return;
+        }
         if (!save_.gearHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
             save_.gearHeartstone = true;
             synth_.play(Sfx::Heartstone);
@@ -758,7 +768,7 @@ bool Game::saveToSlot(int slot) const {
       << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated
       << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
-    f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nplates=" << save_.sanctumPlates
+    f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\nplates=" << save_.sanctumPlates
       << "\ntideheart=" << save_.tideHeartstone;
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
@@ -812,6 +822,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "wyrm") save_.wyrmDefeated = v == "1";
             else if (k == "dynamos") save_.keepDynamos = std::clamp(std::stoi(v), 0, 3);
             else if (k == "gearheart") save_.gearHeartstone = v == "1";
+            else if (k == "seneschal") save_.seneschalDefeated = v == "1";
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);
             else if (k == "tideheart") save_.tideHeartstone = v == "1";
             else if (k == "dug") {

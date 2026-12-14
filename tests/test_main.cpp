@@ -1819,10 +1819,16 @@ TEST(clockspire_keep_rods_and_dynamos) {
     CHECK(!gate);
     s.run(60, [](InputState& in, int i) { in.held[BTN_JUMP] = i < 2; });
     CHECK(s.g.player().pos.y > 21.f);  // on top of the spire
-    // Through the open gate for the Clockwork Heartstone.
+    // Through the open gate. The Seneschal wakes and its lock holds the Heartstone
+    // (its fight has its own test).
     s.g.transformTo(FORM_HEROINE);
     s.place(16, -30, 0);
     walk(s, 150);
+    CHECK(!sv.gearHeartstone);
+    CHECK(s.g.seneschal().awake);
+    sv.seneschalDefeated = true;
+    s.place(16, -38, 0);
+    walk(s, 60);
     CHECK(sv.gearHeartstone);
     CHECK(s.g.heartstoneCount() == 6);
     CHECK(s.g.saveToSlot(6));
@@ -2004,6 +2010,59 @@ TEST(cinder_wyrm_cool_and_crack) {
     std::printf("    fenna walked the stair to (%.2f, %.2f, %.2f)\n", s.g.player().pos.x, s.g.player().pos.y, s.g.player().pos.z);
     CHECK(s.g.player().pos.z > -2.f && s.g.player().pos.y > 0.f);
     CHECK(s.g.lastMessage().find("lava") == std::string::npos);
+    return ok;
+}
+
+TEST(clockwork_seneschal_overload) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().keepDynamos = 3;
+    s.g.enterRegion(REGION_KEEP, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    Seneschal& b = s.g.seneschal();
+    CHECK(!b.awake && !b.defeated);
+    s.place(16, -34, 0);
+    walk(s, 40);
+    CHECK(b.awake);
+    s.run(300);
+    float hp0 = b.hp;
+    s.g.hitSeneschal(b.pos + Vec3{0, 2.2f, 0}, 1.f, Element::Earth, 3.f);
+    CHECK(b.hp == hp0);
+    // Stormtail's sparks overload it; Stonehorn hits the open gear-core.
+    s.g.save().unlocked[FORM_STORMTAIL] = true;
+    s.g.save().unlocked[FORM_STONEHORN] = true;
+    int rounds = 0, stuns = 0;
+    bool sawRing = false;
+    while (!b.defeated && rounds < 12) {
+        ++rounds;
+        auto faceIt = [&](float dist) {
+            Vec3 f{std::sin(b.yaw), 0, std::cos(b.yaw)};
+            Vec3 at = b.pos - f * dist;
+            s.place(at.x, at.z, std::atan2(at.x - b.pos.x, at.z - b.pos.z));
+        };
+        s.g.transformTo(FORM_HEROINE);
+        faceIt(2.1f);
+        s.g.transformTo(FORM_STORMTAIL);
+        for (int i = 0; i < 600 && b.stunT <= 0; ++i) {
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+            sawRing |= b.ringR >= 0;
+        }
+        if (b.stunT <= 0) continue;
+        ++stuns;
+        s.g.transformTo(FORM_HEROINE);
+        faceIt(2.5f);
+        s.g.transformTo(FORM_STONEHORN);
+        for (int i = 0; i < 300 && b.stunT > 0 && !b.defeated; ++i)
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+    }
+    std::printf("    seneschal fell after %d rounds (%d overloads)\n", rounds, stuns);
+    CHECK(b.defeated && s.g.save().seneschalDefeated);
+    CHECK(stuns >= 3 && sawRing);
+    s.g.transformTo(FORM_HEROINE);
+    s.place(16, -38, 0);
+    walk(s, 60);
+    CHECK(s.g.save().gearHeartstone);
     return ok;
 }
 

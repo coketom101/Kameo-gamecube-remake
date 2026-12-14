@@ -711,6 +711,8 @@ void World::buildKeep() {
     addRockBox({18, wy, -36.4f}, {24, wt, -35.6f});
     addRockBox({14, 15.f, -36.4f}, {18, wt, -35.6f});
     addRockBox({14, wy, -36.2f}, {18, 15.f, -35.8f}, BoxKind::Gate);
+    const float hallFloor = terrainHeight(16, -42);  // flagstone floor inside the hall
+    addRockBox({8.4f, hallFloor - 0.5f, -47.6f}, {23.6f, hallFloor + 0.06f, -36.4f});
     heartstone = {16, terrainHeight(16, -42) + 1.2f, -42};
     motes = {onGround(0, 30, 0.8f), onGround(-8, 20, 0.8f), onGround(10, 16, 0.8f), onGround(-20, 0, 0.8f),
              onGround(24, -2, 0.8f),

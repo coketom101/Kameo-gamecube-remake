@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0 (2026-12-14)
+- **Clockwork Seneschal** (original boss): a brass automaton that guards the Clockwork Heartstone inside the Clockspire Keep hall. It steps down from its plinth when Fenna enters.
+  - It stamps out shockwave rings (watch the wind-up and jump them) and plods after intruders.
+  - Its plating shrugs off ordinary blows. Storm hits (Stormtail's Spark Snap and Bolt Dash) build overload; five of them short it out and it slumps, stunned, for a few seconds of free hits (earth hits hardest).
+  - It takes three overloads to beat. Its brass lock grips the Heartstone until it falls.
+- The keep hall now has a flagstone floor.
+- 62 headless tests.
+
 ## 0.15.0 (2026-12-14)
 - **Cinder Wyrm** (original boss): a serpent of molten rock that rises out of the lava beside the Ember Mesa.
   - Blows and fire glance off its glowing crust. Cool it with water or frost (Tidefin's bubbles or Frostmaw's breath) and its head slumps onto the rim, stunned, for a few seconds of free hits (earth hits hardest).

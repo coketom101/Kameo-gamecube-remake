@@ -140,6 +140,7 @@ void Game::render(Rasterizer& r) {
     renderBombs(r);
     renderHailmother(r);
     renderWyrm(r);
+    renderSeneschal(r);
     renderRegionProps(r);
     {  // dig spots: soft mounds of turned earth with a glint
         static Mesh soil;
@@ -183,7 +184,7 @@ void Game::render(Rasterizer& r) {
         a.time = time_;
         models_.draw(r, tex_, MDL_HEARTSTONE, Mat4::translate(world_.heartstone), a);
         if ((region_ == REGION_GLADE && !save_.bossDefeated) || (region_ == REGION_FROSTFALL && !save_.hailDefeated) ||
-            (region_ == REGION_HIGHLANDS && !save_.wyrmDefeated)) {
+            (region_ == REGION_HIGHLANDS && !save_.wyrmDefeated) || (region_ == REGION_KEEP && !save_.seneschalDefeated)) {
             AnimState s;
             models_.draw(r, tex_, MDL_CAGE, Mat4::translate(world_.heartstone - Vec3{0, 1.2f, 0}) * Mat4::scale({1.3f, 1.2f, 1.3f}), s);
         }

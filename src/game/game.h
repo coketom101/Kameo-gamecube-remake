@@ -150,6 +150,16 @@ struct Wyrm {
     static constexpr float kRadius = 1.4f, kWakeR = 14.f, kCooled = 5.f, kCoolCap = 4.f, kMesaY = 11.f;
 };
 
+// The Clockwork Seneschal, the Clockspire Keep boss (original design).
+struct Seneschal {
+    Vec3 pos;
+    float yaw = 0;
+    bool awake = false, defeated = false;
+    float hp = 12, overload = 0, stunT = 0, stunDamage = 0, flash = 0, hitCd = 0, animTime = 0;
+    float stompCd = 2.5f, windT = -1, ringR = -1;
+    static constexpr float kRadius = 1.4f, kStun = 5.f, kStunCap = 4.f;
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -205,6 +215,7 @@ struct SaveData {
     std::array<int, REGION_COUNT> dug{};
     int keepDynamos = 0;           // Clockspire Keep: bitmask of charged dynamos (1 lift, 2 gate)
     bool gearHeartstone = false;
+    bool seneschalDefeated = false;
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
@@ -234,6 +245,8 @@ public:
     Hydra& hydra() { return hydra_; }
     Hailmother& hailmother() { return hail_; }
     Wyrm& wyrm() { return wyrm_; }
+    Seneschal& seneschal() { return sene_; }
+    bool hitSeneschal(const Vec3& pt, float radius, Element el, float dmg);
     Vec3 wyrmHead() const;
     bool hitWyrm(const Vec3& pt, float radius, Element el, float dmg);
     bool hitHailmother(const Vec3& pt, float radius, Element el, float dmg);
@@ -292,6 +305,8 @@ private:
     void quakeSlam();
     void updateHailmother(float dt);
     void updateWyrm(float dt);
+    void updateSeneschal(float dt);
+    void renderSeneschal(Rasterizer& r);
     void renderWyrm(Rasterizer& r);
     void renderHailmother(Rasterizer& r);
     void freezeWaterAt(const Vec3& p);
@@ -330,6 +345,7 @@ private:
     Hydra hydra_;
     Hailmother hail_;
     Wyrm wyrm_;
+    Seneschal sene_;
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);
