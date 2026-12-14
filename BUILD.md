@@ -35,3 +35,8 @@ Settings, saves (`save0.sav` is the autosave, slots 1 to 3), `shapebloom.log` an
 Saves and settings from builds before 0.18 (under `KameoReconstruction\Kameo64`) are copied into the new folder the first time the game starts.
 
 Command-line flags: `--gamecube`, `--n64`, `--enhanced`, `--crt`, `--fullscreen`.
+
+## Checking a build on a PC
+`shapebloom.exe --smoke-test` starts a game, visits every region while rendering real frames, saves `smoke_test.bmp` to the data folder and exits with code 0. The log ends with `SMOKE TEST PASSED`.
+
+The `windows-check` GitHub Actions workflow cross-builds the exe with MinGW exactly like the release zips, then runs `k64_tests.exe` and the smoke test on a Windows runner.

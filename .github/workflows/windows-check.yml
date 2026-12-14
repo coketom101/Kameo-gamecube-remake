@@ -1,0 +1,63 @@
+# Builds the Windows release exactly as the shipped zips are built (MinGW-w64 cross-compile on
+# Linux), then runs it on a real Windows machine: the headless test suite, and the game itself
+# in --smoke-test mode (real window, real renderer, every region, then a clean exit).
+name: windows-check
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "tests/**", "tools/**", "CMakeLists.txt", "cmake/**", ".github/workflows/windows-check.yml"]
+  workflow_dispatch:
+
+jobs:
+  cross-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 cmake ninja-build
+      - name: Configure
+        run: cmake -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build-win
+      - name: Collect
+        run: |
+          mkdir -p out/assets
+          cp build-win/shapebloom.exe build-win/k64_tests.exe build-win/k64_modelcheck.exe out/
+          cp -r assets/models out/assets/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shapebloom-win64
+          path: out/
+
+  run-on-windows:
+    needs: cross-build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: shapebloom-win64
+          path: game
+      - name: Headless test suite
+        shell: pwsh
+        run: |
+          cd game
+          ./k64_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test the game exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "game/shapebloom.exe" -ArgumentList "--smoke-test" -PassThru -Wait
+          $log = Join-Path $env:APPDATA "Shapebloom/Shapebloom/shapebloom.log"
+          if (Test-Path $log) { Get-Content $log } else { Write-Host "no log at $log" }
+          $crash = Join-Path $env:APPDATA "Shapebloom/Shapebloom/crash.log"
+          if (Test-Path $crash) { Get-Content $crash }
+          Write-Host "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+          if (-not (Select-String -Path $log -Pattern "SMOKE TEST PASSED" -Quiet)) { exit 1 }
+      - name: Keep the log and screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke-results
+          path: ${{ env.APPDATA }}/Shapebloom/Shapebloom/

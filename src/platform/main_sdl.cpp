@@ -82,7 +82,11 @@ int main(int argc, char** argv) {
     settings.setDefaultKeys();
     std::string settingsPath = app.prefPath + "settings.ini";
     if (!settings.load(settingsPath)) settings.save(settingsPath);
+    // --smoke-test: start a game, visit every region while rendering and presenting real
+    // frames, save a screenshot, then quit with exit code 0. Used to check a build on a PC.
+    int smokeFrames = -1;
     for (int i = 1; i < argc; ++i) {
+        if (!std::strcmp(argv[i], "--smoke-test")) smokeFrames = 0;
         if (!std::strcmp(argv[i], "--gamecube")) settings.presentation = 0;
         if (!std::strcmp(argv[i], "--n64")) settings.presentation = 1;
         if (!std::strcmp(argv[i], "--enhanced")) settings.presentation = 2;
@@ -126,7 +130,30 @@ int main(int argc, char** argv) {
     float mouseDX = 0, mouseDY = 0;
     int shotCounter = 0;
 
+    if (smokeFrames >= 0) logf("smoke test: starting");
     while (running && !game.quitRequested()) {
+        if (smokeFrames >= 0) {
+            // One region every 60 frames, starting from a fresh game.
+            int f = smokeFrames++;
+            if (f == 30) {
+                game.startNewGame();
+                game.setMode(Mode::Playing);
+            }
+            if (f > 30 && (f - 30) % 60 == 0) {
+                int r = (f - 30) / 60;
+                if (r < REGION_COUNT) {
+                    game.enterRegion(r, 0);
+                    game.setMode(Mode::Playing);
+                    logf("smoke test: region %d (%s) ok", r, regionName(r));
+                } else {
+                    std::string p = app.prefPath + "smoke_test.bmp";
+                    raster.saveBMP(p, settings.useDither());
+                    logf("smoke test: screenshot %s", p.c_str());
+                    logf("SMOKE TEST PASSED (%d frames)", f);
+                    running = false;
+                }
+            }
+        }
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             switch (ev.type) {
@@ -241,6 +268,7 @@ int main(int argc, char** argv) {
         last = now;
         if (frame > 0.25) frame = 0.25;
         acc += frame;
+        if (smokeFrames >= 0) acc = simDt;  // one fixed step per presented frame
         // Camera input: mouse is per-frame, stick and arrow keys are rates.
         float camRateX = (ks[SDL_SCANCODE_RIGHT] ? 1.f : 0.f) - (ks[SDL_SCANCODE_LEFT] ? 1.f : 0.f) + axis(SDL_GAMEPAD_AXIS_RIGHTX);
         float camRateY = (ks[SDL_SCANCODE_DOWN] ? 1.f : 0.f) - (ks[SDL_SCANCODE_UP] ? 1.f : 0.f) + axis(SDL_GAMEPAD_AXIS_RIGHTY);
@@ -264,7 +292,7 @@ int main(int argc, char** argv) {
         }
 
         // Frame pacing: GameCube-era mode targets 60 FPS, N64 retro mode 30 FPS.
-        int cap = settings.frameCap();
+        int cap = smokeFrames >= 0 ? 0 : settings.frameCap();
         if (cap > 0) {
             Uint64 minNs = Uint64(1e9 / cap);
             Uint64 t = SDL_GetTicksNS();
