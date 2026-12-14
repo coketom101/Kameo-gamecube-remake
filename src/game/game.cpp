@@ -89,6 +89,7 @@ void Game::enterRegion(int region, int arrival) {
         if (b.kind == BoxKind::Ice && (region == REGION_CAVERNS ? save_.cavernIce : save_.iceMelted)) b.alive = false;
         if (b.kind == BoxKind::Obsidian && save_.obsidianBroken) b.alive = false;
         if (b.kind == BoxKind::GrownVine) b.alive = save_.vineGrown;
+        if (b.kind == BoxKind::Crust) b.alive = save_.wyrmDefeated;
     }
     projectiles_.clear();
     particles_.clear();
@@ -110,6 +111,9 @@ void Game::enterRegion(int region, int arrival) {
     hail_.pos = {0, world_.terrainHeight(0, 8), 8};
     hail_.yaw = 0;
     hail_.defeated = region != REGION_FROSTFALL || save_.hailDefeated;
+    wyrm_ = Wyrm{};
+    wyrm_.base = {-8, 0, -24};
+    wyrm_.defeated = region != REGION_HIGHLANDS || save_.wyrmDefeated;
     for (Updraft& u : world_.updrafts) u.active = !u.needsBeacons || save_.highlandBeacons == 3;
     for (Box& b : world_.boxes)
         if (b.kind == BoxKind::Gate)
@@ -344,6 +348,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     updateGolem(dt);
     updateHydra(dt);
     updateHailmother(dt);
+    updateWyrm(dt);
     updateCompanions(dt);
     for (Cage& c : cages_) c.shake = std::max(0.f, c.shake - dt);
     if (p_.health <= 0) {
@@ -422,6 +427,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
     if (dmg > 0) hitGolem(pt, radius, el, dmg);
     if (dmg > 0) hitHydra(pt, radius, el, dmg);
     if (dmg > 0) hitHailmother(pt, radius, el, dmg);
+    if (dmg > 0) hitWyrm(pt, radius, el, dmg);
     for (Enemy& e : enemies_)
         if (e.alive && length(e.pos + Vec3{0, 0.7f, 0} - pt) < radius + 0.7f) damageEnemy(e, dmg, el, p_.pos);
     for (Cage& c : cages_) {
@@ -566,7 +572,8 @@ void Game::updateProjectiles(float dt) {
         }
         if ((hitBoss(pr.pos, pr.radius, pr.element, pr.damage) || hitGolem(pr.pos, pr.radius, pr.element, pr.damage) ||
              hitHydra(pr.pos, pr.radius, pr.element, pr.damage) ||
-             hitHailmother(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
+             hitHailmother(pr.pos, pr.radius, pr.element, pr.damage) ||
+             hitWyrm(pr.pos, pr.radius, pr.element, pr.damage)) && pr.kind != 1) {
             pr.life = 0;
             continue;
         }
@@ -662,6 +669,10 @@ void Game::updatePickups(float) {
         return;
     }
     if (region_ == REGION_HIGHLANDS) {
+        if (!save_.emberHeartstone && !save_.wyrmDefeated && length(world_.heartstone - c) < 3.f + fs.radius) {
+            if (messageT_ <= 0) showMessage("A shimmering heat seal covers the Heartstone. The Cinder Wyrm's fire feeds it.");
+            return;
+        }
         if (!save_.emberHeartstone && length(world_.heartstone - c) < 1.6f + fs.radius) {
             save_.emberHeartstone = true;
             synth_.play(Sfx::Heartstone);
@@ -745,7 +756,7 @@ bool Game::saveToSlot(int slot) const {
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\ncavernice=" << save_.cavernIce << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome
       << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated
-      << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\ndug=";
+      << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nplates=" << save_.sanctumPlates
       << "\ntideheart=" << save_.tideHeartstone;
@@ -798,6 +809,7 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "hail") save_.hailDefeated = v == "1";
             else if (k == "beacons") save_.highlandBeacons = std::clamp(std::stoi(v), 0, 3);
             else if (k == "emberheart") save_.emberHeartstone = v == "1";
+            else if (k == "wyrm") save_.wyrmDefeated = v == "1";
             else if (k == "dynamos") save_.keepDynamos = std::clamp(std::stoi(v), 0, 3);
             else if (k == "gearheart") save_.gearHeartstone = v == "1";
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);

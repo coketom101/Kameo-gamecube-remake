@@ -6,7 +6,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 |---|---|---|---|---|
 | Enchanted Forest (Whisperwood Glade) | Starting woodland, ruins, pond grotto | Stonehorn, Emberclaw, Tidefin, Thornroot, Galecrest | Bramble Matriarch (charge cracks bark, fire burns bulbs) | **Playable**, boss built |
 | Crystal Caverns | Glowing crystals, mining trench, underground lake | Magmaback (built); Burrowfang, Lumisprite (planned) | Prism Golem (built) | **First chamber playable** |
-| Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm | **Playable** (0.11), boss planned |
+| Molten Highlands | Lava river, updrafts, beacon braziers | Pyrowing (built) | Cinder Wyrm (built) | **Playable** (0.11), boss built (0.15) |
 | Clockspire Keep (renamed from "Forgotten Kingdom") | Ruined clockwork castle, lightning rods, machinery | Stormtail (built) | Clockwork Seneschal | **Playable** (0.13), boss planned |
 | Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Tide Leviathan | **Playable** (0.14), boss planned |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
@@ -63,7 +63,8 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - Pyrowing is caged near the arrival. Its Fire Dart lights the two **beacon braziers** on basalt columns out in the lava (x ±18); nothing else can reach them.
 - The **Ember Vent** (always on) lifts Pyrowing to 10 m; from there it glides onto the 6 m **Cinder Stack** mid-river.
 - Lighting both beacons wakes the **Great Vent** (15 m) beside the stack. Riding it is the only way onto the 11 m **Ember Mesa**, where the **Ember Heartstone** sits in a shrine.
-- 10 motes (one on the stack, one high in the Ember Vent, two on the mesa), 3 glowgrubs, 3 enemies. Boss (Cinder Wyrm) still to do.
+- 10 motes (one on the stack, one high in the Ember Vent, two on the mesa), 3 glowgrubs, 3 enemies.
+- **Cinder Wyrm** (boss, 0.15, original reconstruction): a serpent of molten rock that rises from the lava beside the mesa and leans over the rim when someone stands there. Blows and fire glance off its molten crust; water or frost (Tidefin's bubbles, Frostmaw's breath) cools it to stone, and its head slumps onto the rim for 5 s, where any non-fire blow cracks it (earth hits harder, capped per cooling). It spits magma globs. Its heat seals the Ember Heartstone; once it falls, its cooled coils form the **Wyrm's Stair** from the mesa down to the south shore.
 - **Burrowfang** (0.12) is caged on the mesa. **Ash Hollow**, east of the arrival, is an 8.5 m stockade with no gate: Burrowfang tunnels in for an 11th mote and a dig spot.
 - **Dig spots** (0.12): 2 in the hub, 2 in the glade, 2 in the Highlands.
 

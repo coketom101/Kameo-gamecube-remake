@@ -142,6 +142,14 @@ struct Hailmother {
     static constexpr float kRadius = 2.6f, kWakeR = 13.f, kExposed = 6.f, kExposeCap = 4.f, kHailFall = 1.2f;
 };
 
+// The Cinder Wyrm, the Molten Highlands boss (original design).
+struct Wyrm {
+    Vec3 base;  // where the neck leaves the lava
+    bool awake = false, defeated = false;
+    float hp = 12, heat = 1, cooledT = 0, cooledDamage = 0, flash = 0, hitCd = 0, animTime = 0, spitCd = 2;
+    static constexpr float kRadius = 1.4f, kWakeR = 14.f, kCooled = 5.f, kCoolCap = 4.f, kMesaY = 11.f;
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -193,6 +201,7 @@ struct SaveData {
     bool hailDefeated = false;
     int highlandBeacons = 0;       // bitmask of lit beacon braziers in the Molten Highlands (3 = both)
     bool emberHeartstone = false;
+    bool wyrmDefeated = false;
     std::array<int, REGION_COUNT> dug{};
     int keepDynamos = 0;           // Clockspire Keep: bitmask of charged dynamos (1 lift, 2 gate)
     bool gearHeartstone = false;
@@ -224,6 +233,9 @@ public:
     Golem& golem() { return golem_; }
     Hydra& hydra() { return hydra_; }
     Hailmother& hailmother() { return hail_; }
+    Wyrm& wyrm() { return wyrm_; }
+    Vec3 wyrmHead() const;
+    bool hitWyrm(const Vec3& pt, float radius, Element el, float dmg);
     bool hitHailmother(const Vec3& pt, float radius, Element el, float dmg);
     size_t bombCount() const { return bombs_.size(); }
     static constexpr float kBombFuse = 2.f, kBombRadius = 3.2f;
@@ -279,6 +291,8 @@ private:
     void renderRegionProps(Rasterizer& r);
     void quakeSlam();
     void updateHailmother(float dt);
+    void updateWyrm(float dt);
+    void renderWyrm(Rasterizer& r);
     void renderHailmother(Rasterizer& r);
     void freezeWaterAt(const Vec3& p);
     void updateBombs(float dt);
@@ -315,6 +329,7 @@ private:
     Golem golem_;
     Hydra hydra_;
     Hailmother hail_;
+    Wyrm wyrm_;
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);

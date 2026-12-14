@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.14._
+_Updated 2026-12-14. Prototype 0.15._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 60/60 passing on Linux.
+Verified by `k64_tests`, 61/61 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -65,6 +65,8 @@ Verified by `k64_tests`, 60/60 passing on Linux.
   - in Frostfall, Fenna can't swim the lake and is sent back with a "too cold" message
   - Frostmaw breathes a walkway of floes from the shore to the island
   - Fenna walks it and collects the Frost Heartstone, which makes four
+- **0.15 additions (tested):** the Cinder Wyrm rises when Fenna stands on the mesa; earth and fire hits do nothing to the molten crust; Tidefin's bubbles cool it, Stonehorn cracks the slumped head, and it falls after three coolings; the Ember Heartstone stays sealed until then; the Wyrm's Stair appears and Fenna walks and hops down it to the south shore without touching lava.
+- Screenshots reviewed (0.15): the Cinder Wyrm molten over the rim, then cooled and slumped.
 - **0.14 additions (tested):**
   - the hub's north-east gate stays shut until the Clockwork Heartstone is home
   - Tidefin dives and bubbles open Abysshell's cage on the bed; it is too light for a plate; the Undertow pushes it back out of the channel

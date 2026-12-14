@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.0 (2026-12-14)
+- **Cinder Wyrm** (original boss): a serpent of molten rock that rises out of the lava beside the Ember Mesa.
+  - Blows and fire glance off its glowing crust. Cool it with water or frost (Tidefin's bubbles or Frostmaw's breath) and its head slumps onto the rim, stunned, for a few seconds of free hits (earth hits hardest).
+  - It spits magma globs. It takes three coolings to beat.
+  - Its heat seals the Ember Heartstone. Once it falls, its cooled coils form a stair from the mesa back down to the shore, so the way home no longer needs Pyrowing.
+- 61 headless tests.
+
 ## 0.14.0 (2026-12-14)
 - **Abysshell** (original, Water): a squat bell-shelled deep-water walker. Select it with the \\ key. The roster is complete: all 14 creatures are playable.
   - Too heavy to float, it sinks and walks the lake bed, climbs steep underwater slopes and shrugs off currents.

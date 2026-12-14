@@ -1686,11 +1686,16 @@ TEST(molten_highlands_updraft_chain) {
     });
     std::printf("    great vent lifted pyrowing to %.2f m\n", peak);
     CHECK(peak > 13.f);
-    // ...and glide north to the shrine for the Ember Heartstone.
+    // ...and glide north to the shrine. The Cinder Wyrm's heat seals the Ember Heartstone
+    // (its fight has its own test).
     s.run(500, [&](InputState& in, int) {
         steer(s, in, 0, -42);
         in.held[BTN_JUMP] = !s.g.player().onGround;
     });
+    CHECK(!s.g.save().emberHeartstone);
+    CHECK(s.g.wyrm().awake);
+    s.g.save().wyrmDefeated = true;
+    s.run(60, [&](InputState& in, int) { steer(s, in, 0, -42); });
     CHECK(s.g.save().emberHeartstone);
     CHECK(s.g.heartstoneCount() == 5);
     CHECK(s.g.saveToSlot(6));
@@ -1937,6 +1942,68 @@ TEST(tidewell_sanctum_plates_and_undertow) {
     Sim t;
     CHECK(t.g.loadFromSlot(6));
     CHECK(t.g.save().sanctumPlates == 7 && t.g.save().tideHeartstone);
+    return ok;
+}
+
+TEST(cinder_wyrm_cool_and_crack) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().frostHeartstone = true;
+    s.g.enterRegion(REGION_HIGHLANDS, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    Wyrm& w = s.g.wyrm();
+    CHECK(!w.awake && !w.defeated);
+    bool stair = false;
+    for (const Box& b : s.g.world().boxes) stair |= b.kind == BoxKind::Crust && b.alive;
+    CHECK(!stair);
+    // Stand on the mesa facing the rim; the wyrm rises.
+    s.place(-8, -35, kPi);
+    s.run(30);
+    CHECK(w.awake);
+    s.run(300);
+    // Blows and fire just glance off the molten crust.
+    float hp0 = w.hp;
+    s.g.hitWyrm(s.g.wyrmHead(), 1.f, Element::Earth, 3.f);
+    s.run(10);
+    s.g.hitWyrm(s.g.wyrmHead(), 1.f, Element::Fire, 3.f);
+    CHECK(w.hp == hp0 && w.cooledT <= 0);
+    // Tidefin's bubbles cool it; it slumps onto the rim and Stonehorn's horn cracks it.
+    s.g.save().unlocked[FORM_TIDEFIN] = true;
+    s.g.save().unlocked[FORM_STONEHORN] = true;
+    int rounds = 0, cooled = 0;
+    while (!w.defeated && rounds < 12) {
+        ++rounds;
+        s.g.transformTo(FORM_HEROINE);
+        s.place(-8, -34.5f, kPi);
+        s.g.transformTo(FORM_TIDEFIN);
+        for (int i = 0; i < 600 && w.cooledT <= 0; ++i)
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 12) < 2; });
+        if (w.cooledT <= 0) continue;
+        ++cooled;
+        Vec3 h = s.g.wyrmHead();
+        s.g.transformTo(FORM_HEROINE);
+        s.place(h.x, h.z - 2.2f, kPi);
+        s.g.transformTo(FORM_STONEHORN);
+        for (int i = 0; i < 300 && w.cooledT > 0 && !w.defeated; ++i)
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+    }
+    std::printf("    cinder wyrm fell after %d rounds (%d coolings)\n", rounds, cooled);
+    CHECK(w.defeated && s.g.save().wyrmDefeated);
+    CHECK(cooled >= 3);
+    stair = false;
+    for (const Box& b : s.g.world().boxes) stair |= b.kind == BoxKind::Crust && b.alive;
+    CHECK(stair);
+    // The cooled coils make a stair from the mesa back down to the south shore.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(-14, -33, kPi);
+    s.run(600, [&](InputState& in, int i) {
+        steer(s, in, -14, 2);
+        in.held[BTN_JUMP] = (i % 40) < 2;
+    });
+    std::printf("    fenna walked the stair to (%.2f, %.2f, %.2f)\n", s.g.player().pos.x, s.g.player().pos.y, s.g.player().pos.z);
+    CHECK(s.g.player().pos.z > -2.f && s.g.player().pos.y > 0.f);
+    CHECK(s.g.lastMessage().find("lava") == std::string::npos);
     return ok;
 }
 

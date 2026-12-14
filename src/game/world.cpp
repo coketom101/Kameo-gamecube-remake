@@ -632,6 +632,11 @@ void World::buildHighlands() {
     // Updrafts: the Ember Vent always blows; the Great Vent wakes when both beacons burn.
     updrafts.push_back({{-6, -3, -7.5f}, 2.2f, 10.f, false, true});
     updrafts.push_back({{6, -3, -21.f}, 2.4f, 15.f, true, false});
+    // The Wyrm's Stair: cooled coils stepping from the mesa down to the south shore (after the boss).
+    for (int i = 0; i < 11; ++i) {
+        float z0 = -31.5f + i * 2.6f, top = 10.8f - i * 0.95f;
+        addRockBox({-16.f, -4.f, z0}, {-12.f, top, z0 + 2.6f}, BoxKind::Crust);
+    }
     // Shrine on the mesa.
     float my = terrainHeight(0, -42);
     for (int s = -1; s <= 1; s += 2) addRockBox({s * 2.4f - 0.4f, my - 1, -44.4f}, {s * 2.4f + 0.4f, my + 3.4f, -43.6f});
@@ -792,6 +797,7 @@ void World::buildBoxMeshes() {
             case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
             case BoxKind::Lift:
             case BoxKind::Gate:
+            case BoxKind::Crust:
             case BoxKind::Ice:
             case BoxKind::Rune:
             case BoxKind::Phantom:
@@ -1125,6 +1131,10 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             d.blend = Blend::Alpha;
             d.alpha = 0.6f + 0.15f * std::sin(time * 3.f);
             d.tint = {1.2f, 0.95f, 0.5f};
+        } else if (b.kind == BoxKind::Crust) {
+            d.model = Mat4::translate(c);
+            d.tex = tex.get(TEX_CRACKED);
+            d.tint = {0.5f, 0.42f, 0.42f};
         } else if (b.kind == BoxKind::Lift) {
             d.model = Mat4::translate(c);
             d.tex = tex.get(TEX_STONE);

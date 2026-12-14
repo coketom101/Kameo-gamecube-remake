@@ -464,5 +464,19 @@ int main(int argc, char** argv) {
     g.setCameraYaw(0);
     step(g, 60);
     shot("57_sanctum_tide_gate", 640, 480, false);
+    // The Cinder Wyrm over the Ember Mesa rim: molten, then cooled and slumped.
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_HIGHLANDS, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp -4 11 -37");
+    g.player().yaw = kPi - 0.4f;
+    g.setCameraYaw(kPi - 0.4f);
+    step(g, 30);
+    g.setMode(Mode::Playing);
+    step(g, 220);
+    shot("58_cinder_wyrm_molten", 640, 480, false);
+    g.wyrm().cooledT = Wyrm::kCooled;
+    step(g, 20);
+    shot("59_cinder_wyrm_cooled", 640, 480, false);
     return 0;
 }

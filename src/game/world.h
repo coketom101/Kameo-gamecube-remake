@@ -8,9 +8,10 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe, Palisade, Lift, Gate };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe, Palisade, Lift, Gate, Crust };
 // Moss: a thin climbable face that only Clingtail can grip. Rune: a sealed barrier lifted by a puzzle.
 // Floe: an ice platform Frostmaw freezes onto water (added at runtime).
+// Crust: cooled lava rock that only appears once a puzzle or boss is done (Highlands stair).
 // Lift: a machine platform that moves (Clockspire Keep). Gate: bronze bars opened by machinery.
 // Palisade: a stake wall sunk in soft soil; Burrowfang tunnels underneath it.
 // Phantom: a crystal step that is only solid (and clearly visible) while Lumisprite glows nearby.
