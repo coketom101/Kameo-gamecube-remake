@@ -285,7 +285,7 @@ void World::build(const TextureBank& tex, Region r) {
     boxes.clear();
     portals.clear(); arrivals.clear(); npcs.clear(); pedestals.clear(); crystals.clear(); cageSpots.clear();
     motes.clear(); enemySpawns.clear(); treeSpots.clear();
-    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear();
+    crystalMesh_.clear(); bigTree_.clear(); bigCanopy_.clear(); braziers.clear(); updrafts.clear(); digSpots.clear();
     lava = r == REGION_HIGHLANDS;
     food.clear();
     if (r == REGION_HUB) buildHub();
@@ -396,6 +396,7 @@ void World::buildHub() {
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
     food = {{-18, terrainHeight(-18, -4) + 0.3f, -4}, {12, terrainHeight(12, 16) + 0.3f, 16}};
+    digSpots = {{-12, terrainHeight(-12, -22), -22}, {22, terrainHeight(22, 8), 8}};
     // Mossback Spire: a rock lookout whose east face only Clingtail can scale.
     addRockBox({-20, -1, 13}, {-14, 9, 19});
     addRockBox({-14, -1, 14}, {-13.6f, 9, 18}, BoxKind::Moss);
@@ -580,12 +581,22 @@ void World::buildHighlands() {
     for (int s = -1; s <= 1; s += 2) addRockBox({s * 2.4f - 0.4f, my - 1, -44.4f}, {s * 2.4f + 0.4f, my + 3.4f, -43.6f});
     addRockBox({-2.8f, my + 3.4f, -44.4f}, {2.8f, my + 4.0f, -43.6f});
     heartstone = {0, my + 1.2f, -42};
-    cageSpots = {{onGround(-12, 28), 11 /* FORM_PYROWING */}};
+    cageSpots = {{onGround(-12, 28), 11 /* FORM_PYROWING */}, {onGround(9, -38), 12 /* FORM_BURROWFANG */}};
+    // Ash Hollow: a stockade of tall stakes with no gate. Burrowfang tunnels under it.
+    {
+        float g = terrainHeight(34, 22) - 1.5f, t = terrainHeight(34, 22) + 8.5f;
+        addRockBox({29.7f, g, 16.7f}, {38.3f, t, 17.3f}, BoxKind::Palisade);
+        addRockBox({29.7f, g, 26.7f}, {38.3f, t, 27.3f}, BoxKind::Palisade);
+        addRockBox({29.7f, g, 17.3f}, {30.3f, t, 26.7f}, BoxKind::Palisade);
+        addRockBox({37.7f, g, 17.3f}, {38.3f, t, 26.7f}, BoxKind::Palisade);
+    }
+    digSpots = {onGround(35.5f, 23.5f), onGround(-34, 30)};
     motes = {onGround(0, 30, 0.8f), onGround(-8, 22, 0.8f), onGround(10, 20, 0.8f), onGround(-24, 4, 0.8f),
              onGround(26, 0, 0.8f), onGround(-40, 20, 0.8f),
              {0, 6.8f, -16},                                  // on the Cinder Stack
              {-6, 8.5f, -7.5f},                               // high in the Ember Vent
-             onGround(-6, -38, 0.8f), onGround(6, -38, 0.8f)};  // on the mesa
+             onGround(-6, -38, 0.8f), onGround(6, -38, 0.8f),   // on the mesa
+             onGround(33, 21, 0.8f)};                           // inside Ash Hollow
     food = {onGround(14, 32, 0.3f), onGround(-30, 22, 0.3f), {1, 6.3f, -15}};
     enemySpawns = {onGround(12, 18), onGround(-14, 10), onGround(20, 4)};
 }
@@ -605,6 +616,23 @@ void World::buildBoxMeshes() {
             case BoxKind::Solid: p.color = {0.95f, 0.9f, 0.85f}; addBox(rocks_, h, p); break;
             case BoxKind::Floe: break;  // runtime ice floes are drawn by Game
             case BoxKind::Ledge: p.color = {0.75f, 0.6f, 0.45f}; addBox(ledges_, h, p); break;
+            case BoxKind::Palisade: {  // a row of sharpened timber stakes
+                p.color = {0.55f, 0.42f, 0.32f};
+                bool alongX = h.x > h.z;
+                float len = alongX ? h.x : h.z;
+                int n = std::max(1, int(len / 0.35f));
+                for (int k = 0; k < n; ++k) {
+                    float o = -len + (k + 0.5f) * (2 * len / n);
+                    Vec3 c = (b.mn + b.mx) * 0.5f + (alongX ? Vec3{o, 0, 0} : Vec3{0, 0, o});
+                    float tip = 0.35f + 0.25f * float((k * 7) % 3);
+                    Prim sp = p;
+                    sp.xf = Mat4::translate({c.x, b.mn.y, c.z});
+                    addCylinder(ledges_, 0.32f, 0.32f, h.y * 2 - tip, 6, sp);
+                    sp.xf = Mat4::translate({c.x, b.mx.y - tip, c.z});
+                    addCylinder(ledges_, 0.32f, 0.02f, tip, 6, sp);
+                }
+                break;
+            }
             case BoxKind::Vine: p.uvScale = 0.3f; addBox(vines_, h, p); break;
             case BoxKind::Moss: p.uvScale = 0.35f; p.color = {0.8f, 1.0f, 0.75f}; addBox(moss_, h, p); break;
             case BoxKind::Ice:
@@ -672,6 +700,7 @@ void World::gladeSpots() {
     enemySpawns = {onGround(8, 12), onGround(-6, -8), onGround(12, -12), onGround(-10, -45), onGround(40, -45),
                    onGround(-46, 28)};
     cageSpots = {{cageStonehorn, 1}, {cageEmberclaw, 2}, {cageTidefin, 3}, {cageThornroot, 4}, {cageGalecrest, 5}};
+    digSpots = {onGround(-30, 2), onGround(14, 50)};
 }
 
 void World::buildDecor(const TextureBank&) {
@@ -801,7 +830,7 @@ float World::groundHeight(float x, float z, float y, float radius, float step, i
     float inset = radius * 0.5f;
     for (size_t i = 0; i < boxes.size(); ++i) {
         const Box& b = boxes[i];
-        if (!b.alive || (b.kind == BoxKind::Phantom && !revealPhantoms)) continue;
+        if (!b.alive || (b.kind == BoxKind::Phantom && !revealPhantoms) || (b.kind == BoxKind::Palisade && burrowing)) continue;
         if (x < b.mn.x - inset || x > b.mx.x + inset || z < b.mn.z - inset || z > b.mx.z + inset) continue;
         if (b.mx.y <= y + step && b.mx.y > g) {
             g = b.mx.y;
@@ -816,7 +845,7 @@ int World::resolveCylinder(Vec3& feet, float radius, float height, float step) c
     for (int iter = 0; iter < 2; ++iter)
         for (size_t i = 0; i < boxes.size(); ++i) {
             const Box& b = boxes[i];
-            if (!b.alive || (b.kind == BoxKind::Phantom && !revealPhantoms)) continue;
+            if (!b.alive || (b.kind == BoxKind::Phantom && !revealPhantoms) || (b.kind == BoxKind::Palisade && burrowing)) continue;
             if (feet.y + height <= b.mn.y || feet.y + step >= b.mx.y) continue;  // no vertical overlap / can step up
             float cx = clampf(feet.x, b.mn.x, b.mx.x), cz = clampf(feet.z, b.mn.z, b.mx.z);
             float dx = feet.x - cx, dz = feet.z - cz;

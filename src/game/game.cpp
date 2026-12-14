@@ -63,6 +63,7 @@ void Game::enterRegion(int region, int arrival) {
     }
     p_.vel = {};
     p_.state = PState::Ground;
+    p_.burrowed = false;
     p_.lastSafe = p_.pos;
     camYaw_ = p_.yaw;
     camPitch_ = 0.3f;
@@ -349,7 +350,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
 }
 
 void Game::hurtPlayer(float dmg, const Vec3& from) {
-    if (p_.invuln > 0 || god_) return;
+    if (p_.invuln > 0 || god_ || p_.burrowed) return;
     p_.health -= dmg;
     p_.invuln = 1.0f;
     Vec3 away = p_.pos - from;
@@ -429,6 +430,7 @@ void Game::hitWorldAt(const Vec3& pt, float radius, Element el, float dmg) {
                                    : c.creature == FORM_SPRINGHOP ? "Hold K to coil its legs, release for a huge Coil Leap."
                                    : c.creature == FORM_LUMISPRITE ? "Its glow makes phantom crystal steps solid. K: Radiant Pulse heals."
                                    : c.creature == FORM_FROSTMAW ? "Hold K for Freeze Breath: it turns water into ice floes you can walk on."
+                                   : c.creature == FORM_BURROWFANG ? "Press K on soft ground to burrow and tunnel under stockades; K again to pop up. It digs up glinting mounds too."
                                    : c.creature == FORM_PYROWING ? "Its Fire Dart (J) flies far and seeks unlit braziers. Tap jump in the air to flap, and glide into updrafts."
                                                                   : "Tidefin swims fast. Hold K in deep water to dive.";
                 showMessage(std::string("You rescued ") + formStats(c.creature).name + "! Hold Q to transform. " + hint, 6.f);
@@ -706,7 +708,8 @@ bool Game::saveToSlot(int slot) const {
     f << "\nregion=" << region_ << "\ncavernwall=" << save_.cavernWall << "\ncavernice=" << save_.cavernIce << "\nobsidian=" << save_.obsidianBroken
       << "\ncavernheart=" << save_.cavernHeartstone << "\ngolem=" << save_.golemDefeated << "\nhome=" << save_.heartstonesHome
       << "\nruinswall=" << save_.ruinsWall << "\nbraziers=" << save_.ruinsBraziers << "\nruinsheart=" << save_.ruinsHeartstone << "\nhydra=" << save_.hydraDefeated << "\nfrostheart=" << save_.frostHeartstone << "\nhail=" << save_.hailDefeated
-      << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone;
+      << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\ndug=";
+    for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -756,6 +759,12 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "hail") save_.hailDefeated = v == "1";
             else if (k == "beacons") save_.highlandBeacons = std::clamp(std::stoi(v), 0, 3);
             else if (k == "emberheart") save_.emberHeartstone = v == "1";
+            else if (k == "dug") {
+                std::stringstream ds(v);
+                std::string tok;
+                int i = 0;
+                while (std::getline(ds, tok, ',') && i < REGION_COUNT) save_.dug[i++] = std::stoi(tok);
+            }
             else if (k == "obsidian") save_.obsidianBroken = v == "1";
             else if (k == "food") save_.food = std::clamp(std::stoi(v), 0, kMaxFood);
             else if (k == "tempers") {
@@ -884,7 +893,7 @@ std::string Game::runCommand(const std::string& cmd) {
         fillSlots();
         return "all creatures unlocked";
     }
-    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-11"; }
+    if (c == "form") { int f = -1; ss >> f; if (f >= 0 && f < FORM_COUNT) { save_.unlocked[f] = true; transformTo(Form(f)); return "ok"; } return "form 0-12"; }
     if (c == "tp") { Vec3 v; ss >> v.x >> v.y >> v.z; p_.pos = v; p_.vel = {}; p_.state = PState::Air; return "teleported"; }
     if (c == "heal") { p_.health = p_.maxHealth; p_.magic = p_.maxMagic; p_.energy = 100; return "healed"; }
     if (c == "xp") { int n = 0; ss >> n; save_.progress[p_.form].xp += n; return "level " + std::to_string(save_.progress[p_.form].level()); }

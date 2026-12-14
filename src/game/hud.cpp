@@ -1,5 +1,6 @@
 // Scene rendering, HUD, menus and overlays.
 #include "game/game.h"
+#include "render/meshbuild.h"
 #include "core/log.h"
 #include "render/font.h"
 
@@ -20,6 +21,7 @@ ModelId modelFor(Form f) {
         case FORM_LUMISPRITE: return MDL_LUMISPRITE;
         case FORM_FROSTMAW: return MDL_FROSTMAW;
         case FORM_PYROWING: return MDL_PYROWING;
+        case FORM_BURROWFANG: return MDL_BURROWFANG;
         default: return MDL_FENNA;
     }
 }
@@ -136,6 +138,26 @@ void Game::render(Rasterizer& r) {
     renderBombs(r);
     renderHailmother(r);
     renderRegionProps(r);
+    {  // dig spots: soft mounds of turned earth with a glint
+        static Mesh soil;
+        if (soil.verts.empty()) {
+            Prim sp;
+            sp.color = {0.48f, 0.37f, 0.25f};
+            sp.uvScale = 0;
+            sp.xf = Mat4::scale({1.f, 0.35f, 1.f});
+            addSphere(soil, 0.7f, 7, 4, sp);
+        }
+        for (size_t i = 0; i < world_.digSpots.size(); ++i) {
+            if (save_.dug[region_] & (1 << i)) continue;
+            DrawParams d;
+            d.dynamicLight = true;
+            d.model = Mat4::translate(world_.digSpots[i]);
+            r.draw(soil, d);
+            float tw = 0.5f + 0.5f * std::sin(time_ * 3.f + i * 1.7f);
+            r.billboard(world_.digSpots[i] + Vec3{0.2f, 0.35f, 0.1f}, 0.5f + 0.3f * tw, {1.0f, 0.9f, 0.6f}, 0.4f + 0.5f * tw,
+                        Blend::Additive, tex_.get(TEX_SPARK));
+        }
+    }
     for (size_t i = 0; i < world_.food.size(); ++i) {  // glowgrubs
         if (i < foodTaken_.size() && foodTaken_[i]) continue;
         AnimState a;
@@ -187,6 +209,21 @@ void Game::render(Rasterizer& r) {
     // Player
     if (mode_ != Mode::Title) {
         bool blink = p_.invuln > 0 && p_.state != PState::Dodge && int(time_ * 20) % 2 == 0;
+        if (p_.burrowed) {  // only a moving hump of earth shows where Burrowfang is
+            static Mesh mound;
+            if (mound.verts.empty()) {
+                Prim mp;
+                mp.color = {0.5f, 0.38f, 0.26f};
+                mp.uvScale = 0;
+                mp.xf = Mat4::scale({1.f, 0.4f, 1.3f});
+                addSphere(mound, 0.6f, 8, 4, mp);
+            }
+            DrawParams d;
+            d.dynamicLight = true;
+            d.model = Mat4::translate(p_.pos + Vec3{0, 0.02f * std::sin(time_ * 20.f), 0}) * Mat4::rotateY(p_.yaw);
+            r.draw(mound, d);
+            blink = true;
+        }
         if (!blink) {
             AnimState a;
             a.time = p_.animTime;

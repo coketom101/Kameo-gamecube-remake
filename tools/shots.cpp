@@ -375,5 +375,26 @@ int main(int argc, char** argv) {
     g.setCameraYaw(0);
     step(g, 230);
     shot("49_ember_mesa_shrine", 640, 480, false);
+    // Burrowfang: standing at Ash Hollow's stockade, then tunnelling underneath it.
+    g.save().unlocked[FORM_BURROWFANG] = true;
+    g.transformTo(FORM_HEROINE);
+    g.runCommand("tp 31 0 11");
+    g.player().yaw = kPi - 0.3f;
+    g.setCameraYaw(kPi - 0.3f);
+    step(g, 10);
+    g.transformTo(FORM_BURROWFANG);
+    step(g, 40);
+    shot("50_burrowfang_stockade", 640, 480, false);
+    {
+        InputState in;
+        in.held[BTN_SPECIAL] = in.pressed[BTN_SPECIAL] = true;
+        g.update(1.f / 60.f, in);
+    }
+    for (int i = 0; i < 40; ++i) {
+        InputState in;
+        in.moveY = 1.f;
+        g.update(1.f / 60.f, in);
+    }
+    shot("51_burrowfang_tunnelling", 640, 480, false);
     return 0;
 }

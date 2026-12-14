@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 (2026-12-14)
+- **Burrowfang** (original, Earth): a stocky digger with a slate shovel plate, jutting lower fangs and big amber claws. It is caged on the Ember Mesa; select it with the [ key.
+  - **Burrow** (K on soft ground): tunnel along as a moving hump of earth, safe from harm, and pass under stockade walls. K again pops up with a shower of earth that knocks back anything nearby.
+  - **Dig spots**: glinting mounds in the hub, the glade and the Highlands. Each hides a glowgrub.
+- **Ash Hollow** in the Molten Highlands: a gateless stockade with an 11th mote and a dig spot inside.
+- 12 of 14 creatures playable. 57 headless tests.
+
 ## 0.11.0 (2026-12-14)
 - **Pyrowing** (original, Fire): a lean ember falcon. Select it with the = key.
   - **Fire Dart** flies about 30 m and bends toward unlit braziers ahead.

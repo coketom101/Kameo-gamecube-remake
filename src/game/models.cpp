@@ -503,6 +503,53 @@ void buildPyrowing(Model& m) {
     addFin(m.parts[P_TAIL2].mesh, {0, 0, 0}, {-0.3f, 0.06f, 0.75f}, {0.3f, 0.06f, 0.75f}, col(ember));
 }
 
+// ---------------- Burrowfang (ambush digger, original design) ----------------
+// A stocky, low-slung digger with dusty ochre fur, a slate shovel plate over its snout,
+// two jutting lower fangs, small bright eyes and huge amber digging claws on its forelegs.
+enum { D_BODY, D_HEAD, D_LEG_FL, D_LEG_FR, D_LEG_BL, D_LEG_BR, D_RIDGE1, D_RIDGE2 };
+void buildBurrowfang(Model& m) {
+    const Vec3 fur{0.72f, 0.56f, 0.34f}, dark{0.45f, 0.34f, 0.22f}, slate{0.42f, 0.44f, 0.48f}, claw{0.95f, 0.7f, 0.3f},
+        fang{0.95f, 0.92f, 0.85f}, eye{0.95f, 0.85f, 0.3f};
+    addPart(m, {0, 0.5f, 0}, -1);
+    addPart(m, {0, 0.05f, -0.72f}, D_BODY);
+    addPart(m, {-0.42f, -0.15f, -0.42f}, D_BODY);
+    addPart(m, {0.42f, -0.15f, -0.42f}, D_BODY);
+    addPart(m, {-0.38f, -0.15f, 0.42f}, D_BODY);
+    addPart(m, {0.38f, -0.15f, 0.42f}, D_BODY);
+    addPart(m, {0, 0.38f, -0.1f}, D_BODY, 1);
+    addPart(m, {0, 0.42f, 0.25f}, D_BODY, 2);
+    Mesh& b = m.parts[D_BODY].mesh;
+    addSphere(b, 0.55f, 8, 6, col(fur, S(1.0f, 0.7f, 1.3f)));
+    addSphere(b, 0.4f, 6, 4, col(dark, T(0, 0.18f, 0.1f) * S(0.9f, 0.5f, 1.2f)));  // darker saddle
+    addCylinder(b, 0.12f, 0.03f, 0.35f, 5, col(dark, T(0, 0.0f, 0.68f) * Mat4::rotateX(kPi / 2 + 0.3f)));  // stubby tail
+    Mesh& h = m.parts[D_HEAD].mesh;
+    addSphere(h, 0.3f, 7, 5, col(fur, S(1.1f, 0.8f, 1.1f)));
+    addBox(h, {0.24f, 0.04f, 0.26f}, col(slate, T(0, 0.17f, -0.12f) * Mat4::rotateX(0.25f)));  // shovel plate
+    addBox(h, {0.2f, 0.03f, 0.06f}, col(slate * 0.9f, T(0, 0.08f, -0.38f)));                  // plate lip
+    addSphere(h, 0.06f, 4, 3, col({0.15f, 0.12f, 0.12f}, T(0, -0.02f, -0.36f)));               // nose
+    addSphere(h, 0.045f, 4, 3, col(eye, T(-0.15f, 0.08f, -0.22f)));
+    addSphere(h, 0.045f, 4, 3, col(eye, T(0.15f, 0.08f, -0.22f)));
+    for (int s = 0; s < 2; ++s) {
+        float sx = s ? 1.f : -1.f;
+        addCylinder(h, 0.045f, 0.0f, 0.2f, 4, col(fang, T(sx * 0.09f, -0.14f, -0.3f)));  // jutting lower fangs
+    }
+    for (int i = 0; i < 4; ++i) {
+        Mesh& l = m.parts[D_LEG_FL + i].mesh;
+        bool front = i < 2;
+        addCylinder(l, front ? 0.16f : 0.13f, front ? 0.14f : 0.12f, 0.3f, 5, col(dark, Mat4::rotateX(kPi)));
+        if (front)
+            for (int c = -1; c <= 1; ++c)  // big amber digging claws
+                addCylinder(l, 0.05f, 0.0f, 0.26f, 4,
+                            col(claw, T(c * 0.07f, -0.32f, -0.08f) * Mat4::rotateX(-kPi / 2 - 0.5f)));
+        else
+            addBox(l, {0.12f, 0.04f, 0.14f}, col(dark * 0.9f, T(0, -0.32f, -0.03f)));
+    }
+    for (int i = 0; i < 3; ++i)  // a ridge of stiff dark bristles, growing with evolution
+        addCylinder(m.parts[D_RIDGE1].mesh, 0.07f, 0.0f, 0.22f, 4, col(dark, T(0, 0, -0.2f + 0.2f * i)));
+    for (int i = 0; i < 3; ++i)
+        addBox(m.parts[D_RIDGE2].mesh, {0.16f, 0.05f, 0.1f}, col(slate, T(0, 0.02f, -0.15f + 0.15f * i)));  // stone back plates
+}
+
 // Gait helper: leg swing for quadrupeds.
 float gait(float t, float phase, float amount) { return std::sin(t + phase) * amount; }
 
@@ -525,11 +572,12 @@ void ModelBank::build() {
     buildLumisprite(models_[MDL_LUMISPRITE]);
     buildFrostmaw(models_[MDL_FROSTMAW]);
     buildPyrowing(models_[MDL_PYROWING]);
+    buildBurrowfang(models_[MDL_BURROWFANG]);
 }
 
 const char* ModelBank::fileName(ModelId id) {
     static const char* kNames[MDL_COUNT] = {"fenna", "stonehorn", "emberclaw", "tidefin", "bramble", "cage",
-                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing"};
+                                            "mote", "heartstone", "thornroot", "galecrest", "magmaback", "clingtail", "springhop", "lumisprite", "frostmaw", "pyrowing", "burrowfang"};
     return kNames[id];
 }
 
@@ -811,6 +859,22 @@ void ModelBank::draw(Rasterizer& r, const TextureBank&, ModelId id, const Mat4& 
             local[W_HEAD] = Mat4::rotateY(std::sin(t * 1.1f) * 0.12f);
             if (a.specialT >= 0) local[W_HEAD] = Mat4::rotateX(0.25f);
             if (a.attackT >= 0) local[W_LEG_FR] = Mat4::rotateX(-1.6f * std::sin(a.attackT * kPi));
+            break;
+        }
+        case MDL_BURROWFANG: {
+            // a low scurry; the forelegs scoop while digging (attack) and the head ducks
+            float amt = a.mode == AnimMode::Ground ? 0.7f * sp : 0.f;
+            local[D_LEG_FL] = local[D_LEG_BR] = Mat4::rotateX(std::sin(cyc * 0.9f) * amt);
+            local[D_LEG_FR] = local[D_LEG_BL] = Mat4::rotateX(-std::sin(cyc * 0.9f) * amt);
+            rootRoll = std::sin(cyc * 0.9f) * 0.06f * sp;
+            rootOffset.y = std::fabs(std::sin(cyc * 0.9f)) * 0.04f * sp;
+            local[D_HEAD] = Mat4::rotateX(-0.1f + std::sin(t * 1.3f) * 0.05f);
+            if (a.attackT >= 0) {
+                float k = std::sin(a.attackT * kPi);
+                local[D_LEG_FL] = Mat4::rotateX(-1.4f * k);
+                local[D_LEG_FR] = Mat4::rotateX(-1.4f * std::sin(std::min(1.f, a.attackT * 1.4f) * kPi));
+                local[D_HEAD] = Mat4::rotateX(0.3f * k);
+            }
             break;
         }
         case MDL_PYROWING: {

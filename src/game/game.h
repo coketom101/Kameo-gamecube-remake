@@ -41,6 +41,7 @@ struct Player {
     bool leaping = false;    // in a Coil Leap (exempt from the short-hop cut)
     int flaps = 0;           // Pyrowing: wing beats used since leaving the ground
     bool emberDive = false;  // Pyrowing: diving head first; bursts into flame on landing
+    bool burrowed = false;   // Burrowfang: tunnelling underground
 };
 
 struct Enemy {
@@ -189,6 +190,7 @@ struct SaveData {
     bool hailDefeated = false;
     int highlandBeacons = 0;       // bitmask of lit beacon braziers in the Molten Highlands (3 = both)
     bool emberHeartstone = false;
+    std::array<int, REGION_COUNT> dug{};  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
     std::vector<CreatureProgress> thornlings;  // captured companions
     Vec3 pos;
@@ -278,6 +280,8 @@ private:
     void renderHydra(Rasterizer& r);
     int& brazierMask(int region) { return region == REGION_HIGHLANDS ? save_.highlandBeacons : save_.ruinsBraziers; }
     int maxFlaps() const;
+    bool digNear(const Vec3& at);  // Burrowfang digs up a nearby mound; true if it found one
+    void surface();               // Burrowfang pops back out of the ground
     bool& wallFlag(int region) {
         return region == REGION_CAVERNS ? save_.cavernWall : region == REGION_RUINS ? save_.ruinsWall : save_.wallBroken;
     }

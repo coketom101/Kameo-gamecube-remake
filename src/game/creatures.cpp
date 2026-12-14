@@ -29,6 +29,8 @@ const FormStats& formStats(Form f) {
          "Frost Swipe", "Freeze Breath"},
         {"Pyrowing", Element::Fire, 3.2f, 6.0f, 30.f, 10.0f, 24.f, 0.45f, 1.0f, true, false, false, false, 0.f,
          "Fire Dart", "Ember Dive"},
+        {"Burrowfang", Element::Earth, 3.4f, 6.5f, 30.f, 8.0f, 30.f, 0.6f, 1.0f, false, false, false, false, 0.f,
+         "Claw Rake", "Burrow"},
     };
     return kStats[f];
 }
@@ -76,7 +78,7 @@ const std::array<RosterEntry, 14>& roster() {
         {"Thornroot", Element::Plant, "Snaring support", "Grows climbable vines", "Seed sockets, vine bridges",
          {"Sproutling", "Thornroot", "Elderroot"}, true},
         {"Burrowfang", Element::Earth, "Ambush digger", "Tunnels under walls", "Dig spots, buried switches",
-         {"Diglet", "Burrowfang", "Quakefang"}, false},
+         {"Diglet", "Burrowfang", "Quakefang"}, true},
         {"Clingtail", Element::Earth, "Nimble climber, tongue snap", "Scales mossy walls", "Reaches high alcoves, snatches items",
          {"Stickling", "Clingtail", "Cragclinger"}, true},
         {"Stormtail", Element::Storm, "Lightning dasher", "Chain-dash between rods", "Powers machinery",

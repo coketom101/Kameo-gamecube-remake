@@ -322,7 +322,7 @@ TEST(elements_and_progression) {
     CHECK(p.stage() == 2);
     int implemented = 0;
     for (auto& r : roster()) implemented += r.implemented;
-    CHECK(roster().size() == 14 && implemented == 11);
+    CHECK(roster().size() == 14 && implemented == 12);
     return ok;
 }
 
@@ -1698,6 +1698,55 @@ TEST(molten_highlands_updraft_chain) {
     CHECK(t.g.loadFromSlot(6));
     CHECK(t.g.save().emberHeartstone && t.g.save().highlandBeacons == 3);
     CHECK(t.g.region() != REGION_HIGHLANDS || t.g.world().updrafts[1].active);
+    return ok;
+}
+
+TEST(burrowfang_tunnels_under_stockade) {
+    bool ok = true;
+    Sim s;
+    s.g.runCommand("god");
+    s.g.save().frostHeartstone = true;
+    s.g.enterRegion(REGION_HIGHLANDS, 0);
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    // Fenna can't get into Ash Hollow: the stakes are too tall and there is no gate.
+    s.place(34, 14, kPi);
+    s.run(90, [&](InputState& in, int) { steer(s, in, 34, 22); });
+    CHECK(s.g.player().pos.z < 16.7f);
+    CHECK(s.g.lastMessage().find("stockade") != std::string::npos);
+    // Burrowfang digs in and tunnels underneath.
+    s.g.save().unlocked[FORM_BURROWFANG] = true;
+    s.place(34, 14, kPi);
+    CHECK(s.g.transformTo(FORM_BURROWFANG));
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.player().burrowed);
+    CHECK(!s.g.transformTo(FORM_HEROINE));  // must surface first
+    s.run(70, [&](InputState& in, int) { steer(s, in, 34, 17.0f); });
+    // Right under the stakes there's no room to come up.
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.player().burrowed);
+    int food0 = s.g.save().food;
+    s.run(120, [&](InputState& in, int) { steer(s, in, 35.5f, 23.5f, 0.3f); });
+    CHECK(s.g.player().pos.z > 17.3f && s.g.player().pos.z < 26.7f);
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(!s.g.player().burrowed);
+    CHECK(s.g.save().dug[REGION_HIGHLANDS] & 1);  // popped up on the dig spot and dug it
+    CHECK(s.g.save().food == food0 + 1);
+    s.run(60);
+    s.run(90, [&](InputState& in, int) { steer(s, in, 33, 21, 0.2f); });
+    int n = int(s.g.save().motes[REGION_HIGHLANDS].size());
+    CHECK(n == 11 && s.g.save().motes[REGION_HIGHLANDS][n - 1]);
+    // ...and tunnels back out again.
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(s.g.player().burrowed);
+    s.run(200, [&](InputState& in, int) { steer(s, in, 34, 13); });
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    s.run(60);
+    CHECK(!s.g.player().burrowed && s.g.player().pos.z < 16.f);
+    // Dug spots stay dug.
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6));
+    CHECK(t.g.save().dug[REGION_HIGHLANDS] & 1);
     return ok;
 }
 

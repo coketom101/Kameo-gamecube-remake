@@ -1,12 +1,12 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.11._
+_Updated 2026-12-14. Prototype 0.12._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
 
 ## Verified working
-Verified by `k64_tests`, 56/56 passing on Linux.
+Verified by `k64_tests`, 57/57 passing on Linux.
 - Renderer: projection, culling, depth, near clipping, RGB555 dither, CRT, bilinear, three-point filter, bloom
 - Movement: running, variable jump, glide (falls more than 2× slower), vine climb to the plateau
 - Puzzles:
@@ -65,6 +65,8 @@ Verified by `k64_tests`, 56/56 passing on Linux.
   - in Frostfall, Fenna can't swim the lake and is sent back with a "too cold" message
   - Frostmaw breathes a walkway of floes from the shore to the island
   - Fenna walks it and collects the Frost Heartstone, which makes four
+- **0.12 additions (tested):** Fenna is stopped by the Ash Hollow stockade; Burrowfang burrows, can't transform or surface under the stakes, tunnels inside, pops up on the dig spot (glowgrub +1), collects the mote, tunnels back out; dug spots survive save and load.
+- Screenshots reviewed (0.12): Burrowfang at the stockade, the burrow mound tunnelling toward it.
 - **0.11 additions (tested):**
   - Pyrowing gets exactly two wing beats per flight (peak gain about 4.1 m, short of the mesa from the stack); Ember Dive plunges and burns an enemy where it lands
   - the hub's south-east gate stays shut until the Frost Heartstone is home, then leads to the Molten Highlands

@@ -33,6 +33,10 @@ bool Game::transformTo(Form f) {
         showMessage("You can't transform while climbing.");
         return false;
     }
+    if (p_.burrowed) {
+        showMessage("Surface first (press K).");
+        return false;
+    }
     // Make sure the larger body fits here.
     Vec3 test = p_.pos;
     world_.resolveCylinder(test, to.radius, to.height);
@@ -60,6 +64,7 @@ bool Game::transformTo(Form f) {
              : f == FORM_LUMISPRITE ? Vec3{1.0f, 0.95f, 0.6f}
              : f == FORM_FROSTMAW ? Vec3{0.75f, 0.9f, 1.0f}
              : f == FORM_PYROWING ? Vec3{1.0f, 0.55f, 0.15f}
+             : f == FORM_BURROWFANG ? Vec3{0.75f, 0.6f, 0.35f}
                                    : Vec3{0.7f, 1, 0.9f};
     burst(p_.pos + Vec3{0, 0.8f, 0}, c, 28, 5.f, 0.5f, 0.7f);
     synth_.play(Sfx::Transform);
@@ -71,6 +76,7 @@ int Game::maxFlaps() const { return save_.progress[FORM_PYROWING].stage() >= 2 ?
 
 void Game::updatePlayer(float dt, const InputState& in) {
     const FormStats& fs = formStats(p_.form);
+    world_.burrowing = p_.burrowed;
     p_.animTime += dt;
     p_.stateT += dt;
     p_.invuln = std::max(0.f, p_.invuln - dt);
@@ -109,6 +115,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
     bool walk = in.held[BTN_WALK];
     float topSpeed = walk ? fs.walkSpeed : lerp(fs.walkSpeed, fs.runSpeed, saturate((mag - 0.5f) * 2.f));
     if (p_.form == FORM_EMBERCLAW) topSpeed *= stageMul(save_, FORM_EMBERCLAW, 0.08f);
+    if (p_.burrowed) topSpeed *= 1.2f * stageMul(save_, FORM_BURROWFANG, 0.1f);
     float targetSpeed = mag * topSpeed * (strafing ? 0.85f : 1.f);
 
     auto setState = [&](PState s) {
@@ -141,7 +148,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
     // Actions available in most states
     bool canAct = p_.state == PState::Ground || p_.state == PState::Air || p_.state == PState::Swim ||
                   p_.state == PState::Glide;
-    if (canAct && in.pressed[BTN_ATTACK]) playerAttack();
+    if (canAct && in.pressed[BTN_ATTACK] && !p_.burrowed) playerAttack();
     playerSpecial(dt, in.pressed[BTN_SPECIAL], in.held[BTN_SPECIAL]);
     // Magmaback's third ability (stage 2): Dodge lays a Magma Bomb instead of rolling.
     if (in.pressed[BTN_DODGE] && p_.state == PState::Ground && p_.form == FORM_MAGMABACK &&
@@ -150,7 +157,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
             bombs_.push_back({p_.pos + forwardOf(p_.yaw) * -0.8f});
             synth_.play(Sfx::Charge);
         }
-    } else if (in.pressed[BTN_DODGE] && (p_.state == PState::Ground) ) {
+    } else if (in.pressed[BTN_DODGE] && p_.state == PState::Ground && !p_.burrowed) {
         setState(PState::Dodge);
         Vec3 d = mag > 0.1f ? wish : forwardOf(p_.yaw);
         p_.yaw = yawOf(d);
@@ -172,7 +179,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
             steerHorizontal(fs.accel, targetSpeed);
             faceWish(12.f);
             p_.vel.y = 0;
-            if (in.pressed[BTN_JUMP]) {
+            if (in.pressed[BTN_JUMP] && !p_.burrowed) {
                 p_.vel.y = fs.jumpVel;
                 setState(PState::Air);
                 synth_.play(Sfx::Jump);
@@ -320,6 +327,12 @@ void Game::updatePlayer(float dt, const InputState& in) {
     Vec3 old = p_.pos;
     float oldGround = ground;
     if (p_.state != PState::Climb) p_.pos += p_.vel * dt;
+    if (p_.burrowed && world_.inWater(p_.pos.x, p_.pos.z) && world_.terrainHeight(p_.pos.x, p_.pos.z) < world_.waterLevel() + 0.2f) {
+        p_.pos.x = old.x;  // the soil turns to mud under water (or rock under lava)
+        p_.pos.z = old.z;
+        p_.vel.x = p_.vel.z = 0;
+        if (messageT_ <= 0) showMessage(world_.lava ? "Solid rock under the lava. No way through." : "Too wet to dig any further.", 1.5f);
+    }
     int touched = world_.resolveCylinder(p_.pos, fs.radius, fs.height);
 
     // Charging into breakable / solid walls
@@ -371,6 +384,10 @@ void Game::updatePlayer(float dt, const InputState& in) {
     if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Obsidian && messageT_ <= 0) {
         showMessage(save_.unlocked[FORM_MAGMABACK] ? "Volcanic glass. Only a mighty Quake Slam could shatter it."
                                                    : "A wall of black volcanic glass. Nothing here can scratch it.");
+    }
+    if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Palisade && messageT_ <= 0) {
+        showMessage(save_.unlocked[FORM_BURROWFANG] ? "A stockade of stakes in soft soil. Burrowfang could tunnel under it."
+                                                    : "A tall stockade of sharpened stakes, sunk in soft soil.");
     }
     if (touched >= 0 && world_.boxes[touched].kind == BoxKind::Ice && messageT_ <= 0) {
         showMessage(save_.unlocked[FORM_EMBERCLAW] ? "Solid ice. Fire would melt it." : "A wall of magic ice blocks the way.");
@@ -546,6 +563,12 @@ void Game::playerAttack() {
             synth_.play(Sfx::Bolt);
             break;
         }
+        case FORM_BURROWFANG:  // Claw Rake: two broad shovel claws
+            p_.attackT = 0;
+            hitWorldAt(origin + forwardOf(p_.yaw) * 0.6f, 1.6f, Element::Earth, 1.8f * stageMul(save_, FORM_BURROWFANG, 0.25f));
+            burst(origin + forwardOf(p_.yaw) * 0.6f, {0.6f, 0.5f, 0.35f}, 5, 3.f, 0.4f, 0.3f);
+            synth_.play(Sfx::Hit);
+            break;
         case FORM_LUMISPRITE:  // Flare: a quick bolt of light
             p_.attackT = 0;
             projectiles_.push_back({origin, aim * 18.f, 0.9f, 1.f * stageMul(save_, FORM_LUMISPRITE, 0.25f), 0.4f,
@@ -759,6 +782,31 @@ void Game::playerSpecial(float dt, bool pressed, bool held) {
                 tongueSnap();
             }
             break;
+        case FORM_BURROWFANG:
+            // Burrow: dig into soft ground and tunnel along (under stockades), K again to pop up.
+            if (p_.burrowed) {
+                p_.energy -= 10.f * dt;
+                p_.invuln = std::max(p_.invuln, 0.1f);
+                if (int(time_ * 8) != int((time_ - dt) * 8) && p_.speed01 > 0.1f)
+                    burst(p_.pos + Vec3{0, 0.15f, 0}, {0.5f, 0.4f, 0.28f}, 3, 2.5f, 0.5f, 0.4f);
+                if (pressed || p_.energy <= 0) surface();
+            } else if (pressed && p_.state == PState::Ground) {
+                if (digNear(p_.pos)) break;
+                int gb = -1;
+                world_.groundHeight(p_.pos.x, p_.pos.z, p_.pos.y, formStats(FORM_BURROWFANG).radius, 0.55f, &gb);
+                if (gb >= 0) {
+                    showMessage("Too hard to dig here. Find soft ground.", 1.5f);
+                } else if (p_.energy < 20) {
+                    showMessage("Burrowfang's claws are tired.", 1.5f);
+                } else {
+                    p_.energy -= 10;
+                    p_.burrowed = true;
+                    p_.invuln = 0.2f;
+                    burst(p_.pos + Vec3{0, 0.3f, 0}, {0.55f, 0.45f, 0.3f}, 24, 4.f, 0.6f, 0.6f);
+                    synth_.play(Sfx::Break);
+                }
+            }
+            break;
         case FORM_PYROWING:
             // Ember Dive: fold the wings and plunge head first; flames burst where it lands.
             if (pressed && (p_.state == PState::Air || p_.state == PState::Glide) && !p_.emberDive) {
@@ -939,6 +987,49 @@ void Game::updateCamera(float dt, const InputState& in) {
     camPos_ = lerp(camPos_, want, saturate(dt * 14));
     float minY = world_.terrainHeight(camPos_.x, camPos_.z) + 0.4f;
     if (camPos_.y < minY) camPos_.y = minY;
+}
+
+// Burrowfang pops back up: a little hop and a shower of earth that knocks back anything close.
+void Game::surface() {
+    const FormStats& fs = formStats(FORM_BURROWFANG);
+    world_.burrowing = false;
+    Vec3 test = p_.pos;
+    world_.resolveCylinder(test, fs.radius, fs.height);
+    if (lenXZ(test - p_.pos) > 0.05f) {
+        world_.burrowing = true;
+        if (messageT_ <= 0) showMessage("No room to surface here. Tunnel clear of the stakes first.", 1.5f);
+        return;
+    }
+    p_.burrowed = false;
+    p_.vel.y = 6.f;
+    p_.state = PState::Air;
+    p_.stateT = 0;
+    burst(p_.pos + Vec3{0, 0.3f, 0}, {0.55f, 0.45f, 0.3f}, 30, 5.f, 0.6f, 0.7f);
+    synth_.play(Sfx::Break);
+    hitWorldAt(p_.pos + Vec3{0, 0.5f, 0}, 2.f, Element::Earth, 1.5f * stageMul(save_, FORM_BURROWFANG, 0.25f));
+    digNear(p_.pos);
+}
+
+// Dig spots: soft, glinting mounds. Burrowfang digs a glowgrub (or a little XP) out of each.
+bool Game::digNear(const Vec3& at) {
+    if (p_.form != FORM_BURROWFANG) return false;
+    int& mask = save_.dug[region_];
+    for (size_t i = 0; i < world_.digSpots.size(); ++i) {
+        if ((mask & (1 << i)) || lenXZ(world_.digSpots[i] - at) > 1.6f) continue;
+        mask |= 1 << i;
+        burst(world_.digSpots[i] + Vec3{0, 0.4f, 0}, {0.6f, 0.5f, 0.3f}, 30, 5.f, 0.6f, 0.8f);
+        synth_.play(Sfx::Collect);
+        giveFormXp(FORM_BURROWFANG, 15);
+        if (save_.food < kMaxFood) {
+            ++save_.food;
+            showMessage("Burrowfang digs up a buried glowgrub! Feed it to a creature from the Creatures screen.", 3.f);
+        } else {
+            showMessage("Burrowfang digs up an old bone and chews it happily. +15 XP", 3.f);
+        }
+        autosave();
+        return true;
+    }
+    return false;
 }
 
 }  // namespace k64

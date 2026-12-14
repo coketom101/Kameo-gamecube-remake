@@ -8,9 +8,10 @@
 
 namespace k64 {
 
-enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe };
+enum class BoxKind : uint8_t { Solid, Ice, Cracked, Vine, Ledge, GrownVine, Obsidian, Moss, Rune, Phantom, Floe, Palisade };
 // Moss: a thin climbable face that only Clingtail can grip. Rune: a sealed barrier lifted by a puzzle.
 // Floe: an ice platform Frostmaw freezes onto water (added at runtime).
+// Palisade: a stake wall sunk in soft soil; Burrowfang tunnels underneath it.
 // Phantom: a crystal step that is only solid (and clearly visible) while Lumisprite glows nearby.
 inline bool isVine(BoxKind k) { return k == BoxKind::Vine || k == BoxKind::GrownVine; }
 
@@ -79,6 +80,8 @@ public:
     std::vector<Vec3> braziers;
     std::vector<Updraft> updrafts;
     bool lava = false;  // the "water" here is molten rock
+    bool burrowing = false;  // set each frame: Burrowfang is underground, so Palisades don't block it
+    std::vector<Vec3> digSpots;  // soft mounds Burrowfang can dig up
     bool revealPhantoms = false;  // set each frame: Lumisprite's glow makes Phantom boxes solid  // Mossgate Ruins: rune braziers Emberclaw must light
     std::vector<Vec3> food;          // glowgrub spots (respawn on each visit)
     std::vector<std::pair<Vec3, int>> cageSpots;  // position, Form

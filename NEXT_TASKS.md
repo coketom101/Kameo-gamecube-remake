@@ -37,7 +37,7 @@ Thomas asked on 2026-12-13 for the feature research report to be built into deve
 20. ~~**Ruins boss**~~ done in 0.7 (Mirefang guards the sanctum seal).
 21. ~~**West waygate region**~~ done in 0.9 (Frostfall Shelf, Frostmaw, Frost Heartstone).
 22. ~~Frostfall boss~~ done in 0.10 (Hailmother). Still to do: floes melting or persisting (they reset when you leave the region).
-23. ~~Pyrowing and region 5 (Molten Highlands)~~ done in 0.11. Still to do: the remaining 3 creatures (Abysshell, Burrowfang, Stormtail) and regions 6 to 8.
+23. ~~Pyrowing and region 5 (Molten Highlands)~~ done in 0.11. Burrowfang done in 0.12. Still to do: Abysshell and Stormtail, regions 6 to 8, and buried switches for dig spots.
 24. Molten Highlands boss (Cinder Wyrm, original), Magmaback walking on cooled lava crust, and a quicker way back from the Ember Mesa than gliding.
 
 ## Keep limited

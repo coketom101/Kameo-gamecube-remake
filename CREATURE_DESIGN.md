@@ -12,7 +12,7 @@ All 12 creatures are **new designs** for this project. They are not recovered or
 | 6 | Abysshell | Water | Underwater guardian | Walks on lake beds | Heavy switches | Shellet → Abysshell → Leviashell | Planned |
 | 7 | Stonehorn | Earth | Charging bruiser | Bulldozes rubble | Breaks cracked walls | Pebblehorn → Stonehorn → Mountainhorn | **Playable** |
 | 8 | Thornroot | Plant | Snaring support | Grows climbable vines | Vine bridges | Sproutling → Thornroot → Elderroot | **Playable** |
-| 9 | Burrowfang | Earth | Ambush digger | Tunnels under walls | Buried switches | Diglet → Burrowfang → Quakefang | Planned |
+| 9 | Burrowfang | Earth | Ambush digger | Tunnels under walls | Buried switches | Diglet → Burrowfang → Quakefang | Implemented (0.12) |
 | 10 | Stormtail | Storm | Lightning dasher | Chain-dash between rods | Powers machinery | Zapkit → Stormtail → Tempesttail | Planned |
 | 11 | Galecrest | Air | Wind control | Long glide, gust jump | Windmills, clears fog | Breezling → Galecrest → Cyclonecrest | **Playable** |
 | 12 | Lumisprite | Light | Healing, light | Lights dark rooms | Reveals hidden platforms | Glimmer → Lumisprite → Radiance | Planned |
@@ -64,6 +64,12 @@ All 12 creatures are **new designs** for this project. They are not recovered or
   - Updraft riding: inside a lava updraft, gliding Pyrowing is carried up to the column's top. Other forms only get a "scorching" warning.
   - Ember Dive (K in the air, 20 energy): plunges head first and bursts into flame where it lands.
   - Evolution: Sparkwing, Pyrowing, Phoenixwing
+- **Burrowfang** (Earth, 0.12, original reconstruction): a stocky, low-slung digger with dusty ochre fur, a slate shovel plate over its snout, two jutting lower fangs and huge amber digging claws.
+  - Claw Rake (J): melee
+  - Burrow (K on soft ground): only a moving hump of earth shows. It tunnels under **stockades** (Palisade walls), takes no damage and drains energy. K again pops it up with a shower of earth that hurts anything close. It can't come up under the stakes, and it can't dig under water or lava.
+  - Dig spots: glinting mounds of turned earth in several regions. Burrowfang digs each up once for a glowgrub (or XP if the pouch is full).
+  - Caged on the Ember Mesa beside the Ember Heartstone.
+  - Evolution: Diglet, Burrowfang, Quakefang
 - **Thornlings** (tamed companions): captured with the Spirit Lantern once a wild bramble is below 50% health. They fight in a party of 2 and evolve Thornling → Briarguard → Rosewarden.
 
 ## GameCube-era systems (implemented in 0.4)

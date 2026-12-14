@@ -48,6 +48,8 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - The **Ember Vent** (always on) lifts Pyrowing to 10 m; from there it glides onto the 6 m **Cinder Stack** mid-river.
 - Lighting both beacons wakes the **Great Vent** (15 m) beside the stack. Riding it is the only way onto the 11 m **Ember Mesa**, where the **Ember Heartstone** sits in a shrine.
 - 10 motes (one on the stack, one high in the Ember Vent, two on the mesa), 3 glowgrubs, 3 enemies. Boss (Cinder Wyrm) still to do.
+- **Burrowfang** (0.12) is caged on the mesa. **Ash Hollow**, east of the arrival, is an 8.5 m stockade with no gate: Burrowfang tunnels in for an 11th mote and a dig spot.
+- **Dig spots** (0.12): 2 in the hub, 2 in the glade, 2 in the Highlands.
 
 ## Frostfall Shelf (implemented in 0.9)
 - Reached through the hub's west waygate once the Amber Heartstone is home. A snowy highland with pale light, wind-carved rocks and a freezing lake in the north half.
