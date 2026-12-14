@@ -757,6 +757,17 @@ void Game::renderMap(Rasterizer& r) {
         drawText(r, lx, ly, buf, kDim, sc);
         ly += 10 * sc;
     }
+    if (region_ != REGION_HUB) {
+        std::snprintf(buf, sizeof buf, "Seeds %d/%d", __builtin_popcount(unsigned(save_.seeds[region_] & 7)), kSeedsPerRealm);
+        drawText(r, lx, ly, buf, kDim, sc);
+        ly += 10 * sc;
+    }
+    if (hasVillager(region_)) {
+        bool done = save_.questsDone & (1 << region_);
+        std::snprintf(buf, sizeof buf, "%s: %s", villagerName(region_), done ? "helped" : "needs help");
+        drawText(r, lx, ly, buf, kDim, sc);
+        ly += 10 * sc;
+    }
     ly += 6 * sc;
     auto key = [&](const Vec3& c, const char* label) {
         r.fillRect(lx, ly + sc, 5 * sc, 5 * sc, c);

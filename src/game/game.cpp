@@ -52,6 +52,7 @@ void Game::enterRegion(int region, int arrival) {
     region_ = region;
     save_.region = region;
     world_.build(tex_, Region(region));
+    placeSecrets();
     foodTaken_.assign(world_.food.size(), false);
     std::vector<bool>& mt = save_.motes[region];
     mt.resize(world_.motes.size(), false);
@@ -190,11 +191,31 @@ void Game::giveFormXp(int form, int xp) {
     if (pr.stage() > before) {
         for (const auto& r : roster())
             if (std::string(r.name) == nm) showMessage(std::string("Evolution! ") + nm + " became " + r.stages[pr.stage()] + "!", 4.f);
-        if (p_.form == form) p_.transformFlash = 1;
+        if (p_.form == form) {
+            p_.transformFlash = 1;
+            evolveBurst();
+        }
         synth_.play(Sfx::Transform);
     } else if (pr.level() > lv) {
         showMessage(std::string(nm) + " reached level " + std::to_string(pr.level()) + "!");
     }
+}
+
+// Evolution: a ring of element-coloured sparks bursts around the creature, then a gold shower.
+void Game::evolveBurst() {
+    Vec3 c{1, 0.85f, 0.4f};
+    switch (formStats(p_.form).element) {
+        case Element::Fire: c = {1, 0.5f, 0.15f}; break;
+        case Element::Water: c = {0.35f, 0.7f, 1}; break;
+        case Element::Plant: c = {0.45f, 1, 0.4f}; break;
+        case Element::Earth: c = {0.85f, 0.65f, 0.35f}; break;
+        case Element::Air: c = {0.85f, 0.95f, 1}; break;
+        case Element::Ice: c = {0.75f, 0.95f, 1}; break;
+        case Element::Storm: c = {0.75f, 0.7f, 1}; break;
+        default: break;
+    }
+    burst(p_.pos + Vec3{0, 1, 0}, c, 60, 6.f, 0.5f, 1.2f);
+    burst(p_.pos + Vec3{0, 2.5f, 0}, {1, 0.9f, 0.5f}, 30, 2.f, 0.4f, 1.6f);
 }
 
 bool Game::feedCreature(int form) {
@@ -371,6 +392,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
     save_.playTime += dt;
     world_.revealPhantoms = p_.form == FORM_LUMISPRITE;
     messageT_ -= dt;
+    updateSecrets();
     if (settings_.tutorialHints) updateHints();
     shake_ = std::max(0.f, shake_ - dt);
     if (in.pressed[BTN_LOCK]) {
@@ -478,6 +500,7 @@ void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
                     if (std::string(r.name) == formStats(p_.form).name)
                         showMessage(std::string("Evolution! ") + formStats(p_.form).name + " became " + r.stages[pr.stage()] + "!", 4.f);
                 p_.transformFlash = 1;
+                evolveBurst();
                 synth_.play(Sfx::Transform);
             }
         }
@@ -857,7 +880,8 @@ bool Game::saveToSlot(int slot) const {
       << "\nbeacons=" << save_.highlandBeacons << "\nemberheart=" << save_.emberHeartstone << "\nwyrm=" << save_.wyrmDefeated << "\ndug=";
     for (int r = 0; r < REGION_COUNT; ++r) f << save_.dug[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\ndynamos=" << save_.keepDynamos << "\ngearheart=" << save_.gearHeartstone << "\nseneschal=" << save_.seneschalDefeated << "\ngloomeel=" << save_.gloomeelDefeated << "\nplates=" << save_.sanctumPlates
-      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone << "\nveilwing=" << save_.veilwingDefeated << "\nthornwarden=" << save_.thornwardenDefeated << "\nbloomed=" << save_.bloomed << "\nhints=" << save_.hints;
+      << "\ntideheart=" << save_.tideHeartstone << "\nskybeacons=" << save_.skyBeacons << "\nskyheart=" << save_.skyHeartstone << "\nveilwing=" << save_.veilwingDefeated << "\nthornwarden=" << save_.thornwardenDefeated << "\nbloomed=" << save_.bloomed << "\nkeepsakes=" << save_.keepsakes << "\nquests=" << save_.questsDone << "\nhints=" << save_.hints << "\nseeds=";
+    for (int r = 0; r < REGION_COUNT; ++r) f << save_.seeds[r] << (r + 1 < REGION_COUNT ? "," : "");
     f << "\nwall=" << save_.wallBroken << "\nice=" << save_.iceMelted << "\nheartstone=" << save_.heartstone << "\nboss=" << save_.bossDefeated << "\nvine=" << save_.vineGrown
       << "\nheartbloom=" << save_.heartbloom;
     f << "\npos=" << p_.lastSafe.x << "," << p_.lastSafe.y << "," << p_.lastSafe.z;
@@ -917,6 +941,14 @@ bool Game::loadFromSlot(int slot) {
             else if (k == "veilwing") save_.veilwingDefeated = v == "1";
             else if (k == "thornwarden") save_.thornwardenDefeated = v == "1";
             else if (k == "bloomed") save_.bloomed = v == "1";
+            else if (k == "keepsakes") save_.keepsakes = std::stoi(v);
+            else if (k == "quests") save_.questsDone = std::stoi(v);
+            else if (k == "seeds") {
+                std::stringstream ds(v);
+                std::string tok;
+                int i = 0;
+                while (std::getline(ds, tok, ',') && i < REGION_COUNT) save_.seeds[i++] = std::stoi(tok);
+            }
             else if (k == "hints") save_.hints = std::stoi(v);
             else if (k == "plates") save_.sanctumPlates = std::clamp(std::stoi(v), 0, 7);
             else if (k == "tideheart") save_.tideHeartstone = v == "1";

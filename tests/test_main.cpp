@@ -2511,6 +2511,60 @@ TEST(post_game_bloom_and_olm_thanks) {
     return ok;
 }
 
+TEST(bloom_seeds_and_villager_quests) {
+    bool ok = true;
+    Sim s;
+    CHECK(s.g.seedsTotal() == 27 && s.g.questsTotal() == 8);
+    for (int reg = 0; reg < REGION_COUNT; ++reg) {
+        if (reg == REGION_HUB) continue;
+        s.g.enterRegion(reg, -1);
+        std::vector<Vec3> spots = s.g.secretSpots();
+        int want = Game::kSeedsPerRealm + (s.g.hasVillager(reg) ? 1 : 0);
+        CHECK(int(spots.size()) == want);
+        // Spots are stable between visits, sit on dry ground and are spread out.
+        s.g.enterRegion(REGION_HUB, 0);
+        s.g.enterRegion(reg, -1);
+        for (size_t k = 0; k < spots.size() && k < s.g.secretSpots().size(); ++k)
+            CHECK(lenXZ(spots[k] - s.g.secretSpots()[k]) < 0.01f);
+        for (size_t a = 0; a < spots.size(); ++a) {
+            CHECK(!s.g.world().inWater(spots[a].x, spots[a].z));
+            for (size_t b = a + 1; b < spots.size(); ++b) CHECK(lenXZ(spots[a] - spots[b]) > 4.f);
+        }
+        // Walk onto each seed.
+        for (int k = 0; k < Game::kSeedsPerRealm; ++k) {
+            s.place(spots[k].x, spots[k].z, 0);
+            s.run(3);
+        }
+        CHECK((s.g.save().seeds[reg] & 7) == 7);
+        if (!s.g.hasVillager(reg)) continue;
+        // The villager asks, the keepsake is found, and returning it pays out.
+        const Npc* v = nullptr;
+        for (const Npc& n : s.g.world().npcs)
+            if (n.id >= 100) v = &n;
+        CHECK(v != nullptr);
+        if (!v) continue;
+        Npc villager = *v;
+        s.place(villager.pos.x, villager.pos.z + 1.6f, 0);
+        s.run(30, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 3; });
+        CHECK(s.g.lastMessage().rfind(s.g.villagerName(reg), 0) == 0);
+        s.place(spots.back().x, spots.back().z, 0);
+        s.run(3);
+        CHECK(s.g.save().keepsakes & (1 << reg));
+        int food = s.g.save().food, xp = s.g.save().progress[FORM_STONEHORN].xp;
+        s.g.save().unlocked[FORM_STONEHORN] = true;
+        s.place(villager.pos.x, villager.pos.z + 1.6f, 0);
+        s.run(30, [](InputState& in, int i) { in.held[BTN_ATTACK] = i < 3; });
+        CHECK(s.g.save().questsDone & (1 << reg));
+        CHECK(s.g.save().food == std::min(kMaxFood, food + 3) && s.g.save().progress[FORM_STONEHORN].xp == xp + 60);
+    }
+    // All 27 seeds: one more heart. Everything survives a save.
+    CHECK(s.g.seedsFound() == 27 && s.g.questsDone() == 8);
+    CHECK(s.g.saveToSlot(6));
+    Sim t;
+    CHECK(t.g.loadFromSlot(6) && t.g.seedsFound() == 27 && t.g.questsDone() == 8 && t.g.save().keepsakes == s.g.save().keepsakes);
+    return ok;
+}
+
 TEST(gamepad_buttons_can_be_rebound) {
     bool ok = true;
     Sim s;

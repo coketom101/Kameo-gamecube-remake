@@ -34,6 +34,32 @@ int main(int argc, char** argv) {
         r.saveBMP(p, dither);
         std::printf("%s (%d tris)\n", p.c_str(), r.trianglesDrawn);
     };
+    if (argc > 2 && std::string(argv[2]) == "evo") {
+        // Evolution lineup: every creature at stages 0, 1 and 2 (stage XP: level 1, 3 and 6).
+        const int xpFor[3] = {0, CreatureProgress::xpForLevel(3), CreatureProgress::xpForLevel(6)};
+        g.startNewGame();
+        g.setMode(Mode::Playing);
+        s.ghostShell = false;
+        s.bossIntros = false;
+        for (int f = FORM_STONEHORN; f < FORM_COUNT; ++f) {
+            g.save().unlocked[f] = true;
+            for (int st = 0; st < 3; ++st) {
+                g.save().progress[f].xp = xpFor[st];
+                g.enterRegion(REGION_HUB, 0);
+                g.player().pos = {14, g.world().terrainHeight(14, 0) + (f == FORM_LUMISPRITE ? 0.6f : 0.f), 0};
+                g.player().vel = {};
+                g.transformTo(Form(f));
+                g.setCameraYaw(0.f);
+                g.player().yaw = 2.4f;
+                g.setCameraPitch(0.25f);
+                step(g, 70);
+                g.player().yaw = 2.4f;
+                step(g, 1);
+                shot("evo_" + std::to_string(f) + "_" + std::to_string(st), 200, 150, false);
+            }
+        }
+        return 0;
+    }
     step(g, 60);
     shot("01_title", 640, 480, false);
     g.startNewGame();
@@ -660,5 +686,26 @@ int main(int argc, char** argv) {
     g.setMode(Mode::Map);
     step(g, 2);
     shot("80_map_highlands", 640, 480, false);
+    // A villager with a favour to ask, and a hidden Bloom Seed.
+    g.setMode(Mode::Playing);
+    g.enterRegion(REGION_GLADE, -1);
+    for (const Npc& n : g.world().npcs)
+        if (n.id >= 100) {
+            g.player().pos = n.pos + Vec3{0, 0, 3.2f};
+            g.player().yaw = 0;
+            g.setCameraYaw(0.35f);
+            g.setCameraPitch(0.2f);
+        }
+    step(g, 40);
+    shot("81_villager", 640, 480, false);
+    {
+        Vec3 sp = g.secretSpots()[0];
+        g.player().pos = {sp.x + 1.5f, g.world().terrainHeight(sp.x + 1.5f, sp.z + 3.5f), sp.z + 3.5f};
+        g.player().yaw = 0.4f;
+        g.setCameraYaw(-0.25f);
+        g.setCameraPitch(0.45f);
+        step(g, 200);
+        shot("82_bloom_seed", 640, 480, false);
+    }
     return 0;
 }

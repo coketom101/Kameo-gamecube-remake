@@ -232,6 +232,7 @@ void Game::updatePortals(float dt) {
 bool Game::talkToNpc() {
     for (const Npc& n : world_.npcs) {
         if (lenXZ(p_.pos - n.pos) > 2.6f) continue;
+        if (n.id >= 100) return talkToVillager(n);
         // Warden Olm, keeper of the Great Tree (original character).
         std::vector<std::string> lines;
         if (save_.thornwardenDefeated) {
@@ -482,8 +483,10 @@ void Game::renderRegionProps(Rasterizer& r) {
                 r.billboard(q, 0.35f, {1.0f, 0.8f, 0.88f}, 0.8f * (1.f - fall * 0.5f), Blend::Additive, tex_.get(TEX_SPARK));
             }
     }
+    renderSecrets(r);
     // Keeper NPC
     for (const Npc& n : world_.npcs) {
+        if (n.id >= 100) continue;  // villagers draw in renderSecrets
         DrawParams d;
         d.dynamicLight = true;
         float bob = 0.03f * std::sin(time_ * 1.5f);

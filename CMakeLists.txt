@@ -32,6 +32,7 @@ add_library(k64core STATIC
   src/game/companions.cpp
   src/game/menus.cpp
   src/game/regions.cpp
+  src/game/quests.cpp
   src/game/golem.cpp
     src/game/hydra.cpp
     src/game/hailmother.cpp

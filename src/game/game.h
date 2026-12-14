@@ -254,7 +254,10 @@ struct SaveData {
     bool skyHeartstone = false;
     bool veilwingDefeated = false;
     bool thornwardenDefeated = false;
-    bool bloomed = false;  // post-game: the hub has celebrated the Thornwarden's fall
+    bool bloomed = false;
+    std::array<int, REGION_COUNT> seeds{};  // Bloom Seeds found, bitmask per realm
+    int keepsakes = 0;   // villagers' lost keepsakes found (bit per region)
+    int questsDone = 0;  // keepsakes returned (bit per region)  // post-game: the hub has celebrated the Thornwarden's fall
     int hints = 0;  // tutorial hints already shown (bitmask)
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
@@ -343,6 +346,15 @@ public:
     bool portalOpen(const Portal& p) const;
     bool heartstoneFoundIn(int region) const;
     bool bossBeatenIn(int region) const;  // false for regions without a boss
+    // Side quests and hidden Bloom Seeds (quests.cpp).
+    static constexpr int kSeedsPerRealm = 3;
+    int seedsFound() const;
+    int seedsTotal() const;
+    int questsDone() const;
+    int questsTotal() const;
+    bool hasVillager(int region) const;
+    const char* villagerName(int region) const;
+    const std::vector<Vec3>& secretSpots() const { return secretSpots_; }  // seeds first, then the keepsake
     bool filesSaving() const { return filesSaving_; }
     std::string saveDir = ".";
     std::string assetDir = "assets";  // imported models live in <assetDir>/models
@@ -434,6 +446,11 @@ private:
     bool filesSaving_ = false;  // Files menu: saving (from pause) or loading (from title)
     int filesConfirm_ = -1;     // file waiting for a second press before it is overwritten
     Mode mapReturn_ = Mode::Playing;
+    std::vector<Vec3> secretSpots_;
+    void placeSecrets();
+    void updateSecrets();
+    bool talkToVillager(const Npc& npc);
+    void renderSecrets(Rasterizer& r);
     void renderMap(Rasterizer& r);
     void openFiles(bool saving);
     void updateFiles(const InputState& in);
@@ -466,6 +483,7 @@ private:
     void showMessage(const std::string& m, float secs = 3.5f);
     void burst(const Vec3& at, const Vec3& color, int count, float speed, float size, float life);
     void autosave();
+    void evolveBurst();
     void updateMenus(const InputState& in);
     void updateConsole(const InputState& in);
 
