@@ -829,7 +829,13 @@ TEST(caverns_magmaback_chain) {
 }
 
 // ---------------- Model import pipeline ----------------
-static std::string samplePath(const char* f) { return std::string(K64_SOURCE_DIR) + "/assets/models/samples/" + f; }
+// The sample models live in the source tree; a test run on another machine (the Windows CI
+// job) finds them next to the exe instead.
+static std::string samplePath(const char* f) {
+    std::string src = std::string(K64_SOURCE_DIR) + "/assets/models/samples/" + f;
+    if (std::filesystem::exists(src)) return src;
+    return std::string("assets/models/samples/") + f;
+}
 
 static float maxAbsX(const std::vector<Mesh>& ms, float minY) {
     float best = 0;
@@ -844,6 +850,7 @@ TEST(gltf_import_skinned_sample) {
     ImportedModel m;
     std::string err;
     CHECK(loadModel(samplePath("sprout_sample.gltf"), m, &err));
+    if (!ok) return ok;
     CHECK(m.triangleCount() == 32);
     CHECK(m.joints.size() == 2);
     CHECK(m.textures.size() == 1 && m.textures[0].w == 64 && m.textures[0].h == 64);
@@ -889,6 +896,7 @@ TEST(obj_import_and_budget_check) {
     ImportedModel m;
     std::string err;
     CHECK(loadModel(samplePath("crate_sample.obj"), m, &err));
+    if (!ok) return ok;
     CHECK(m.triangleCount() == 12);
     CHECK(m.prims.size() == 1 && std::fabs(m.prims[0].baseColor.x - 0.8f) < 1e-4f);
     CHECK(std::fabs(m.boundsMax.y - 1.f) < 1e-4f);

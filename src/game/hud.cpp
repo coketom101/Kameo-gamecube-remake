@@ -327,6 +327,23 @@ void Game::render(Rasterizer& r) {
 void Game::renderHud(Rasterizer& r) {
     int sc = uiScale(r, settings_.largeText);
     int x = 8 * sc, y = 8 * sc;
+    // The Thornwarden's ward element as words too, so the fight never depends on colour alone.
+    if (region_ == REGION_CITADEL && warden_.awake && !warden_.defeated) {
+        std::string w;
+        Vec3 wc = kGold;
+        if (warden_.exposedT > 0) {
+            w = "HEART BARE - STRIKE!";
+            wc = {0.6f, 1.0f, 0.5f};
+        } else {
+            Element e = warden_.wardElement();
+            const char* nm = e == Element::Fire ? "FIRE" : e == Element::Water ? "WATER" : e == Element::Storm ? "STORM" : "EARTH";
+            w = std::string("WARD: ") + nm + "  (" + std::to_string(warden_.layers) + " left)";
+            wc = e == Element::Fire ? Vec3{1.0f, 0.6f, 0.3f} : e == Element::Water ? Vec3{0.5f, 0.75f, 1.0f}
+               : e == Element::Storm ? Vec3{0.8f, 0.95f, 1.0f} : Vec3{0.85f, 0.7f, 0.45f};
+        }
+        drawPanel(r, (r.width() - textWidth(w, sc)) / 2 - 4 * sc, 26 * sc, textWidth(w, sc) + 8 * sc, 11 * sc, 0.7f);
+        centerText(r, 28 * sc, w, wc, sc);
+    }
     // hearts: 2 health units per heart
     int hearts = int(std::ceil(p_.maxHealth / 2));
     for (int i = 0; i < hearts; ++i) {
@@ -531,7 +548,7 @@ void Game::renderCredits(Rasterizer& r) {
         if (t[0] == '#') centerText(r, y, t + 1, kGold, sc);
         else centerText(r, y, t, kWhite, sc);
     }
-    drawText(r, 6 * sc, r.height() - 10 * sc, "Back: Esc", kDim, sc);
+    drawText(r, 6 * sc, 6 * sc, "Back: Esc", kDim, sc);
 }
 
 void Game::renderPause(Rasterizer& r) {

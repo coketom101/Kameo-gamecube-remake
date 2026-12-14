@@ -607,5 +607,13 @@ int main(int argc, char** argv) {
     g.hitThornwarden(g.thornwarden().pos + Vec3{0, 3, 0}, 1.f, Element::Earth, 3.f);
     step(g, 300);
     shot("74_ending", 640, 480, false);
+    // The opening storybook and the credits.
+    g.startNewGame();
+    g.setMode(Mode::Prologue);
+    step(g, 60);
+    shot("75_storybook", 640, 480, false);
+    g.startCredits(Mode::Title);
+    step(g, 900);
+    shot("76_credits", 640, 480, false);
     return 0;
 }
