@@ -11,7 +11,7 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 | Tidewell Sanctum (renamed from "Sunken Sanctuary") | Drowned temple basin, bed plates, undertow | Abysshell (built) | Gloomeel (built) | **Playable** (0.14), boss built (0.17) |
 | Frozen Peaks | Ice caves, slippery slopes | Frostmaw | Avalanche Ram | Planned |
 | Skyreach Isles (renamed from "Celestial Islands") | Rock isles over a cloud sea, wind columns, three sky beacons | Galecrest, Stormtail, Springhop | Veilwing (built) | **Playable** (0.18), boss built (0.19) |
-| The Dark Citadel | Final fortress | (all) | The Thornwarden | Planned |
+| Briarhold (renamed from "The Dark Citadel") | The blighted final fortress: thorn hedge, Thornpit, mossy inner wall | Burrowfang, Lumisprite, Clingtail, then any four elements | The Thornwarden (built) | **Playable** (0.20), final boss built |
 
 ## Great Tree Hollow (implemented)
 - A ringed clearing around the Great Tree, with eight Heartstone pedestals around the trunk. Recovered Heartstones float above their pedestal.
@@ -40,6 +40,17 @@ Hub: **Great Tree Hollow**. Each region returns a Heartstone to the hub.
 - **Sanctum interior:** the Amber Heartstone, plus Lumisprite's cage (0.8).
 - **Mirefang** (0.7): a three-headed weed serpent in the cistern. Raised heads are slick and spit water globs. A head rears, slams where Fenna stood and lies dazed; burn or hit it then (two slams per head). Its curse holds the sanctum seal until all three heads sink.
 - **Sanctum terrace** (north): behind a sheer 6.9 m retaining wall that only Springhop's Coil Leap clears. It holds the third brazier and the sanctum. Its **rune seal** lifts once all three braziers burn and Mirefang is beaten; the **Amber Heartstone** waits inside.
+
+## Briarhold (implemented in 0.20, original reconstruction)
+- Reached through the Rootgate on the south side of the Great Tree once all eight Heartstones are home. A bruised violet dusk over a blighted fortress floor.
+- **Thorn hedge**: a wall-to-wall stockade of briars. Burrowfang tunnels under it.
+- **The Thornpit**: a chasm across the whole floor. A fall costs a heart and returns you to the lip. Six phantom steps cross it, solid only while Lumisprite glows.
+- **Inner ward wall**: 9 m of stone with a mossy stretch in the middle that Clingtail climbs.
+- **The Thornwarden** (final boss): stands on a mound in the inner ward, ringed by eight thorn-wrapped pillars.
+  - Three heart-wards, each glowing fire, water, storm or earth. The element shifts every 6 s, and only a matching blow breaks a layer.
+  - With all three broken, the seed-heart is bare for 6 s (damage capped per exposure). Three exposures beat it.
+  - Thorn spikes erupt under Fenna after a 1 s warning ring.
+  - Defeat triggers the ending panel. A waygate behind the arena leads home.
 
 ## Skyreach Isles (implemented in 0.18, original reconstruction)
 - Reached through the Skyroot door in the Great Tree's trunk once all seven realm Heartstones are home. Bright high-altitude light; rock isles stand out of a sea of cloud (a fall costs a heart and a gust returns you to the last footing).

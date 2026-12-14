@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.20.0 (2026-12-14)
+- **Briarhold** (original final region): the Thornwarden's fortress, choked by the Hollow Bloom. Reached through the **Rootgate** on the south side of the Great Tree, which opens once all eight Heartstones are home.
+- Three trials bar the way in:
+  - a wall-to-wall thorn hedge (Burrowfang tunnels under it)
+  - the **Thornpit** (falling in costs a heart; Lumisprite walks its phantom steps)
+  - a 9 m wall with a mossy stretch (Clingtail climbs it)
+- **The Thornwarden** (original final boss): a towering gardener spirit twisted by the blight.
+  - Its seed-heart sits behind three wards. Each ward glows fire, water, storm or earth, and the element shifts every few seconds. Only a blow of the matching element breaks a layer, so you keep changing form.
+  - With all three wards broken, the heart lies bare for a few seconds of hits.
+  - It drives thorn spikes up under your feet (watch for the dark ring).
+  - Three exposures beat it, and the **ending** follows: "The Great Tree blooms again!"
+- A waygate in the inner ward leads home.
+- 66 headless tests.
+
 ## 0.19.0 (2026-12-14)
 - **Veilwing** (original boss): a great sky ray wrapped in a veil of whirling cloud, circling the Crown of the Skyreach Isles. It wakes when someone steps onto the Crown.
   - It swoops low across the Crown and hurts whoever it hits. Blows pass straight through its veil.

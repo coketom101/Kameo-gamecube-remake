@@ -1,6 +1,6 @@
 # Project Status
 
-_Updated 2026-12-14. Prototype 0.19._
+_Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.
@@ -72,6 +72,8 @@ Verified by `k64_tests`, 61/61 passing on Linux.
 - **0.17 additions (tested):** the Gloomeel wakes when Abysshell walks the bed near its burrow; plain blows do nothing; an open shell gets bitten (Abysshell loses health); a bite on a closed Shell Guard stuns it; Shell Bash beats it in three stuns; the Tide Heartstone stays clouded until then; the defeat persists through save/load.
 - **0.18 additions (tested):** the Skyroot door stays sealed with six Heartstones and opens with seven; walking off an isle drops into the clouds, costs health and returns Fenna to solid ground; Galecrest rides the Gale Spout to 16 m and glides to Windward; its gust spins the vane; Stormtail bolts across all four rods and charges the storm dynamo; Springhop leaps the Ember Spire and Emberclaw lights the fire beacon; the Sky Stair appears and Fenna climbs it to the Sky Heartstone (8 of 8); save/load keeps it all.
 - **0.19 additions (tested):** the Veilwing wakes when Fenna steps onto the Crown; its veil seals the Sky Heartstone; earth blows do nothing to the veiled ray; its swoop hurts; a Radiant Pulse during a swoop unveils it; Stonehorn beats it in three unveilings; the Heartstone can then be taken; the defeat persists through save/load.
+- **0.20 additions (tested):** the Rootgate stays shut with seven Heartstones and opens with eight; Fenna can't pass the thorn hedge but Burrowfang tunnels under it; Fenna falls into the Thornpit and is returned, hurt; Lumisprite crosses on the phantom steps; Clingtail climbs the 9 m moss wall; the Thornwarden ignores off-element blows; matching-element hits from Emberclaw, Abysshell, Stormtail and Stonehorn broke 9 wards across 3 exposures and Stonehorn beat it; the ending screen appears; the win persists through save/load.
+- Screenshots reviewed (0.20): the thorn hedge, Lumisprite on the phantom steps, the Thornwarden with its fire ward, its bare heart, and the ending panel.
 - Screenshots reviewed (0.19): the veiled Veilwing circling the Crown, and the bare ray stunned inside the stone ring.
 - Screenshots reviewed (0.18): the Landing over the cloud sea, Galecrest by the Gale Spout (the wind column is faint against the clouds), the Sky Stair up to the Crown, the Windward vane.
 - Screenshots reviewed (0.17): the Gloomeel risen from its burrow with its lure lit (murky by design: underwater fog), then stunned beside Abysshell.

@@ -574,5 +574,38 @@ int main(int argc, char** argv) {
     step(g, 90);
     shot("69_veilwing_bare", 640, 480, false);
     g.runCommand("god");
+    // Briarhold: the thorn hedge and Thornpit, then the Thornwarden with a fire ward up, then the ending.
+    g.save().thornwardenDefeated = false;
+    g.transformTo(FORM_HEROINE);
+    g.enterRegion(REGION_CITADEL, 0);
+    for (Enemy& e : g.enemies()) e.alive = false;
+    g.runCommand("tp 0 0.5 34");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 230);
+    shot("70_briarhold_hedge", 640, 480, false);
+    g.transformTo(FORM_LUMISPRITE);
+    g.runCommand("tp 0 0.5 20");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 40);
+    shot("71_thornpit_phantom_steps", 640, 480, false);
+    g.transformTo(FORM_HEROINE);
+    g.runCommand("tp 0 9.5 -27");
+    g.player().yaw = 0;
+    g.setCameraYaw(0);
+    step(g, 30);
+    g.setMode(Mode::Playing);
+    g.thornwarden().spikeCd = 100.f;
+    step(g, 220);
+    shot("72_thornwarden_warded", 640, 480, false);
+    g.thornwarden().exposedT = Thornwarden::kExposed;
+    g.thornwarden().layers = 0;
+    step(g, 10);
+    shot("73_thornwarden_bare_heart", 640, 480, false);
+    g.thornwarden().hp = 0.5f;
+    g.hitThornwarden(g.thornwarden().pos + Vec3{0, 3, 0}, 1.f, Element::Earth, 3.f);
+    step(g, 300);
+    shot("74_ending", 640, 480, false);
     return 0;
 }

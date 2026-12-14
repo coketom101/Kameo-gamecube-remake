@@ -31,8 +31,8 @@ bool regionHeartstone(const SaveData& s, int region) {
 enum class GateState { Open, Locked, Dormant };
 GateState gateState(const Portal& p, const SaveData& s) {
     if (p.to < 0 || p.to >= REGION_COUNT) return GateState::Dormant;
-    if (p.needHeartstone == kNeedAllSeven) {
-        for (int r = 0; r < REGION_SKY; ++r)
+    if (p.needHeartstone == kNeedAllSeven || p.needHeartstone == kNeedAllEight) {
+        for (int r = 0; r < (p.needHeartstone == kNeedAllEight ? REGION_CITADEL : REGION_SKY); ++r)
             if (r != REGION_HUB && !regionHeartstone(s, r)) return GateState::Locked;
         return GateState::Open;
     }
@@ -185,6 +185,11 @@ void Game::updatePortals(float dt) {
                 portalCd_ = 2.f;
                 return;
             case GateState::Locked:
+                if (pt.needHeartstone == kNeedAllEight) {
+                    showMessage("Roots knot shut over the Rootgate. Bring all eight Heartstones home and the Great Tree will open the way.");
+                    portalCd_ = 2.f;
+                    return;
+                }
                 if (pt.needHeartstone == kNeedAllSeven) {
                     showMessage("The Skyroot door in the trunk is sealed. It will open when all seven realm Heartstones are home.");
                     portalCd_ = 2.f;

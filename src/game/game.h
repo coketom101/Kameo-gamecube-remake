@@ -180,6 +180,19 @@ struct Veilwing {
     static constexpr float kRing = 9.f, kHigh = 6.f, kSwoop = 2.2f, kStun = 5.f, kStunCap = 4.f, kRadius = 1.8f;
 };
 
+// The Thornwarden, Briarhold's final boss (original design).
+struct Thornwarden {
+    Vec3 pos, spikeAt, eruptAt;
+    float yaw = 0;
+    bool awake = false, defeated = false;
+    int ward = 0, layers = 3;  // ward: index into fire, water, storm, earth
+    float wardT = 0, exposedT = 0, exposedDamage = 0, hp = 18, flash = 0, hitCd = 0, animTime = 0;
+    float spikeCd = 2.5f, spikeT = -1, eruptT = 0, endT = -1;
+    Element wardElement() const;
+    static constexpr float kRadius = 2.2f, kExposed = 6.f, kExposedCap = 6.f, kWardCycle = 6.f, kSpikeWarn = 1.0f,
+                           kSpikeR = 1.8f;
+};
+
 enum class Mode { Title, Playing, Paused, Wheel, Complete, Collection, Settings, Controls, Capture, BossIntro };
 
 // Capture vortex minigame (documented E3 2001 mechanic, original presentation):
@@ -240,6 +253,7 @@ struct SaveData {
     int skyBeacons = 0;           // Skyreach Isles: bit 0 fire, 1 storm, 2 wind (7 = Sky Stair raised)
     bool skyHeartstone = false;
     bool veilwingDefeated = false;
+    bool thornwardenDefeated = false;
     int sanctumPlates = 0;         // Tidewell Sanctum: bitmask of pressed bed plates (7 = all)
     bool tideHeartstone = false;  // per region: bitmask of dig spots already dug up
     bool wallBroken = false, iceMelted = false, heartstone = false, bossDefeated = false, vineGrown = false, heartbloom = false;
@@ -272,6 +286,8 @@ public:
     Seneschal& seneschal() { return sene_; }
     Gloomeel& gloomeel() { return eel_; }
     Veilwing& veilwing() { return veil_; }
+    Thornwarden& thornwarden() { return warden_; }
+    bool hitThornwarden(const Vec3& pt, float radius, Element el, float dmg);
     bool hitVeilwing(const Vec3& pt, float radius, Element el, float dmg);
     bool hitGloomeel(const Vec3& pt, float radius, Element el, float dmg);
     bool hitSeneschal(const Vec3& pt, float radius, Element el, float dmg);
@@ -339,6 +355,8 @@ private:
     void renderGloomeel(Rasterizer& r);
     void updateVeilwing(float dt);
     void renderVeilwing(Rasterizer& r);
+    void updateThornwarden(float dt);
+    void renderThornwarden(Rasterizer& r);
     Vec3 gloomeelRest() const;
     Vec3 gloomeelBody(float t) const;
     void renderWyrm(Rasterizer& r);
@@ -385,6 +403,7 @@ private:
     Seneschal sene_;
     Gloomeel eel_;
     Veilwing veil_;
+    Thornwarden warden_;
     void updateGolem(float dt);
     bool hitGolem(const Vec3& p, float radius, Element el, float dmg);
     void stunGolem(const Vec3& from, float radius);

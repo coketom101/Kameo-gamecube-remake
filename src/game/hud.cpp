@@ -143,6 +143,7 @@ void Game::render(Rasterizer& r) {
     renderSeneschal(r);
     renderGloomeel(r);
     renderVeilwing(r);
+    renderThornwarden(r);
     renderRegionProps(r);
     {  // dig spots: soft mounds of turned earth with a glint
         static Mesh soil;
@@ -470,9 +471,18 @@ void Game::renderPause(Rasterizer& r) {
     int x = (r.width() - w) / 2, y = (r.height() - h) / 2;
     drawPanel(r, x, y, w, h, 0.85f);
     std::vector<std::string> items;
-    if (complete) {
+    if (complete && region_ == REGION_CITADEL) {
+        centerText(r, y + 8 * sc, "THE GREAT TREE BLOOMS AGAIN!", kGold, sc);
+        centerText(r, y + 20 * sc, "The Hollow Bloom is gone.", kWhite, sc);
+        centerText(r, y + 30 * sc, "Thank you for playing!", kWhite, sc);
+        char buf[64];
+        std::snprintf(buf, sizeof buf, "Heartstones %d/8   Time %d:%02d", heartstoneCount(), int(save_.playTime) / 60,
+                      int(save_.playTime) % 60);
+        centerText(r, y + 40 * sc, buf, kDim, sc);
+        items = {"Keep exploring", "Return to title"};
+    } else if (complete) {
         centerText(r, y + 8 * sc, "FOREST HEARTSTONE RECOVERED!", kGold, sc);
-        centerText(r, y + 20 * sc, "Test level complete.", kWhite, sc);
+        centerText(r, y + 20 * sc, "More realms await beyond the tree.", kWhite, sc);
         char buf[64];
         std::snprintf(buf, sizeof buf, "Motes %d/%zu   Time %d:%02d", motesCollected(), world_.motes.size(),
                       int(save_.playTime) / 60, int(save_.playTime) % 60);
@@ -483,7 +493,7 @@ void Game::renderPause(Rasterizer& r) {
         std::string presentationLabel = std::string("Look: ") + settings_.presentationName();
         items = {"Resume", "Creatures", "Save game (slot 1)", "Settings", "Quit to title"};
     }
-    int iy = y + (complete ? 50 : 30) * sc;
+    int iy = y + (complete ? 56 : 30) * sc;
     for (size_t i = 0; i < items.size(); ++i) {
         bool sel = int(i) == menuIndex_;
         centerText(r, iy + int(i) * 11 * sc, (sel ? "> " : "") + items[i], sel ? kGold : kWhite, sc);

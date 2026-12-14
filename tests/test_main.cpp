@@ -696,7 +696,7 @@ TEST(waygate_glade_to_hub_and_back) {
     walk(s, 120);
     CHECK(s.g.region() == REGION_HUB);
     CHECK(s.g.world().npcs.size() == 1);
-    CHECK(s.g.world().portals.size() == 8);
+    CHECK(s.g.world().portals.size() == 9);
     CHECK(s.g.world().pedestals.size() == 8);
     // south gate returns to the glade
     s.place(0, 22, kPi);
@@ -2299,6 +2299,109 @@ TEST(veilwing_unveiled_by_light) {
     Sim t;
     CHECK(t.g.loadFromSlot(6));
     CHECK(t.g.save().veilwingDefeated);
+    return ok;
+}
+
+TEST(briarhold_trials_and_thornwarden) {
+    bool ok = true;
+    Sim s;
+    SaveData& sv = s.g.save();
+    for (int f = 0; f < FORM_COUNT; ++f) sv.unlocked[f] = true;
+    // The Rootgate opens only with all eight Heartstones home.
+    sv.heartstone = sv.cavernHeartstone = sv.ruinsHeartstone = sv.frostHeartstone = sv.emberHeartstone =
+        sv.gearHeartstone = sv.tideHeartstone = true;
+    s.g.enterRegion(REGION_HUB, 0);
+    s.place(0, 8.6f, 0);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_HUB);
+    sv.skyHeartstone = true;
+    s.place(0, 8.6f, 0);
+    s.run(130);
+    walk(s, 60);
+    CHECK(s.g.region() == REGION_CITADEL);
+    if (s.g.region() != REGION_CITADEL) return ok;
+    for (Enemy& e : s.g.enemies()) e.alive = false;
+    Player& p = s.g.player();
+    // 1. The thorn hedge stops Fenna; Burrowfang tunnels under it.
+    s.place(0, 30, 0);
+    walk(s, 150);
+    CHECK(p.pos.z > 26.f);
+    CHECK(s.g.transformTo(FORM_BURROWFANG));
+    s.place(0, 29, 0);
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    CHECK(p.burrowed);
+    s.run(120, [&](InputState& in, int) { steer(s, in, 0, 21.5f); });
+    s.run(4, [](InputState& in, int i) { in.held[BTN_SPECIAL] = i < 2; });
+    s.run(30);
+    std::printf("    burrowfang surfaced at (%.1f, %.1f, %.1f)\n", p.pos.x, p.pos.y, p.pos.z);
+    CHECK(!p.burrowed && p.pos.z < 24.5f);
+    // 2. Fenna drops into the Thornpit and scrambles back out, hurt.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(0, 20.5f, 0);
+    float h0 = p.health;
+    s.run(150, [&](InputState& in, int) { steer(s, in, 0, 10); });
+    CHECK(p.health < h0 && p.pos.z > 17.f && p.pos.y > -1.f);
+    s.g.runCommand("god");
+    // Lumisprite walks the phantom steps across.
+    s.place(0, 20.5f, 0);
+    CHECK(s.g.transformTo(FORM_LUMISPRITE));
+    s.run(400, [&](InputState& in, int) { steer(s, in, 0, 1, 0.5f); });
+    std::printf("    lumisprite crossed to (%.1f, %.1f, %.1f)\n", p.pos.x, p.pos.y, p.pos.z);
+    CHECK(p.pos.z < 3.5f && p.pos.y > -1.f);
+    // 3. Clingtail climbs the mossy stretch of the inner ward wall.
+    s.g.transformTo(FORM_HEROINE);
+    s.place(0, -1.5f, 0);
+    CHECK(s.g.transformTo(FORM_CLINGTAIL));
+    s.run(480, [&](InputState& in, int) { in.moveY = 1; });
+    std::printf("    clingtail at (%.1f, %.1f, %.1f)\n", p.pos.x, p.pos.y, p.pos.z);
+    CHECK(p.pos.y > 8.5f && p.pos.z < -4.f);
+    // The Thornwarden: break each ward with its element, then strike the bare heart.
+    Thornwarden& t = s.g.thornwarden();
+    s.g.transformTo(FORM_HEROINE);
+    s.place(0, -26, 0);
+    s.run(5);
+    CHECK(t.awake);
+    float hp0 = t.hp;
+    s.g.hitThornwarden(t.pos + Vec3{0, 3, 0}, 1.f, Element::Magic, 3.f);
+    CHECK(t.hp == hp0 && t.layers == 3);
+    auto formFor = [](Element e) {
+        return e == Element::Fire ? FORM_EMBERCLAW : e == Element::Water ? FORM_ABYSSHELL : e == Element::Storm ? FORM_STORMTAIL : FORM_STONEHORN;
+    };
+    auto faceIt = [&](Form f) {
+        s.g.transformTo(FORM_HEROINE);
+        Vec3 at = t.pos + Vec3{0, 0, 2.9f};
+        s.place(at.x, at.z, 0);
+        s.g.transformTo(f);
+        p.yaw = 0;
+    };
+    int breaks = 0, exposures = 0, rounds = 0;
+    while (!t.defeated && rounds < 60) {
+        ++rounds;
+        if (t.exposedT > 0) {
+            ++exposures;
+            faceIt(FORM_STONEHORN);
+            for (int i = 0; i < 360 && t.exposedT > 0 && !t.defeated; ++i)
+                s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+            continue;
+        }
+        int layers = t.layers;
+        Element want = t.wardElement();
+        faceIt(formFor(want));
+        for (int i = 0; i < 120 && t.layers == layers && t.exposedT <= 0 && t.wardElement() == want; ++i) {
+            p.energy = 100;
+            s.run(1, [&](InputState& in, int) { in.held[BTN_ATTACK] = (i % 24) < 2; });
+        }
+        if (t.layers < layers || t.exposedT > 0) ++breaks;
+    }
+    std::printf("    thornwarden fell after %d rounds: %d wards broken, %d exposures\n", rounds, breaks, exposures);
+    CHECK(t.defeated && sv.thornwardenDefeated);
+    CHECK(breaks >= 9 && exposures >= 3);
+    s.run(300);
+    CHECK(s.g.mode() == Mode::Complete);
+    CHECK(s.g.saveToSlot(6));
+    Sim l;
+    CHECK(l.g.loadFromSlot(6));
+    CHECK(l.g.save().thornwardenDefeated);
     return ok;
 }
 

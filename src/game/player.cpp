@@ -508,6 +508,16 @@ void Game::updatePlayer(float dt, const InputState& in) {
     // Water handling for land states
     float newDepth = world_.inWater(p_.pos.x, p_.pos.z) ? wl - ground : 0.f;
     bool nowDeep = newDepth > fs.height * 0.6f;
+    if (p_.pos.y < world_.pitY) {
+        // The thorny dark at the bottom of a pit spits Fenna back up to safe footing.
+        synth_.play(Sfx::Hurt);
+        showMessage("Thorns in the dark! You scramble back out of the pit.", 2.5f);
+        hurtPlayer(1, p_.pos);
+        p_.pos = p_.lastSafe;
+        p_.vel = {0, 0, 0};
+        p_.emberDive = false;
+        setState(PState::Ground);
+    }
     if (world_.cloudSea && p_.pos.y < wl + 0.05f && newDepth > 0.15f && p_.state != PState::Climb) {
         // Through the clouds: a kindly gust carries the fall back up to the last safe footing.
         synth_.play(Sfx::Splash);

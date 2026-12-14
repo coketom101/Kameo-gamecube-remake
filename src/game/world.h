@@ -27,9 +27,10 @@ struct Box {
     int meshIndex = -1;  // dynamic mesh for destructibles
 };
 
-enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_KEEP, REGION_SANCTUM, REGION_SKY, REGION_COUNT };
+enum Region : int { REGION_GLADE = 0, REGION_HUB, REGION_CAVERNS, REGION_RUINS, REGION_FROSTFALL, REGION_HIGHLANDS, REGION_KEEP, REGION_SANCTUM, REGION_SKY, REGION_CITADEL, REGION_COUNT };
 const char* regionName(int r);
 constexpr int kNeedAllSeven = 100;  // Portal::needHeartstone: all seven realm Heartstones home
+constexpr int kNeedAllEight = 101;  // ...and the Sky Heartstone too
 
 // A waygate: walking into it moves Fenna to another region.
 struct Portal {
@@ -95,6 +96,7 @@ public:
     std::vector<Updraft> updrafts;
     bool lava = false;  // the "water" here is molten rock
     bool cloudSea = false;  // the "water" here is a sea of cloud far below the isles
+    float pitY = -1e9f;      // falling below this returns Fenna to her last safe footing
     std::vector<Vec3> vanes;  // Skyreach wind vanes: a gust of Air spins them
     bool burrowing = false;  // set each frame: Burrowfang is underground, so Palisades don't block it
     std::vector<Vec3> digSpots;  // soft mounds Burrowfang can dig up
@@ -133,6 +135,7 @@ private:
     void buildKeep();
     void buildSanctum();
     void buildSky();
+    void buildCitadel();
     void buildBoxMeshes();
     void gladeSpots();
     void addGate(const Vec3& pos, float yaw, int to, int arrival, int needHeartstone);

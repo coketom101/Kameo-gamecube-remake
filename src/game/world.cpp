@@ -48,6 +48,7 @@ const char* regionName(int r) {
         case REGION_KEEP: return "Clockspire Keep";
         case REGION_SANCTUM: return "Tidewell Sanctum";
         case REGION_SKY: return "Skyreach Isles";
+        case REGION_CITADEL: return "Briarhold";
         default: return "???";
     }
 }
@@ -112,6 +113,17 @@ float World::rawHeight(float x, float z) const {
         h = lerp(h, 11.f + 0.2f * std::sin(x * 0.3f), smoothstep(-28.f, -31.f, z));
         float r = std::max(std::fabs(x), std::fabs(z));
         if (r > 52.f) h += std::pow(r - 52.f, 1.4f) * 1.8f;  // smoking crater walls
+        return h;
+    }
+    if (region == REGION_CITADEL) {
+        float h = 0.3f + 0.2f * std::sin(x * 0.25f) * std::cos(z * 0.2f);
+        // the Thornpit: a chasm across the whole fortress floor
+        h = lerp(h, -20.f, smoothstep(17.f, 16.f, z) * smoothstep(4.f, 5.f, z));  // (terrain grid rows at z 18 and 3 stay up)
+        // the inner ward: a raised courtyard behind a 9 m wall
+        h = lerp(h, 9.f, smoothstep(-4.5f, -5.5f, z));
+        if (std::fabs(x) > 26.f) h += std::pow(std::fabs(x) - 26.f, 1.4f) * 2.f;
+        if (z < -56.f) h += std::pow(-56.f - z, 1.4f) * 2.f;
+        if (z > 46.f) h += std::pow(z - 46.f, 1.4f) * 2.f;
         return h;
     }
     if (region == REGION_SKY) {
@@ -344,6 +356,15 @@ void World::build(const TextureBank& tex, Region r) {
         fogNear = 50;
         fogFar = 150;
         waterX0_ = -64; waterX1_ = 64; waterZ0_ = -60; waterZ1_ = 60;
+    } else if (r == REGION_CITADEL) {
+        // a bruised violet dusk over the blighted fortress
+        sun_ = normalize(Vec3{-0.3f, 0.6f, 0.5f});
+        sunCol_ = {0.75f, 0.6f, 0.75f};
+        amb_ = {0.42f, 0.34f, 0.48f};
+        skyTop = {0.16f, 0.08f, 0.22f};
+        horizon = {0.5f, 0.32f, 0.46f};
+        fogNear = 30;
+        fogFar = 110;
     } else if (r == REGION_KEEP) {
         // a grey, thundery sky over a ruined clockwork castle
         sun_ = normalize(Vec3{-0.4f, 0.75f, 0.45f});
@@ -377,6 +398,7 @@ void World::build(const TextureBank& tex, Region r) {
     liftBox = -1;
     lava = r == REGION_HIGHLANDS;
     cloudSea = r == REGION_SKY;
+    pitY = r == REGION_CITADEL ? -3.f : -1e9f;
     food.clear();
     if (r == REGION_HUB) buildHub();
     else if (r == REGION_CAVERNS) buildCaverns();
@@ -386,6 +408,7 @@ void World::build(const TextureBank& tex, Region r) {
     else if (r == REGION_KEEP) buildKeep();
     else if (r == REGION_SANCTUM) buildSanctum();
     else if (r == REGION_SKY) buildSky();
+    else if (r == REGION_CITADEL) buildCitadel();
     else buildGlade();
     buildBoxMeshes();
     buildDecor(tex);
@@ -483,6 +506,7 @@ void World::buildHub() {
     addGate({-18.4f, 0, -18.4f}, kPi / 4, REGION_KEEP, 0, REGION_HIGHLANDS);      // north-west
     addGate({18.4f, 0, -18.4f}, -kPi / 4, REGION_SANCTUM, 0, REGION_KEEP);        // north-east
     addGate({0, 0, -5.2f}, 0.f, REGION_SKY, 0, kNeedAllSeven);                    // the Skyroot door in the trunk
+    addGate({0, 0, 5.2f}, 0.f, REGION_CITADEL, 0, kNeedAllEight);                  // the Rootgate, south side of the trunk
     arrivals.push_back({{0, terrainHeight(0, 21), 21}, 0.f});              // from glade
     arrivals.push_back({{21, terrainHeight(21, 0), 0}, kPi / 2});          // from caverns (face west)
     arrivals.push_back({{0, terrainHeight(0, -21), -21}, kPi});            // from ruins (face south)
@@ -491,6 +515,7 @@ void World::buildHub() {
     arrivals.push_back({{-15.5f, terrainHeight(-15.5f, -15.5f), -15.5f}, -3 * kPi / 4});  // from the keep
     arrivals.push_back({{13, terrainHeight(13, -19.5f), -19.5f}, kPi - 0.6f});  // from the sanctum (clear of the pond)
     arrivals.push_back({{0, terrainHeight(0, -8.6f), -8.6f}, 0.f});              // from the Skyreach Isles
+    arrivals.push_back({{0, terrainHeight(0, 8.6f), 8.6f}, kPi});                // from Briarhold
     playerSpawn = arrivals[0].first;
     npcs.push_back({{6, terrainHeight(6, 14), 14}, 0.6f, 0});  // Warden Olm
     motes = {{-12, terrainHeight(-12, -12) + 0.8f, -12}, {14, -1.6f, -12}, {-16, terrainHeight(-16, 10) + 0.8f, 10}};
@@ -858,6 +883,38 @@ void World::buildSky() {
     digSpots = {onGround(-6, 34)};
 }
 
+void World::buildCitadel() {
+    // Briarhold (original): the Thornwarden's fortress, choked by the Hollow Bloom. Three
+    // trials bar the way to the inner ward: a thorn hedge (tunnel under it), the Thornpit
+    // (phantom steps) and a mossy 9 m wall (climb it).
+    auto onGround = [&](float x, float z, float lift = 0.f) { return Vec3{x, terrainHeight(x, z) + lift, z}; };
+    playerSpawn = onGround(0, 40);
+    arrivals.push_back({playerSpawn, 0.f});
+    addGate({0, 0, 44.5f}, 0.f, REGION_HUB, 8, -1);
+    // 1. The thorn hedge, wall to wall.
+    addRockBox({-27, -1, 25}, {27, 8.5f, 26}, BoxKind::Palisade);
+    // 2. Phantom steps across the Thornpit.
+    for (int i = 0; i < 6; ++i) {
+        float z = 17.f - 2.5f * i;
+        addRockBox({-1, -0.2f, z - 1}, {1, 0.3f, z + 1}, BoxKind::Phantom);
+    }
+    // 3. The inner ward wall, with a moss-grown stretch in the middle.
+    addRockBox({-27, -1, -6}, {27, 9.f, -4});
+    addRockBox({-3, -1, -3.6f}, {3, 9.f, -3.2f}, BoxKind::Moss);
+    // The inner ward: a ring of thorn-wrapped pillars around the Thornwarden's mound.
+    for (int i = 0; i < 8; ++i) {
+        float a = i * kPi / 4 + kPi / 8;
+        Vec3 c{std::cos(a) * 15.f, 0, -38 + std::sin(a) * 15.f};
+        float g = terrainHeight(c.x, c.z);
+        addRockBox({c.x - 0.8f, g - 1, c.z - 0.8f}, {c.x + 0.8f, g + 5.f + float(i % 3), c.z + 0.8f});
+    }
+    addGate({0, 0, -54.f}, 0.f, REGION_HUB, 8, -1);  // the way home from the inner ward
+    motes = {onGround(-10, 36, 0.8f), onGround(10, 34, 0.8f), onGround(0, 22, 0.8f), onGround(6, 0, 0.8f),
+             onGround(-6, 0, 0.8f), onGround(-8, -28, 0.8f), onGround(8, -28, 0.8f)};
+    food = {onGround(5, 38, 0.3f), onGround(-4, -1, 0.3f)};
+    enemySpawns = {onGround(-6, 32), onGround(6, 30), onGround(0, 1)};
+}
+
 void World::buildBoxMeshes() {
     // Meshes for static boxes / destructibles
     rocks_.clear(); ledges_.clear(); vines_.clear(); moss_.clear();
@@ -1166,10 +1223,11 @@ void World::render(Rasterizer& r, const TextureBank& tex, float time) const {
             r.billboard(cp, 60 + (i % 4) * 12.f, {1, 1, 1}, 0.85f, Blend::Alpha, tex.get(TEX_CLOUD));
         }
     }
-    dp.tex = tex.get(underground ? TEX_STONE : region == REGION_HIGHLANDS ? TEX_CRACKED : region == REGION_FROSTFALL ? TEX_ICE : TEX_GRASS);
+    dp.tex = tex.get(underground ? TEX_STONE : region == REGION_HIGHLANDS || region == REGION_CITADEL ? TEX_CRACKED : region == REGION_FROSTFALL ? TEX_ICE : TEX_GRASS);
     if (underground) dp.tint = {0.75f, 0.7f, 0.85f};
     if (region == REGION_FROSTFALL) dp.tint = {1.08f, 1.12f, 1.18f};  // packed snow
     if (region == REGION_HIGHLANDS) dp.tint = {0.62f, 0.48f, 0.46f};   // cracked, ashen basalt
+    if (region == REGION_CITADEL) dp.tint = {0.55f, 0.45f, 0.55f};  // blighted, bruise-dark ground
     if (region == REGION_KEEP) dp.tint = {0.82f, 0.88f, 0.8f};          // grey-green, storm-washed turf
     r.draw(terrainGrass_, dp);
     dp.tint = {1, 1, 1};
