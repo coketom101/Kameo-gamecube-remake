@@ -26,6 +26,7 @@ void Game::startBossIntro(const char* name, const char* title, const Vec3& at) {
     introTitle_ = title;
     introPos_ = at;
     introMsg_ = message_;
+    synth_.play(Sfx::Roar);
     if (!settings_.bossIntros) return;
     mode_ = Mode::BossIntro;
     bossIntroT_ = 0;

@@ -195,7 +195,7 @@ void Game::giveFormXp(int form, int xp) {
             p_.transformFlash = 1;
             evolveBurst();
         }
-        synth_.play(Sfx::Transform);
+        synth_.play(Sfx::Evolve);
     } else if (pr.level() > lv) {
         showMessage(std::string(nm) + " reached level " + std::to_string(pr.level()) + "!");
     }
@@ -393,6 +393,17 @@ void Game::updatePlaying(float dt, const InputState& in) {
     world_.revealPhantoms = p_.form == FORM_LUMISPRITE;
     messageT_ -= dt;
     updateSecrets();
+    // Footsteps: paced by speed; heavy forms thud.
+    if (p_.state == PState::Ground && !p_.burrowed && lenXZ(p_.vel) > 1.2f) {
+        stepT_ -= dt * lenXZ(p_.vel) / 4.f;
+        if (stepT_ <= 0) {
+            stepT_ = 0.42f;
+            bool heavy = p_.form == FORM_STONEHORN || p_.form == FORM_MAGMABACK || p_.form == FORM_ABYSSHELL || p_.form == FORM_FROSTMAW;
+            synth_.play(heavy ? Sfx::StepHeavy : Sfx::Step);
+        }
+    } else {
+        stepT_ = 0.05f;
+    }
     if (settings_.tutorialHints) updateHints();
     shake_ = std::max(0.f, shake_ - dt);
     if (in.pressed[BTN_LOCK]) {
@@ -407,6 +418,7 @@ void Game::updatePlaying(float dt, const InputState& in) {
                     lockTarget_ = int(i);
                 }
             }
+            if (lockTarget_ >= 0) synth_.play(Sfx::LockOn);
         }
     }
     updateKeep(dt);
@@ -501,7 +513,7 @@ void Game::damageEnemy(Enemy& e, float dmg, Element el, const Vec3& from) {
                         showMessage(std::string("Evolution! ") + formStats(p_.form).name + " became " + r.stages[pr.stage()] + "!", 4.f);
                 p_.transformFlash = 1;
                 evolveBurst();
-                synth_.play(Sfx::Transform);
+                synth_.play(Sfx::Evolve);
             }
         }
     }

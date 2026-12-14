@@ -409,6 +409,23 @@ TEST(synth_produces_audio) {
     return ok;
 }
 
+TEST(every_sound_effect_is_audible) {
+    bool ok = true;
+    for (int i = 0; i < int(Sfx::Count); ++i) {
+        Synth syn;
+        syn.setVolumes(1, 1, 1);
+        syn.play(Sfx(i));
+        CHECK(syn.activeVoices() > 0);
+        std::vector<float> buf(4096 * 2);
+        syn.mix(buf.data(), 4096, 44100);
+        float peak = 0;
+        for (float f : buf) peak = std::max(peak, std::fabs(f));
+        if (peak <= 0.002f || peak > 1.0f) std::printf("    sfx %d peak %.4f\n", i, peak);
+        CHECK(peak > 0.002f && peak <= 1.0f);
+    }
+    return ok;
+}
+
 // Fight loop used by boss tests: approach a bulb as Stonehorn and charge, then burn it as Emberclaw.
 static void defeatBoss(Sim& s) {
     Boss& b = s.g.boss();

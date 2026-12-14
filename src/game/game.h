@@ -447,6 +447,7 @@ private:
     int filesConfirm_ = -1;     // file waiting for a second press before it is overwritten
     Mode mapReturn_ = Mode::Playing;
     std::vector<Vec3> secretSpots_;
+    float stepT_ = 0;
     void placeSecrets();
     void updateSecrets();
     bool talkToVillager(const Npc& npc);

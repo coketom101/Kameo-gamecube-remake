@@ -218,7 +218,7 @@ void Game::updatePortals(float dt) {
                 return;
             case GateState::Open: {
                 int to = pt.to, arr = pt.arrival;
-                synth_.play(Sfx::Transform);
+                synth_.play(Sfx::Gate);
                 enterRegion(to, arr);
                 burst(p_.pos + Vec3{0, 1, 0}, {0.5f, 0.9f, 1.0f}, 40, 6.f, 0.5f, 0.8f);
                 if (message_.empty()) showMessage(regionName(to), 3.f);
@@ -249,7 +249,7 @@ bool Game::talkToNpc() {
             lines.push_back("Warden Olm: Raise your thornlings well. Some shapes only bloom after many battles.");
             showMessage(lines[talkLine_ % lines.size()], 5.f);
             ++talkLine_;
-            synth_.play(Sfx::MenuSelect);
+            synth_.play(Sfx::Talk);
             return true;
         }
         lines = {
@@ -279,7 +279,7 @@ bool Game::talkToNpc() {
                                                    : "Warden Olm: The north and west gates are still dormant. Their realms are not yet within reach.");
         showMessage(lines[talkLine_ % lines.size()], 5.f);
         ++talkLine_;
-        synth_.play(Sfx::MenuSelect);
+        synth_.play(Sfx::Talk);
         return true;
     }
     return false;

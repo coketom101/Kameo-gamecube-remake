@@ -10,7 +10,8 @@ namespace k64 {
 
 enum class Sfx {
     Jump, Land, Bolt, Hit, EnemyDie, Collect, Transform, Rescue, Melt, Break, Splash, Hurt, MenuMove,
-    MenuSelect, Charge, Flame, Spit, Heartstone, Count
+    MenuSelect, Charge, Flame, Spit, Heartstone,
+    Step, StepHeavy, Glide, Dodge, Gate, Roar, Talk, Seed, Evolve, LockOn, Count
 };
 
 struct Tune;

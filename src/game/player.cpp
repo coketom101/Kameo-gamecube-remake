@@ -169,6 +169,7 @@ void Game::updatePlayer(float dt, const InputState& in) {
         }
     } else if (in.pressed[BTN_DODGE] && p_.state == PState::Ground && !p_.burrowed) {
         setState(PState::Dodge);
+        synth_.play(Sfx::Dodge);
         Vec3 d = mag > 0.1f ? wish : forwardOf(p_.yaw);
         p_.yaw = yawOf(d);
         p_.vel = d * (p_.form == FORM_STONEHORN ? 9.f : 12.f);
@@ -256,7 +257,10 @@ void Game::updatePlayer(float dt, const InputState& in) {
             if (!in.held[BTN_JUMP]) p_.jumpHeld = false;
             // short hop: release jump early to cut the ascent
             if (!in.held[BTN_JUMP] && p_.vel.y > 0 && p_.state == PState::Air && !p_.leaping) p_.vel.y -= fs.gravity * dt;
-            if (fs.canGlide && in.held[BTN_JUMP] && p_.vel.y < 0) setState(PState::Glide);
+            if (fs.canGlide && in.held[BTN_JUMP] && p_.vel.y < 0 && p_.state != PState::Glide) {
+                setState(PState::Glide);
+                synth_.play(Sfx::Glide);
+            }
             // Pyrowing: a few strong wing beats per flight (tap jump in the air). No free flight.
             if (p_.form == FORM_PYROWING && in.pressed[BTN_JUMP] && !p_.emberDive) {
                 if (p_.flaps < maxFlaps()) {

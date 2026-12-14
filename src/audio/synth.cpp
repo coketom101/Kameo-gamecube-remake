@@ -68,6 +68,38 @@ void Synth::play(Sfx s) {
             for (int i = 0; i < 7; ++i) add(Triangle, midi(mel[i]), midi(mel[i]), 0.3f, 0.22f, i * 0.15f);
             break;
         }
+        // Soft footfalls: a short filtered tick; heavy forms thud lower.
+        case Sfx::Step: add(Noise, 900, 500, 0.035f, 0.06f); break;
+        case Sfx::StepHeavy: add(Noise, 260, 120, 0.08f, 0.14f); add(Sine, 70, 50, 0.08f, 0.12f); break;
+        case Sfx::Glide: add(Noise, 600, 1400, 0.35f, 0.08f); add(Sine, 520, 660, 0.25f, 0.05f); break;
+        case Sfx::Dodge: add(Noise, 1800, 600, 0.16f, 0.14f); break;
+        case Sfx::Gate:
+            add(Sine, 200, 900, 0.5f, 0.18f);
+            add(Noise, 2000, 6000, 0.45f, 0.06f, 0.05f);
+            for (int i = 0; i < 4; ++i) add(Triangle, midi(76 + i * 3), midi(76 + i * 3), 0.12f, 0.12f, 0.15f + i * 0.07f);
+            break;
+        case Sfx::Roar:
+            add(Saw, 110, 55, 0.9f, 0.28f);
+            add(Noise, 500, 120, 0.9f, 0.22f);
+            add(Square, 82, 61, 0.7f, 0.12f, 0.1f, 0.3f);
+            break;
+        case Sfx::Talk:  // a little chirpy voice blip
+            for (int i = 0; i < 3; ++i) add(Square, midi(74 + (i * 5) % 7), midi(72 + (i * 5) % 7), 0.05f, 0.1f, i * 0.06f, 0.35f);
+            break;
+        case Sfx::Seed: {
+            const int mel[] = {84, 88, 91, 96};
+            for (int i = 0; i < 4; ++i) add(Sine, midi(mel[i]), midi(mel[i]), 0.25f, 0.16f, i * 0.06f);
+            add(Noise, 6000, 9000, 0.3f, 0.03f);
+            break;
+        }
+        case Sfx::Evolve: {
+            const int mel[] = {60, 64, 67, 72, 76, 79, 84};
+            for (int i = 0; i < 7; ++i) add(Triangle, midi(mel[i]), midi(mel[i] + 1), 0.16f, 0.2f, i * 0.07f);
+            add(Square, midi(84), midi(84), 0.6f, 0.12f, 0.5f, 0.25f);
+            add(Noise, 2500, 8000, 0.6f, 0.05f, 0.3f);
+            break;
+        }
+        case Sfx::LockOn: add(Square, midi(88), midi(88), 0.03f, 0.1f, 0, 0.25f); add(Square, midi(93), midi(93), 0.04f, 0.1f, 0.04f, 0.25f); break;
         case Sfx::Count: break;
     }
 }

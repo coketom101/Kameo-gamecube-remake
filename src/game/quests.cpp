@@ -230,7 +230,7 @@ void Game::updateSecrets() {
             if (save_.seeds[region_] & (1 << k)) continue;
             save_.seeds[region_] |= 1 << k;
             burst(secretSpots_[k], {1.0f, 0.9f, 0.4f}, 40, 4.f, 0.4f, 1.0f);
-            synth_.play(Sfx::Collect);
+            synth_.play(Sfx::Seed);
             int here = __builtin_popcount(unsigned(save_.seeds[region_] & 7));
             if (seedsFound() == seedsTotal()) {
                 p_.maxHealth += 1;
@@ -271,7 +271,7 @@ bool Game::talkToVillager(const Npc& npc) {
         autosave();
     } else {
         showMessage(done ? v->after : v->ask, 5.f);
-        synth_.play(Sfx::MenuSelect);
+        synth_.play(Sfx::Talk);
     }
     return true;
 }
