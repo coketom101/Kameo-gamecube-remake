@@ -65,8 +65,8 @@ def build():
     # Stonehorn's charge: head down, fast gallop
     from k64blend import loop, sinf
     m.action("charge", 10, {
-        "head": [(0, (25, 0, 0)), (10, (25, 0, 0))],
-        "body": [(0, (6, 0, 0)), (10, (6, 0, 0))],
+        "head": [(0, (-25, 0, 0)), (10, (-25, 0, 0))],
+        "body": [(0, (-6, 0, 0)), (10, (-6, 0, 0))],
         "leg_fl": loop(10, 8, lambda a: (-sinf(a) * 45, 0, 0)), "leg_br": loop(10, 8, lambda a: (-sinf(a) * 45, 0, 0)),
         "leg_fr": loop(10, 8, lambda a: (sinf(a) * 45, 0, 0)), "leg_bl": loop(10, 8, lambda a: (sinf(a) * 45, 0, 0)),
     }, root=loop(10, 8, lambda a: (0, abs(sinf(a)) * 0.08, 0)))

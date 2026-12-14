@@ -67,6 +67,7 @@ class Model:
         self.materials = []  # names
         self.mat_index = {}
         self.cur_stage = 0
+        self.glow_colors = set()  # colours drawn full-bright in game (eyes, magma, light)
         self.actions = {}  # name -> (frames, {bone: [(frame, (rx, ry, rz))]}, root_loc [(frame, (x,y,z))])
         self.rng = random.Random(hash(name) & 0xFFFF)
 
@@ -99,8 +100,14 @@ class Model:
         return self
 
     # ---------- shapes ----------
-    def _material(self, alpha):
-        name = ("glass" if alpha < 0.999 else "skin") + ("" if self.cur_stage == 0 else "_stage%d" % self.cur_stage)
+    def glows(self, *colors):
+        """Shapes in these colours get a "_glow" material: the game draws them full-bright (unlit)."""
+        self.glow_colors.update(tuple(c) for c in colors)
+        return self
+
+    def _material(self, alpha, glow=False):
+        name = (("glass" if alpha < 0.999 else "skin") + ("_glow" if glow else "")
+                + ("" if self.cur_stage == 0 else "_stage%d" % self.cur_stage))
         if name not in self.mat_index:
             self.mat_index[name] = len(self.materials)
             self.materials.append(name)
@@ -115,7 +122,7 @@ class Model:
         for v in verts:
             faces.update(v.link_faces)
             v[self.deform][self.bone_index[self.cur_bone]] = 1.0
-        mi = self._material(alpha)
+        mi = self._material(alpha, tuple(color) in self.glow_colors)
         for f in faces:
             f.material_index = mi
             f.smooth = smooth
@@ -146,6 +153,29 @@ class Model:
     def box(self, color, half, xf=Matrix(), alpha=1.0, noise=0.05, grad=0.12):
         res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=self._xf(xf @ S(2 * half[0], 2 * half[1], 2 * half[2])), calc_uvs=True)
         self._finish(res['verts'], color, alpha, False, noise, grad)
+
+    def seg(self, color, p, q, r0, r1, segs=8, alpha=1.0, smooth=True, noise=0.06, grad=0.12, cap=False):
+        """A cylinder / cone from game-space point p to q (relative to the part), radius r0 at p and r1 at q.
+        cap=True adds a sphere at q so chains of segments read as one bendy limb."""
+        d = Vector(q) - Vector(p)
+        ln = d.length
+        if ln < 1e-6:
+            return
+        y = d.normalized()
+        ref = Vector((0, 0, 1)) if abs(y.z) < 0.9 else Vector((1, 0, 0))
+        x = ref.cross(y).normalized()
+        z = x.cross(y)
+        rot = Matrix(((x.x, y.x, z.x, 0), (x.y, y.y, z.y, 0), (x.z, y.z, z.z, 0), (0, 0, 0, 1)))
+        self.cyl(color, r0, r1, ln, T(*p) @ rot, segs=segs, alpha=alpha, smooth=smooth, noise=noise, grad=grad)
+        if cap and r1 > 1e-3:
+            self.sphere(color, r1, T(*q), segs=max(4, segs - 2), rings=4, alpha=alpha, noise=noise, grad=grad)
+
+    def chain(self, color, pts, radii, segs=8, alpha=1.0, noise=0.06, grad=0.12, colors=None):
+        """A bendy tube through game-space points with a radius per point (tails, trunks, tentacles)."""
+        for i in range(len(pts) - 1):
+            c = colors[i] if colors else color
+            self.seg(c, pts[i], pts[i + 1], radii[i], radii[i + 1], segs=segs, alpha=alpha, noise=noise, grad=grad,
+                     cap=i < len(pts) - 2)
 
     def fin(self, color, a, b, c, alpha=1.0, noise=0.03, grad=0.0):
         """A double-sided triangle (wings, fins, leaves)."""
@@ -209,6 +239,9 @@ class Model:
             tex.interpolation = 'Linear'
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
             bsdf.inputs["Roughness"].default_value = 0.8
+            if "_glow" in mname:  # shows as emissive in Blender; the game keys off the name
+                nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+                bsdf.inputs["Emission Strength"].default_value = 1.0
             if mname.startswith("glass"):
                 nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
                 if hasattr(mat, "surface_render_method"):
@@ -355,5 +388,102 @@ def quad_anims(m, legs, head="head", tail=None, body="body", stride=26, bob=0.04
             bl: loop(20, n, lambda a: (sinf(a) * 30, 0, 0)), br: loop(20, n, lambda a: (-sinf(a) * 30, 0, 0)),
             tail: loop(20, n, lambda a: (0, sinf(a) * 25, 0)) if tail else None,
         }))
+    if extra:
+        extra(m)
+
+
+def hold(frames, pose):
+    """A held pose for a whole clip: {bone: (rx, ry, rz)} -> keys."""
+    return {b: [(0, v), (frames, v)] for b, v in pose.items()}
+
+
+def biped_anims(m, arms, legs, head="head", body="body", stride=30, arm_swing=25, bob=0.05, extra=None):
+    """A standard set for upright two-legged creatures. arms / legs = (left, right)."""
+    al, ar = arms
+    ll, lr = legs
+    n = 8
+    m.action("idle", 48, {
+        body: loop(48, n, lambda a: (sinf(a) * 2, 0, 0)),
+        head: loop(48, n, lambda a: (sinf(a + 0.25) * 4, sinf(a) * 8, 0)),
+        al: loop(48, n, lambda a: (sinf(a) * 4, 0, -6)), ar: loop(48, n, lambda a: (-sinf(a) * 4, 0, 6)),
+    }, root=loop(48, n, lambda a: (0, sinf(a * 2) * 0.012, 0)))
+
+    def gait(name, frames, amp, b):
+        m.action(name, frames, {
+            ll: loop(frames, n, lambda a: (sinf(a) * amp, 0, 0)),
+            lr: loop(frames, n, lambda a: (-sinf(a) * amp, 0, 0)),
+            al: loop(frames, n, lambda a: (-sinf(a) * arm_swing * amp / stride, 0, -8)),
+            ar: loop(frames, n, lambda a: (sinf(a) * arm_swing * amp / stride, 0, 8)),
+            body: loop(frames, n, lambda a: (-4 * amp / stride, sinf(a) * 6, sinf(a) * 3)),
+            head: loop(frames, n, lambda a: (sinf(a * 2) * 3, -sinf(a) * 4, 0)),
+        }, root=loop(frames, n, lambda a: (0, abs(sinf(a)) * b, 0)))
+
+    gait("walk", 20, stride, bob)
+    gait("run", 14, stride * 1.5, bob * 1.6)
+    m.action("jump", 12, hold(12, {ll: (35, 0, 0), lr: (-10, 0, 0), al: (-30, 0, -40), ar: (-30, 0, 40), body: (-6, 0, 0)}))
+    m.action("fall", 12, hold(12, {ll: (10, 0, -6), lr: (-6, 0, 6), al: (0, 0, -60), ar: (0, 0, 60), head: (-8, 0, 0)}))
+    m.action("attack", 12, {  # a right-arm swing
+        ar: [(0, (0, 0, 8)), (3, (60, 0, 50)), (6, (-70, 0, 10)), (12, (0, 0, 8))],
+        body: [(0, (0, 0, 0)), (3, (0, 20, 0)), (6, (-8, -25, 0)), (12, (0, 0, 0))],
+        al: [(0, (0, 0, -8)), (6, (20, 0, -20)), (12, (0, 0, -8))],
+    })
+    m.action("special", 16, {  # both arms up, then slam down
+        al: [(0, (0, 0, -8)), (6, (150, 0, -10)), (10, (-40, 0, -10)), (16, (0, 0, -8))],
+        ar: [(0, (0, 0, 8)), (6, (150, 0, 10)), (10, (-40, 0, 10)), (16, (0, 0, 8))],
+        body: [(0, (0, 0, 0)), (6, (10, 0, 0)), (10, (-15, 0, 0)), (16, (0, 0, 0))],
+    }, root=[(0, (0, 0, 0)), (6, (0, 0.08, 0)), (10, (0, -0.06, 0)), (16, (0, 0, 0))])
+    m.action("hurt", 10, {body: [(0, (0, 0, 0)), (3, (12, 0, 8)), (10, (0, 0, 0))],
+                          head: [(0, (0, 0, 0)), (3, (15, 0, 0)), (10, (0, 0, 0))]})
+    m.action("dodge", 10, {body: [(0, (0, 0, 0)), (5, (0, 0, 30)), (10, (0, 0, 0))]})
+    if extra:
+        extra(m)
+
+
+def bird_anims(m, wings, legs=None, head="head", tail=None, body="body", extra=None):
+    """Wings modelled spread out flat. Folded at rest, flap to jump, held spread to glide."""
+    wl, wr = wings
+    n = 8
+    lg = legs or (None, None)
+    keys = lambda d: {k: v for k, v in d.items() if k}
+    fold = lambda a=0: {wl: (0, 70, -10 + a), wr: (0, -70, 10 - a)}
+    m.action("idle", 48, keys({
+        **{k: [(0, v), (48, v)] for k, v in fold().items()},
+        body: loop(48, n, lambda a: (sinf(a) * 2, 0, 0)),
+        head: loop(48, n, lambda a: (sinf(a * 2) * 6, sinf(a) * 20, 0)),
+        tail: loop(48, n, lambda a: (sinf(a) * 6, 0, 0)) if tail else None,
+    }))
+    for name, frames, amp in (("walk", 16, 25), ("run", 10, 35)):
+        m.action(name, frames, keys({
+            wl: loop(frames, n, lambda a: (0, 55, -20 - abs(sinf(a)) * 15)),
+            wr: loop(frames, n, lambda a: (0, -55, 20 + abs(sinf(a)) * 15)),
+            lg[0]: loop(frames, n, lambda a, amp=amp: (sinf(a) * amp, 0, 0)),
+            lg[1]: loop(frames, n, lambda a, amp=amp: (-sinf(a) * amp, 0, 0)),
+            body: loop(frames, n, lambda a: (-8, 0, sinf(a) * 6)),
+            head: loop(frames, n, lambda a: (sinf(a * 2) * 10, 0, 0)),
+        }), root=loop(frames, n, lambda a: (0, abs(sinf(a)) * 0.05, 0)))
+    flap = lambda frames, amp: {wl: loop(frames, n, lambda a: (0, 0, -sinf(a) * amp)),
+                                wr: loop(frames, n, lambda a: (0, 0, sinf(a) * amp))}
+    m.action("jump", 10, keys({**flap(10, 45), body: [(0, (10, 0, 0)), (10, (10, 0, 0))],
+                               lg[0]: [(0, (-40, 0, 0)), (10, (-40, 0, 0))], lg[1]: [(0, (-40, 0, 0)), (10, (-40, 0, 0))]}))
+    m.action("fall", 12, keys({**flap(12, 20), lg[0]: [(0, (-20, 0, 0)), (12, (-20, 0, 0))],
+                               lg[1]: [(0, (-20, 0, 0)), (12, (-20, 0, 0))]}))
+    m.action("glide", 48, keys({
+        wl: loop(48, n, lambda a: (0, 0, sinf(a) * 6 - 4)), wr: loop(48, n, lambda a: (0, 0, -sinf(a) * 6 + 4)),
+        body: loop(48, n, lambda a: (-6, 0, sinf(a) * 5)),
+        tail: loop(48, n, lambda a: (0, sinf(a) * 8, 0)) if tail else None,
+        lg[0]: [(0, (-60, 0, 0)), (48, (-60, 0, 0))], lg[1]: [(0, (-60, 0, 0)), (48, (-60, 0, 0))],
+    }))
+    m.action("attack", 12, keys({  # a lunging wing strike
+        wl: [(0, (0, 60, -10)), (4, (0, 0, -60)), (7, (0, -20, 30)), (12, (0, 60, -10))],
+        wr: [(0, (0, -60, 10)), (4, (0, 0, 60)), (7, (0, 20, -30)), (12, (0, -60, 10))],
+        head: [(0, (0, 0, 0)), (4, (15, 0, 0)), (7, (-25, 0, 0)), (12, (0, 0, 0))],
+        body: [(0, (0, 0, 0)), (7, (-15, 0, 0)), (12, (0, 0, 0))],
+    }), root=[(0, (0, 0, 0)), (7, (0, 0, -0.15)), (12, (0, 0, 0))])
+    m.action("special", 16, keys({**flap(16, 60), body: [(0, (0, 0, 0)), (8, (20, 0, 0)), (16, (0, 0, 0))]}),
+             root=[(0, (0, 0, 0)), (8, (0, 0.15, 0)), (16, (0, 0, 0))])
+    m.action("hurt", 10, keys({body: [(0, (0, 0, 0)), (3, (15, 0, 10)), (10, (0, 0, 0))],
+                               wl: [(0, (0, 60, -10)), (3, (0, 0, -50)), (10, (0, 60, -10))],
+                               wr: [(0, (0, -60, 10)), (3, (0, 0, 50)), (10, (0, -60, 10))]}))
+    m.action("dodge", 10, keys({body: [(0, (0, 0, 0)), (5, (0, 0, 40)), (10, (0, 0, 0))], **flap(10, 30)}))
     if extra:
         extra(m)

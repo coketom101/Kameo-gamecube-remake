@@ -16,7 +16,7 @@ def k(c, f):
 
 
 def build():
-    m = Model("emberclaw")
+    m = Model("emberclaw").glows(GLOW, FLAME)
     m.bone("body", (0, 0.7, 0))
     m.bone("head", (0, 0.9, -0.6), "body")
     for name, x, z in (("leg_fl", -0.25, -0.4), ("leg_fr", 0.25, -0.4), ("leg_bl", -0.25, 0.4), ("leg_br", 0.25, 0.4)):

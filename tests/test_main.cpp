@@ -976,6 +976,39 @@ TEST(imported_model_overrides_builtin) {
     return ok;
 }
 
+TEST(blender_models_ship_complete) {
+    // Every Blender-scripted model in assets/models loads, has the clips the game picks from,
+    // stage-gated evolution parts (creatures) and full-bright "_glow" parts where the script asked.
+    bool ok = true;
+    const char* names[] = {"fenna", "stonehorn", "emberclaw", "tidefin", "thornroot", "galecrest", "magmaback", "clingtail",
+                           "springhop", "lumisprite", "frostmaw", "pyrowing", "burrowfang", "stormtail", "abysshell"};
+    int glowing = 0;
+    for (const char* n : names) {
+        std::string path = std::string(K64_SOURCE_DIR) + "/assets/models/" + n + ".glb";
+        ImportedModel m;
+        std::string err;
+        bool loaded = loadModel(path, m, &err);
+        if (!loaded) std::printf("  %s: %s\n", n, err.c_str());
+        CHECK(loaded);
+        if (!loaded) continue;
+        for (const char* clip : {"idle", "walk", "run", "jump", "attack", "special", "hurt"}) {
+            bool has = m.findClip(clip) >= 0;
+            if (!has) std::printf("  %s: missing clip %s\n", n, clip);
+            CHECK(has);
+        }
+        bool staged1 = false, staged2 = false, glow = false;
+        for (const auto& p : m.prims) {
+            staged1 |= p.minStage == 1;
+            staged2 |= p.minStage == 2;
+            glow |= p.emissive;
+        }
+        if (std::string(n) != "fenna") CHECK(staged1 && staged2);
+        glowing += glow;
+    }
+    CHECK(glowing >= 8);
+    return ok;
+}
+
 TEST(form_slots_quick_swap) {
     bool ok = true;
     Sim s;

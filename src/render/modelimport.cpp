@@ -315,6 +315,8 @@ bool loadGLTF(const std::string& path, ImportedModel& m, std::string* err, const
                 p.alphaMask = mat->alpha_mode == cgltf_alpha_mode_mask;
                 p.doubleSided = mat->double_sided;
                 if (!p.minStage && mat->name) p.minStage = stageFromName(mat->name);
+                p.emissive = (mat->name && lower(mat->name).find("glow") != std::string::npos) ||
+                             mat->emissive_factor[0] + mat->emissive_factor[1] + mat->emissive_factor[2] > 0.5f;
             }
             m.prims.push_back(std::move(p));
         }
@@ -577,6 +579,7 @@ void ImportedModel::draw(Rasterizer& r, const Mat4& root, int clip, float t, int
         d.tex = p.texture >= 0 ? &textures[p.texture] : nullptr;
         d.cull = !p.doubleSided && base.cull;
         d.alphaTest = p.alphaMask;
+        if (p.emissive) d.dynamicLight = false;
         if (p.alphaBlend || p.alpha < 0.99f) {
             d.blend = Blend::Alpha;
             d.depthWrite = false;

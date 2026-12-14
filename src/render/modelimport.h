@@ -37,6 +37,7 @@ struct ImportPrim {
     bool skinned = false;
     int node = -1;      // owning node (static prims follow it)
     int minStage = 0;   // evolution stage gate, from a "_stage1"/"_stage2" name suffix
+    bool emissive = false;  // drawn full-bright: material named "*glow*" or with an emissive factor
 };
 
 struct ImportNode {
