@@ -208,7 +208,12 @@ def build():
     m.blend = 0.01
     tube(m, TRIM, [(math.sin((i - 10) * 0.18) * 0.98, 1.62 + math.cos((i - 10) * 0.18) * 0.98, 0.34) for i in range(21)], [0.012] * 21)
     m.cur_stage = 0
+    motions(m)
+    return m
 
+
+def motions(m):
+    """Every clip of a warden that hangs in the air; Stormwarden shares the bones and so the motions."""
     N, Z = 12, (0, 0, 0)
 
     def drift(f, back, sway=6):
@@ -249,4 +254,3 @@ def build():
     # its head turns all the way round, as an owl's does
     m.action("fidget", 60, {"head": k((0, 0), (12, (0, 90, 0)), (24, (0, 175, 0)), (34, (0, 175, 12)), (48, (0, 40, 0)), (60, 0)), **{b: [(0, v), (60, v)] for b, v in hold.items()}, "robe_b": loop(60, N, lambda a: (-6 + sinf(a) * 5, 0, 0))}, root=loop(60, N, lambda a: (0, 0.05 + sinf(a) * 0.04, 0)))
     m.action("stun", 48, {"hips": loop(48, N, lambda a: (0, 0, sinf(a) * 5)), "spine": loop(48, N, lambda a: (-26, 0, sinf(a) * 5)), "chest": loop(48, N, lambda a: (-18, 0, 0)), "head": loop(48, N, lambda a: (-16, sinf(a) * 14, sinf(a) * 14)), "arm_l": loop(48, N, lambda a: (-30, 0, -8)), "arm_r": loop(48, N, lambda a: (-36, 0, 16)), "hand_r": loop(48, N, lambda a: (46, 0, 0)), "robe_l": loop(48, N, lambda a: (0, 0, -26)), "robe_r": loop(48, N, lambda a: (0, 0, 26)), "robe_f": loop(48, N, lambda a: (22, 0, 0)), "robe_b": loop(48, N, lambda a: (-26, 0, 0))}, root=loop(48, N, lambda a: (0, -0.22, 0)))
-    return m

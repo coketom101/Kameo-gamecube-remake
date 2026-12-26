@@ -23,8 +23,16 @@ const S := {
 	"blazecrest": {"title": "Blazecrest", "walk": 4.8, "run": 11.0, "acc": 46.0, "jump": 11.5, "grav": 22.0, "r": 0.50, "h": 1.7, "glide": true, "climb": false, "cam": 7.0, "eye": 1.6, "stride": 7.0, "color": Color(1.0, 0.62, 0.22), "atk": "Sunfire Talons", "spc": "Sunfire Breath", "hint": "Flies on burning wings and breathes fire from the air"},
 	"grovehorn": {"title": "Grovehorn", "walk": 3.4, "run": 7.4, "acc": 20.0, "jump": 8.4, "grav": 33.0, "r": 0.80, "h": 2.0, "glide": false, "climb": false, "cam": 8.2, "eye": 1.9, "stride": 5.2, "color": Color(0.66, 0.92, 0.40), "atk": "Grove Slam", "spc": "Root Charge", "hint": "Breaks through cracked rock, wakes seed beds, and roots follow where it runs", "scale": 1.0},
 	"stormfin": {"title": "Stormfin", "walk": 4.6, "run": 10.4, "acc": 46.0, "jump": 11.0, "grav": 28.0, "r": 0.48, "h": 1.6, "glide": false, "climb": false, "cam": 6.8, "eye": 1.5, "stride": 6.6, "color": Color(0.45, 0.82, 1.0), "atk": "Thunder Spit", "spc": "Storm Surge", "hint": "Swims, dives, and rides the lightning rods"},
+	"forgefang": {"title": "Forgefang", "walk": 3.6, "run": 7.8, "acc": 24.0, "jump": 8.0, "grav": 32.0, "r": 0.76, "h": 1.7, "glide": false, "climb": false, "cam": 7.6, "eye": 1.6, "stride": 5.0, "color": Color(1.0, 0.52, 0.18), "atk": "Furnace Claws", "spc": "Magma Burrow", "hint": "Digs under walls and comes up in a burst of fire", "scale": 0.96},
+	"auroramane": {"title": "Auroramane", "walk": 4.8, "run": 10.8, "acc": 46.0, "jump": 11.0, "grav": 21.0, "r": 0.48, "h": 1.8, "glide": true, "climb": false, "cam": 7.0, "eye": 1.7, "stride": 7.0, "color": Color(0.55, 0.95, 0.95), "atk": "Frostlight Fangs", "spc": "Aurora Breath", "hint": "Flies on moth wings, freezes water and vents, and lights up the dark"},
+	"briardrake": {"title": "Briardrake", "walk": 4.2, "run": 9.4, "acc": 34.0, "jump": 10.0, "grav": 24.0, "r": 0.60, "h": 1.9, "glide": true, "climb": true, "cam": 7.8, "eye": 1.9, "stride": 6.2, "color": Color(0.98, 0.42, 0.62), "atk": "Snapping Buds", "spc": "Garden Breath", "hint": "Runs straight up cliffs, glides on leaf wings, and breathes every element", "scale": 1.0},
+	"bastionback": {"title": "Bastionback", "walk": 2.8, "run": 6.0, "acc": 17.0, "jump": 7.0, "grav": 36.0, "r": 0.86, "h": 2.1, "glide": false, "climb": false, "cam": 8.8, "eye": 2.0, "stride": 4.4, "color": Color(0.72, 0.80, 1.0), "atk": "Ram and Tusk", "spc": "Siege Charge", "hint": "A walking fortress: hardly anything hurts it, and crystals follow where it charges", "scale": 0.92},
+	"stormwarden": {"title": "Stormwarden", "walk": 4.0, "run": 9.0, "acc": 34.0, "jump": 10.5, "grav": 18.0, "r": 0.50, "h": 2.2, "glide": true, "climb": false, "cam": 7.8, "eye": 2.0, "stride": 6.4, "color": Color(0.70, 0.78, 1.0), "atk": "Thunder Glaive", "spc": "Storm Step", "hint": "Steps through foes as lightning, rides the rods, and hangs on the air", "scale": 1.0},
 }
-const HEAVY := ["stonehorn", "magmaback", "prismgolem", "bramblemaw", "karstback", "grovehorn"]
+## What some of them can do in the world; a fused creature keeps the gifts of both its halves.
+const CAN := {"burrow": ["burrowfang", "forgefang"], "frost": ["frostmaw", "auroramane"], "light": ["lumisprite", "auroramane"], "cling": ["clingtail", "briardrake"], "flap": ["galecrest", "blazecrest", "auroramane"], "rods": ["stormtail", "stormfin", "stormwarden"], "armor": ["karstback", "bastionback"], "charge": ["stonehorn", "karstback", "grovehorn", "bastionback"]}
+static func can(id: String, what: String) -> bool: return id in CAN[what]
+const HEAVY := ["stonehorn", "magmaback", "prismgolem", "bramblemaw", "karstback", "grovehorn", "forgefang", "bastionback"]
 const SHOOTS := ["fenna", "tidefin", "lumisprite", "stormfin"]
 ## Power: from level 3. Ultimate: from level 6, and it takes the whole energy ring.
 const POWER := {
@@ -33,4 +41,5 @@ const POWER := {
 	"burrowfang": ["Sand Burst", "Sinkhole"], "frostmaw": ["Ice Spikes", "Blizzard"], "karstback": ["Shell Spin", "Geode Quake"],
 	"thornroot": ["Briar Rows", "Great Bloom"], "stormtail": ["Chain Spark", "Thunderhead"], "duskwarden": ["Crescent Cut", "Moonfall"],
 	"blazecrest": ["Comet Dive", "Rising Sun"], "grovehorn": ["Living Wall", "Great Grove"], "stormfin": ["Charged Wave", "Maelstrom"],
+	"forgefang": ["Molten Rows", "Caldera"], "auroramane": ["Frostlight Rows", "Northern Lights"], "briardrake": ["Garden Quake", "Wild Spring"], "bastionback": ["Crystal Rampart", "Falling Citadel"], "stormwarden": ["Thunder Crescents", "Midnight Storm"],
 }

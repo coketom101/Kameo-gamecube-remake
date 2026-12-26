@@ -10,6 +10,7 @@ const LOOK := {
 	"olm": {"rim": 0.36, "emit": 0.9}, "tansy": {"rim": 0.38}, "grumble": {"rim": 0.36}, "nib": {"rim": 0.42}, "pearl": {"rim": 0.40},
 	"thornroot": {"rim": 0.38, "emit": 0.35}, "stormtail": {"rim": 0.45, "rimc": Color(0.7, 0.85, 1.0), "emit": 1.4}, "duskwarden": {"rim": 0.55, "rimc": Color(0.6, 0.7, 1.0), "emit": 1.1}, "stillstone": {"rim": 0.30, "emit": 1.3}, "voltick": {"rim": 0.45, "emit": 1.3},
 	"blazecrest": {"rim": 0.42, "rimc": Color(1.0, 0.78, 0.45)}, "grovehorn": {"rim": 0.32, "emit": 0.5}, "stormfin": {"rim": 0.48, "rimc": Color(0.7, 0.88, 1.0), "emit": 1.0},
+	"forgefang": {"rim": 0.38, "rimc": Color(1.0, 0.66, 0.38)}, "auroramane": {"rim": 0.50, "rimc": Color(0.70, 1.0, 0.95), "emit": 0.9}, "briardrake": {"rim": 0.36, "rimc": Color(1.0, 0.86, 0.80), "emit": 0.9}, "bastionback": {"rim": 0.34, "rimc": Color(0.85, 0.90, 1.0)}, "stormwarden": {"rim": 0.48, "rimc": Color(0.66, 0.76, 1.0), "emit": 1.3},
 }
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
@@ -45,12 +46,12 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			var sm := ShaderMaterial.new()
 			if "glass" in n:
 				sm.shader = load("res://shaders/wing.gdshader")
-			elif "glow" in n and (id in ["blazecrest", "emberclaw", "cinderling", "maw_fire", "magmaback"] or (id == "bramblemaw" and "stage2" in n)):
+			elif "glow" in n and (id in ["blazecrest", "emberclaw", "cinderling", "maw_fire", "magmaback", "forgefang"] or (id == "bramblemaw" and "stage2" in n)):
 				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
 			elif "glow" in n and id == "prismgolem":
 				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color(0.70, 0.52, 1.0)); sm.set_shader_parameter("glow", 0.25); m.glow.append(sm)
-			elif "glow" in n and id in ["karstback", "gloomflit"]:
-				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.55 if id == "karstback" else 1.1); m.glow.append(sm)
+			elif "glow" in n and id in ["karstback", "gloomflit", "bastionback"]:
+				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.55 if id != "gloomflit" else 1.1); m.glow.append(sm)
 			else:
 				sm.shader = load("res://shaders/creature.gdshader") if id != "duskwarden" else _ghostly()
 				if "clay" in n:
@@ -70,7 +71,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 	m.anim.play("idle"); m._secondary(id)
 	return m
 
-const SWAY := {"blazecrest": [["tail1", "tail3", 0.3]], "grovehorn": [["tail1", "tail2", 0.25]], "stormfin": [["tail2", "tail3", 0.3]], "fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]], "stormtail": [["tail1", "tail3", 0.3]]}
+const SWAY := {"forgefang": [["tail1", "tail2", 0.2]], "auroramane": [["tail1", "tail3", 0.3]], "briardrake": [["tail1", "tail4", 0.22]], "bastionback": [["tail1", "tail2", 0.2]], "stormwarden": [["tail1", "tail3", 0.3]], "blazecrest": [["tail1", "tail3", 0.3]], "grovehorn": [["tail1", "tail2", 0.25]], "stormfin": [["tail2", "tail3", 0.3]], "fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]], "stormtail": [["tail1", "tail3", 0.3]]}
 ## Weight the clips cannot know about: hair and tails trail behind the movement, and the head turns to look at things.
 func _secondary(id: String) -> void:
 	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")

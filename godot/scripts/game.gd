@@ -200,8 +200,9 @@ func flare(p: Vector3) -> void:
 var _gloom_t := 0.0
 func _gloom(dt: float) -> void:
 	if world.gloom == null: return
-	var c := world.ground(GladeWorld.GLOOM[0], GladeWorld.GLOOM[1]); var d := Vector2(player.global_position.x - c.x, player.global_position.z - c.z).length(); var lum := companion("lumisprite"); var lit := player.form == "lumisprite" or lum != null
-	var near := lit and d < GladeWorld.GLOOM[2] + 7; world.gloom_open = move_toward(world.gloom_open, 1.0 if near else 0.0, dt * 0.9); world.gloom_at = lum.global_position if lum and player.form != "lumisprite" else player.global_position
+	var c := world.ground(GladeWorld.GLOOM[0], GladeWorld.GLOOM[1]); var d := Vector2(player.global_position.x - c.x, player.global_position.z - c.z).length(); var lum := companion("lumisprite"); if lum == null: lum = companion("auroramane")
+	var shines := Forms.can(player.form, "light"); var lit := shines or lum != null
+	var near := lit and d < GladeWorld.GLOOM[2] + 7; world.gloom_open = move_toward(world.gloom_open, 1.0 if near else 0.0, dt * 0.9); world.gloom_at = lum.global_position if lum and not shines else player.global_position
 	if d < GladeWorld.GLOOM[2] - 1.0 and world.gloom_open < 0.3 and absf(player.global_position.y - c.y) < 6:
 		_gloom_t += dt; var o := player.global_position - c; o.y = 0; player.velocity += o.normalized() * 60 * dt
 		if _gloom_t > 0.5: _gloom_t = -2.5; hud.say("The gloom turns Fenna around. A creature that gives light could push it back.")
@@ -750,9 +751,9 @@ func held_down(q: Dictionary) -> bool:
 
 ## Frost breath: hurts foes, turns water into floes and freezes vents shut.
 var floes: Array = []
-func frost(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
+func frost(c: Vector3, r: float, dir: Vector3, dt: float, who := "frostmaw") -> void:
 	for e in enemies.duplicate():
-		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.4: e.burn = 0.35; e.damage(1 + stage("frostmaw"), dir * 0.4, "frostmaw")
+		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.4: e.burn = 0.35; e.damage(1 + stage(who) + (1 if Bonds.is_fused(who) else 0), dir * 0.4, who)
 	if world.in_pool(c) and world.height(c.x, c.z) < -0.35 and player.global_position.y < 2.5: _floe(Vector3(c.x, 0, c.z))
 	for i in world.vents.size():
 		var v: Dictionary = world.vents[i]; if v.shut or Vector2(v.p.x - c.x, v.p.z - c.z).length() > r + 2.6: continue

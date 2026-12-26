@@ -8,7 +8,8 @@ const GEAR := {  # damage, reach, seconds between blows, run speed
 	"thornling": [2, 1.6, 1.1, 6.8], "boulderling": [3, 1.7, 1.5, 6.0], "cinderling": [2, 1.6, 0.9, 7.6], "rimeling": [2, 1.6, 1.1, 6.6], "thornguard": [4, 2.6, 1.5, 6.0], "bramblemaw": [4, 2.6, 1.2, 7.0], "prismgolem": [5, 2.6, 1.6, 6.2],
 	"burrowfang": [2, 2.1, 0.95, 8.0], "frostmaw": [2, 2.1, 1.0, 7.8], "karstback": [5, 2.6, 1.7, 5.8], "dustscale": [2, 1.9, 0.9, 8.0], "gloomflit": [2, 1.8, 0.9, 8.4],
 	"thornroot": [3, 2.3, 1.1, 8.6], "stormtail": [2, 2.0, 0.8, 10.2], "duskwarden": [5, 3.0, 1.5, 7.4], "stillstone": [4, 2.0, 1.5, 6.0], "voltick": [2, 1.8, 1.0, 6.8],
-	"blazecrest": [5, 2.4, 0.75, 11.0], "grovehorn": [7, 2.9, 1.3, 7.8], "stormfin": [3, 10.0, 0.7, 10.0]}
+	"blazecrest": [5, 2.4, 0.75, 11.0], "grovehorn": [7, 2.9, 1.3, 7.8], "stormfin": [3, 10.0, 0.7, 10.0],
+	"forgefang": [7, 2.7, 1.2, 8.2], "auroramane": [5, 2.4, 0.8, 11.0], "briardrake": [6, 2.8, 1.0, 9.6], "bastionback": [8, 3.0, 1.5, 6.6], "stormwarden": [6, 3.2, 1.1, 9.4]}
 var game: Game
 var id := ""
 var model: CharModel
@@ -34,7 +35,7 @@ func setup(g: Game, who: String, p: Vector3) -> void:
 
 func pop() -> void:
 	var b := Vector3.ONE * _scale; model.scale = b * 0.05
-	if id == "lumisprite" and not has_node("Lamp"): var l := OmniLight3D.new(); l.name = "Lamp"; l.light_color = Color(1, 0.9, 0.6); l.omni_range = 11; l.light_energy = 2.4; l.position.y = 1.2; add_child(l)
+	if Forms.can(id, "light") and not has_node("Lamp"): var l := OmniLight3D.new(); l.name = "Lamp"; l.light_color = Color(1, 0.9, 0.6); l.omni_range = 11; l.light_energy = 2.4; l.position.y = 1.2; add_child(l)
 	var t := create_tween(); t.tween_property(model, "scale", b * 1.15, 0.28).set_ease(Tween.EASE_OUT); t.tween_property(model, "scale", b, 0.14); create_tween().tween_method(model.flash, 2.0, 0.0, 0.5); model.once("roar", 0.9); if game.stage(id) > 2: game.shake(0.4); game.sfx("roar", 2); Fx.dust(game.world, global_position, 24, 2.4)
 
 func remodel() -> void:
@@ -115,7 +116,7 @@ func _job() -> Variant:
 	if id in ["thornroot", "grovehorn"] and game.at_bed(pl + (w.bed.p - pl).limit_length(3.0) if not w.bed.is_empty() else pl):
 		var bd: Vector3 = w.bed.p - global_position; bd.y = 0; if bd.length() < 2.6: model.once("roar", 1.0); game.grown(); return null
 		return w.bed.p - bd.normalized() * 1.8
-	if id in ["stormtail", "stormfin"] and not w.rods.is_empty() and not game.flags.has("storm") and absf(pl.z + 7.0) < 13 and absf(pl.x) < 14:
+	if Forms.can(id, "rods") and not w.rods.is_empty() and not game.flags.has("storm") and absf(pl.z + 7.0) < 13 and absf(pl.x) < 14:
 		var near_i := -1; var nd := 99.0
 		for i in w.rods.size(): var l: float = w.rods[i].p.distance_to(global_position); if w.rods[i].t <= 0 and l < nd: nd = l; near_i = i
 		if near_i >= 0:
@@ -127,10 +128,10 @@ func _job() -> Variant:
 		if not best.is_empty():
 			if bl < 2.7 and cd <= 0: cd = 0.6; model.once("special", 0.6); Fx.burst(game.world, global_position + Vector3.UP, {"n": 30, "c": Color(2.6, 1.5, 0.5), "c2": Color(1.5, 0.3, 0.05), "v": 8.0, "dir": (best.p - global_position).normalized() + Vector3.UP * 0.5, "spread": 14.0, "size": 0.7, "life": 0.5}); game.strike(best.p + Vector3.UP * 1.2, 0.5, 1, Vector3.ZERO, id)
 			return best.p + (global_position - best.p).normalized() * 1.9
-	if id == "burrowfang" and is_instance_valid(w.palisade) and w.palisade.position.distance_to(pl) < 8.0:
+	if Forms.can(id, "burrow") and is_instance_valid(w.palisade) and w.palisade.position.distance_to(pl) < 8.0:
 		if w.palisade.position.distance_to(global_position) < 3.4: model.once("charge", 0.8); game.undermine(); return null
 		return w.palisade.position + (pl - w.palisade.position).normalized() * 1.8
-	if id == "frostmaw":
+	if Forms.can(id, "frost"):
 		for i in w.vents.size():
 			var v: Dictionary = w.vents[i]; if v.shut or v.p.distance_to(pl) > 9.0: continue
 			var d: Vector3 = v.p - global_position; d.y = 0; if d.length() < 5.4: yaw = atan2(-d.x, -d.z); if cd <= 0: cd = 1.5; model.once("special", 0.9); Fx.burst(game.world, global_position + Vector3.UP * 0.8 + d.normalized(), {"n": 40, "c": Color(1.4, 1.9, 2.2), "c2": Color(0.6, 0.9, 1.2), "v": 9.0, "dir": d.normalized(), "spread": 12.0, "size": 0.7, "life": 0.6}); game.after(0.5, func() -> void: if not v.shut: game.vent_shut(i))

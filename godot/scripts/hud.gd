@@ -36,7 +36,8 @@ const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.12, -1.2, 3.1], "emb
 	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9],
 	"burrowfang": [0.66, -0.75, 2.0], "frostmaw": [0.82, -0.85, 2.1], "karstback": [1.0, -1.35, 2.7], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1],
 	"thornroot": [1.52, -0.62, 2.1], "stormtail": [0.88, -0.66, 1.75], "duskwarden": [1.92, -0.2, 2.6], "stillstone": [1.45, -0.1, 2.9], "voltick": [0.55, -0.45, 2.4],
-	"blazecrest": [1.34, -0.55, 2.0], "grovehorn": [1.45, -1.0, 5.0], "stormfin": [1.42, -0.80, 2.2]}
+	"blazecrest": [1.34, -0.55, 2.0], "grovehorn": [1.45, -1.0, 5.0], "stormfin": [1.42, -0.80, 2.2],
+	"forgefang": [0.95, -1.05, 2.9], "auroramane": [1.48, -0.75, 2.4], "briardrake": [1.68, -0.95, 2.6], "bastionback": [1.20, -1.35, 3.6], "stormwarden": [1.92, -0.2, 2.8]}
 
 func setup(g: Game) -> void:
 	game = g; layer = 5; body = load("res://assets/fonts/fredoka-latin-600-normal.woff2"); fancy = load("res://assets/fonts/berkshire-swash-latin-400-normal.woff2")
@@ -82,7 +83,7 @@ func podium(px: Vector2i, column := false) -> Dictionary:
 func on_podium(d: Dictionary, id: String, st: int, clip := "idle") -> void:
 	if d.m: d.m.queue_free()
 	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
-	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback", "karstback", "frostmaw", "burrowfang"]: far *= 1.15
+	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback", "karstback", "frostmaw", "burrowfang", "forgefang", "bastionback", "briardrake"]: far *= 1.15
 	(d.cam as Camera3D).look_at_from_position(Vector3(0, h * 0.75 + 0.15, -far), Vector3(0, h * 0.5, 0)); (d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1.0, h) * 0.5
 func off_podium(d: Dictionary) -> void:
@@ -319,9 +320,9 @@ func _sheet(into: Control, t: String) -> void:
 
 ## The creature book: every form, how far it has grown and its four moves.
 func _book_ui() -> void:
-	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 5; g.position = Vector2(56, 100); g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); book.add_child(g)
+	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 6; g.position = Vector2(56, 104); g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 12); book.add_child(g)
 	for id: String in Forms.S:
-		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(106, 106); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 86); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
+		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(88, 104); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 76); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
 	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 396; book.add_child(back)
 	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -650; pic.offset_right = -290; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
 	for q in [["name", 36, fancy, -280, 50, 260], ["lv", 23, body, -280, 170, 260], ["grow", 18, body, -280, 236, 260], ["moves", 21, body, -640, 396, 610]]:

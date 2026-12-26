@@ -5,8 +5,8 @@ extends Object
 const COL := {"light": Color(1.0, 0.86, 0.45), "stone": Color(0.86, 0.68, 0.42), "fire": Color(1.0, 0.45, 0.15), "water": Color(0.30, 0.78, 1.0), "leaf": Color(0.50, 0.90, 0.35), "storm": Color(0.70, 0.86, 1.0), "prism": Color(1.0, 0.72, 0.95)}
 const OF := {"fenna": "light", "stonehorn": "stone", "charge": "stone", "emberclaw": "fire", "fire": "fire", "tidefin": "water", "clingtail": "leaf", "galecrest": "light", "magmaback": "fire", "lumisprite": "light", "thornling": "leaf", "boulderling": "stone", "cinderling": "fire", "rimeling": "water", "thornguard": "leaf", "bramblemaw": "prism", "prismgolem": "prism",
 	"burrowfang": "stone", "frostmaw": "water", "dustscale": "stone", "gloomflit": "light", "karstback": "stone", "spin": "stone",
-	"thornroot": "leaf", "stormtail": "storm", "duskwarden": "light", "stillstone": "stone", "voltick": "storm", "blazecrest": "fire", "grovehorn": "leaf", "stormfin": "storm"}
-const BOTH := {"blazecrest": ["fire", "light"], "grovehorn": ["leaf", "stone"], "stormfin": ["storm", "water"]}  # fused creatures carry two
+	"thornroot": "leaf", "stormtail": "storm", "duskwarden": "light", "stillstone": "stone", "voltick": "storm", "blazecrest": "fire", "grovehorn": "leaf", "stormfin": "storm", "forgefang": "fire", "auroramane": "water", "briardrake": "leaf", "bastionback": "stone", "stormwarden": "storm"}
+const BOTH := {"blazecrest": ["fire", "light"], "grovehorn": ["leaf", "stone"], "stormfin": ["storm", "water"], "forgefang": ["fire", "stone"], "auroramane": ["water", "light"], "briardrake": ["leaf", "prism"], "bastionback": ["stone", "prism"], "stormwarden": ["storm", "light"]}  # fused creatures carry two
 ## need: only these elements get through the shell. weak: takes double from this one.
 const FOES := {
 	"thornling": {"title": "Thornling", "model": "bramble", "need": [], "weak": "fire", "hp": 6, "speed": 3.7, "size": "Height 1.2 m    Weight 38 kg", "about": "Its roots split Boulderling stone."},
@@ -35,7 +35,8 @@ const NAMES := {"stonehorn": ["Pebblehorn", "Stonehorn", "Ridgehorn", "Mountainh
 	"bramblemaw": ["Bramblebud", "Bramblemaw", "Thornmaw", "Elder Bramblemaw"], "prismgolem": ["Prism Shard", "Prism Golem", "Prism Titan", "Prism Colossus"],
 	"burrowfang": ["Burrowkit", "Burrowfang", "Quillfang", "Bedrockfang"], "frostmaw": ["Frostcub", "Frostmaw", "Rimemaw", "Glaciermaw"], "karstback": ["Karstling", "Karstback", "Geodeback", "Mountainback"],
 	"thornroot": ["Sproutling", "Thornroot", "Briarstag", "Eldergrove"], "stormtail": ["Sparkit", "Stormtail", "Tempesttail", "Thunderlord"], "duskwarden": ["Duskling", "Duskwarden", "Nightwarden", "Eclipsewarden"],
-	"blazecrest": ["Blazecrest", "Suncrest", "Solarcrest", "Dawncrest"], "grovehorn": ["Grovehorn", "Wildhorn", "Eldenhorn", "Worldhorn"], "stormfin": ["Stormfin", "Galefin", "Tempestfin", "Maelstromfin"]}
+	"blazecrest": ["Blazecrest", "Suncrest", "Solarcrest", "Dawncrest"], "grovehorn": ["Grovehorn", "Wildhorn", "Eldenhorn", "Worldhorn"], "stormfin": ["Stormfin", "Galefin", "Tempestfin", "Maelstromfin"],
+	"forgefang": ["Forgefang", "Smelterfang", "Volcanofang", "Worldforge"], "auroramane": ["Auroramane", "Frostlight", "Polarmane", "Skyfire Wolf"], "briardrake": ["Briardrake", "Bloomdrake", "Wilddrake", "Eden Drake"], "bastionback": ["Bastionback", "Rampartback", "Citadelback", "Kingdomback"], "stormwarden": ["Stormwarden", "Galewarden", "Thunderwarden", "Warden of Midnight"]}
 
 static func of(id: String) -> String: return OF.get(id, "light")
 static func all(id: String) -> Array: return BOTH.get(id, [of(id)])

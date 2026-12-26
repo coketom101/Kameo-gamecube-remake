@@ -3,7 +3,8 @@ extends RefCounted
 ## The bond between Fenna and her creatures (original design). Hits fill it, and a full bond buys one of two things:
 ## a team attack by any two partners, or, once Olm has taught her how, a fusion of two that belong together.
 
-const FUSE := {"blazecrest": ["emberclaw", "galecrest"], "grovehorn": ["stonehorn", "thornroot"], "stormfin": ["tidefin", "stormtail"]}
+const FUSE := {"blazecrest": ["emberclaw", "galecrest"], "grovehorn": ["stonehorn", "thornroot"], "stormfin": ["tidefin", "stormtail"],
+	"forgefang": ["magmaback", "burrowfang"], "auroramane": ["frostmaw", "lumisprite"], "briardrake": ["clingtail", "bramblemaw"], "bastionback": ["karstback", "prismgolem"], "stormwarden": ["duskwarden", "stormtail"]}
 ## Element pairs, in alphabetical order, and what the two do together.
 const MOVES := {
 	"fire+fire": "Twin Blaze", "fire+leaf": "Wildfire", "fire+light": "Sunflare", "fire+stone": "Meteor Fall", "fire+storm": "Firestorm", "fire+water": "Steam Burst",
@@ -142,7 +143,7 @@ func fuse() -> bool:
 		fused.by = "player"; fused.from = pl.form if pl.form != fused.id else "fenna"; var p := c.global_position; g.recall(c, false); pl.global_position = p + Vector3.UP * 0.2; pl.velocity = Vector3.ZERO; pl.reset_physics_interpolation(); pl.set_form(fused.id); g.label(p + Vector3.UP * 3.0, "One heart", Elements.color(fused.id)); return true
 	if not taught(): g.sfx("menumove"); g.hud.say("Two shapes, one heart. Olm in Rootholm may know more about that."); return false
 	var id := next()
-	if id == "": g.sfx("menumove"); g.hud.say("None of your creatures belong together yet. Emberclaw and Galecrest would, or Stonehorn and Thornroot, or Tidefin and Stormtail."); return false
+	if id == "": g.sfx("menumove"); g.hud.say("None of your creatures belong together yet. The creature book shows whose lights lean towards each other."); return false
 	if fill < 1.0: g.sfx("menumove"); g.hud.say("The bond is not full yet. Every hit fills it."); return false
 	if pl.climbing or pl.wall_n != Vector3.ZERO or pl.charge_t > 0 or pl.burrow > 0 or not pl.zip.is_empty(): return false
 	if pl.swimming and id != "stormfin": g.sfx("menumove"); g.hud.say("%s cannot swim. Get back to land first." % Forms.S[id].title); return false
