@@ -78,6 +78,14 @@ func _frame(k: float) -> void:
 func actor(id: String, p: Vector3, yaw: float, clip := "idle", big := 1.0) -> CharModel:
 	var m := CharModel.make(Elements.model(id), game.stage(id) if Forms.S.has(id) else 0); game.add_child(m); m.global_position = game.world.ground(p.x, p.z) if absf(game.world.height(p.x, p.z) - p.y) < 3.0 else p; m.rotation.y = yaw; m.scale *= big * (float(Forms.S[id].get("scale", 1.0)) * minf(Elements.SIZE[game.stage(id)], 1.5) if Forms.S.has(id) else 1.0); m.loop(clip); cast.append(m); return m
 
+## How tall and how long a creature stands, measured on its meshes.
+func _size(m: CharModel) -> Vector2:
+	var v := Vector2(1.0, 0.5)
+	for n: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		if not n.visible: continue
+		var b := n.global_transform * n.get_aabb(); v.x = maxf(v.x, b.end.y - m.global_position.y); v.y = maxf(v.y, maxf(b.size.x, b.size.z) * 0.5)
+	return v
+
 ## Points round someone: `out` metres away at an angle from where they face, `up` metres above their feet.
 func round_(p: Vector3, yaw: float, ang: float, out: float, up: float) -> Vector3: var a := yaw + ang; return p + Vector3(-sin(a) * out, up, -cos(a) * out)
 
@@ -117,10 +125,10 @@ func freed(b: Node3D, after: Callable) -> void:
 	if not show: after.call(); return
 	var pl := game.player; _herself()
 	if pl.global_position.y < game.world.height(pl.global_position.x, pl.global_position.z) - 0.3 or not pl.is_on_floor(): after.call(); return
-	var p := pl.global_position; var yaw := pl.yaw; var o := round_(p, yaw, 0.0, 2.7, 0.0); var m := actor(b.form, o, yaw + PI, "idle"); var mid := (p + o) * 0.5
+	var p := pl.global_position; var yaw := pl.yaw; var o := round_(p, yaw, 0.0, 2.7, 0.0); var m := actor(b.form, o, yaw + PI, "idle"); var z := _size(m); o = round_(p, yaw, 0.0, 1.5 + minf(z.y, 2.0), 0.0); o.y = game.world.height(o.x, o.z); m.global_position = o; var mid := (p + o) * 0.5; var h := maxf(z.x, 1.7); var r := maxf(4.4, h * 1.75)
 	play([
-		{"secs": 4.4, "a": round_(mid, yaw, PI / 2 + 0.35, 5.6, 1.3), "b": round_(mid, yaw, PI / 2 - 0.1, 4.7, 1.2), "la": mid + Vector3.UP * 0.95, "fov": 42.0, "text": WORDS["free_" + b.flag], "act": func() -> void: Fx.sparkle(game.world, o + Vector3.UP, Elements.color(b.form), 60); m.once("fidget", 2.4); game.sfx("shimmer", 0)},
-		{"secs": 1.7, "a": round_(o, yaw, 2.6, 3.4, 1.2), "la": o + Vector3.UP * 1.1, "fov": 40.0, "act": func() -> void: m.once("roar", 1.4); game.sfx("roar", -8)},
+		{"secs": 4.4, "a": round_(mid, yaw, PI / 2 + 0.35, r * 1.2, h * 0.65), "b": round_(mid, yaw, PI / 2 - 0.1, r, h * 0.6), "la": mid + Vector3.UP * h * 0.5, "fov": 46.0, "text": WORDS["free_" + b.flag], "act": func() -> void: Fx.sparkle(game.world, o + Vector3.UP, Elements.color(b.form), 60); m.once("fidget", 2.4); game.sfx("shimmer", 0)},
+		{"secs": 1.7, "a": round_(o, yaw, 2.5, r * 0.95, h * 0.55), "la": o + Vector3.UP * h * 0.55, "fov": 44.0, "act": func() -> void: m.once("roar", 1.4); game.sfx("roar", -8)},
 	], after)
 
 ## The very first creature that comes out of a cage.
