@@ -37,10 +37,10 @@ func _initialize() -> void:
 	p.global_position = Vector3(0, 9, 44); p.velocity = Vector3.ZERO; p.bot = {"move": Vector3.ZERO, "hold": true}; await tick(50); ok(p.gliding and p.velocity.y > -2.2, "gliding falls at %.1f m/s" % p.velocity.y); await tick(200); p.bot = {"move": Vector3.ZERO}
 	ok(await go(-1, 34) and await go(-5, 25), "walk to Stonehorn's cage"); await bolt_cage("stonehorn")
 	# a thornling can hurt and be beaten
-	var e := g.enemies[0]; var n := g.enemies.size(); p.global_position = e.global_position + Vector3(0, 0.5, 7); p.hp = 8; p.bot = {"move": Vector3.ZERO}
+	var e := g.enemies[0]; var n := g.enemies.size(); p.global_position = e.global_position + Vector3(0, 0.5, -7); p.hp = 8; p.bot = {"move": Vector3.ZERO}
 	for i in 420: p.invuln = 0.0 if p.hp == 8 else 1.0; await physics_frame; if p.hp < 8: break
 	ok(p.hp < 8, "a Thornling's lunge costs health")
-	for i in 14: if is_instance_valid(e) and e.state != "dead": p.invuln = 1; face(e.global_position.x, e.global_position.z); await press({"attack": true}); await tick(30)
+	for i in 26: if is_instance_valid(e) and e.state != "dead": p.invuln = 1; face(e.global_position.x, e.global_position.z); await press({"attack": true}); await tick(30)
 	ok(g.enemies.size() == n - 1, "Wisp Bolts beat a Thornling")
 	# cracked wall: bolts fail, the charge works
 	p.set_form("stonehorn"); ok(p.form == "stonehorn", "transform into Stonehorn"); await tick(20); p.set_form("fenna"); await tick(10)

@@ -5,7 +5,8 @@ extends Node3D
 const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge"]
 const LOOK := {
 	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
-	"tidefin": {"rim": 0.5}, "bramble": {"rim": 0.35},
+	"tidefin": {"rim": 0.5}, "clingtail": {"rim": 0.4}, "galecrest": {"rim": 0.4}, "lumisprite": {"rim": 0.6, "rimc": Color(1.0, 0.9, 0.7)}, "magmaback": {"rim": 0.35, "rimc": Color(1.0, 0.65, 0.4)}, "bramble": {"rim": 0.35}, "cinderling": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "rimeling": {"rim": 0.6},
+	"boulderling": {"rim": 0.28}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6},
 }
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
@@ -26,7 +27,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			var sm := ShaderMaterial.new()
 			if "glass" in n:
 				sm.shader = load("res://shaders/wing.gdshader")
-			elif "glow" in n and id == "emberclaw":
+			elif "glow" in n and id in ["emberclaw", "cinderling", "maw_fire", "magmaback"]:
 				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
 			else:
 				sm.shader = load("res://shaders/creature.gdshader")

@@ -53,7 +53,7 @@ static func dust(parent: Node, pos: Vector3, n := 6, s := 0.6) -> void:
 	burst(parent, pos, {"n": n, "c": Color(0.72, 0.62, 0.46, 0.55), "add": false, "tex": "smoke", "v": 1.6, "dir": Vector3.UP, "spread": 80.0, "g": Vector3(0, 0.6, 0), "size": s, "life": 0.7, "end": 1.4, "r": 0.15})
 
 static func ring(parent: Node, pos: Vector3, c: Color, radius := 2.4) -> void:
-	var m := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.86; t.outer_radius = 1.0; t.rings = 32
+	var m := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.92; t.outer_radius = 1.0; t.rings = 32
 	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; sm.albedo_color = c; t.material = sm; m.mesh = t; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(m); m.global_position = pos; m.scale = Vector3(0.2, 0.2, 0.2)

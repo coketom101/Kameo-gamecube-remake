@@ -1,10 +1,11 @@
 extends SceneTree
 ## In-game screenshots with the HUD: godot --fixed-fps 60 -s tests/play_shots.gd -- outdir [name ...]
 var g: Game
+var tick_n := 0
 var p: Player
 func sim(n: int) -> void:
 	# only every 12th frame is drawn, which keeps particles moving without a GPU
-	for i in n: RenderingServer.render_loop_enabled = i % 12 == 0; await physics_frame
+	for i in n: tick_n += 1; RenderingServer.render_loop_enabled = tick_n % 30 == 0 or (n > 9 and i > n - 5); await physics_frame
 	RenderingServer.render_loop_enabled = true
 func shot(dir: String, n: String) -> void:
 	for i in 3: await process_frame
@@ -35,4 +36,22 @@ func _initialize() -> void:
 	if w.call("grotto"): put(50, 16, -0.6, "fenna", -0.1); await sim(40); await shot(a[0], "grotto")
 	if w.call("face"): put(3, 26, 0.0); await sim(30); g.cam_yaw = PI - 0.5; g.cam_pitch = -0.05; await sim(20); g.mouse_idle = 0; await shot(a[0], "face")
 	if w.call("vine"): put(0, -26.5, 0.0); await run(0.0, 85); g.cam_yaw = 0.7; await sim(20); await shot(a[0], "vine")
+	# mechanics
+	for id in Forms.S: if id != "fenna" and id not in g.unlocked: g.rescue(id, true)
+	g.page = 0
+	var foe := func(k: String, x: float, z: float) -> Thornling: g.spawn_foe(k, g.world.ground(x, z)); return g.enemies[-1]
+	if w.call("foes"): put(-2, 40, 0.0); for q in [["boulderling", -4.2], ["cinderling", -2], ["rimeling", 0.2]]: var e2: Thornling = foe.call(q[0], q[1], 34.5); e2.state = "rest"; e2.t = 99; e2.yaw = PI
+	if w.call("foes"): await sim(20); g.throw("tidefin"); g.throw("emberclaw"); await sim(38); await shot(a[0], "foes")
+	if w.call("catch"): put(-2, 40, 0.0); var e3: Thornling = foe.call("rimeling", -2, 35.5); e3.yaw = PI; e3.hp = 1; await sim(6); e3.state = "dazed"; e3.daze_t = 9; e3.stars.emitting = true; await sim(12); await shot(a[0], "dazed"); g.try_catch(); await sim(44); await shot(a[0], "aim"); await sim(30); g.hud.vortex.pos = Vector2(0.42, -0.3); g.hud.vortex.hold = 0.4; await sim(3); await shot(a[0], "vortex"); g.hud.vortex.pos = Vector2.ZERO; g.hud.vortex.hold = 1.2; await sim(60); await shot(a[0], "card"); g.close_card()
+	if w.call("evolve"): put(-2, 38, 0.0, "emberclaw"); await sim(20); g.cam_yaw = 0.7; g.grow["emberclaw"] = 4; g.feed("emberclaw", p); await sim(14); await shot(a[0], "evolve"); await sim(100); await shot(a[0], "evolved")
+	if w.call("boss"):
+		put(12, 27, 0.0); p.bot = {"move": Vector3(0, 0, -1)}
+		for i in 200: await sim(1); if g.state == "versus": break
+		p.bot = {"move": Vector3.ZERO}; await sim(60); await shot(a[0], "versus"); await sim(200); p.invuln = 99; await sim(40); await shot(a[0], "boss"); for i in 400: await sim(1); if g.boss.heads.any(func(h: MawHead) -> bool: return h.state == "stuck"): break
+		await sim(12); await shot(a[0], "slam"); g.boss.reset()
+	if w.call("cling"): put(-8, -26, 0.0, "clingtail"); p.bot = {"move": Vector3(0, 0, -1)}; await sim(66); g.cam_yaw = -0.5; g.cam_pitch = 0.1; g.mouse_idle = 0; await sim(10); await shot(a[0], "cling")
+	if w.call("fly"): put(4, -4, 0.0, "galecrest"); p.bot = {"move": Vector3(0, 0, -1), "jump": true, "hold": true}; await sim(1); p.bot.jump = false; for i in 4: await sim(16); p.bot.jump = true; await sim(1); p.bot.jump = false
+	if w.call("fly"): g.cam_pitch = -0.05; await sim(12); await shot(a[0], "fly")
+	if w.call("bomb"): put(-2, 38, 0.2, "magmaback"); await sim(20); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(70); await shot(a[0], "bomb"); p.bot = {"move": Vector3.ZERO}; p.yaw = 0; await sim(28); await shot(a[0], "blast")
+	if w.call("gloom"): put(-54, -39.5, 0.0); await sim(30); await shot(a[0], "gloom"); g.throw("lumisprite"); await sim(90); await shot(a[0], "gloom_lit")
 	quit()

@@ -18,6 +18,7 @@ func _initialize() -> void:
 		var p := a[i + 1].split(":")
 		var m := CharModel.make(p[0], int(p[4]) if p.size() > 4 else 0)
 		root.add_child(m)
+		if OS.has_environment("LIFT"): m.position.y = float(OS.get_environment("LIFT"))
 		m.position.x = (i - (n - 1) * 0.5) * sp
 		m.rotation_degrees.y = 180 + (float(p[3]) if p.size() > 3 else 25.0)
 		if p.size() > 1: m.anim.play(p[1]); m.anim.seek(float(p[2]) if p.size() > 2 else 0.0, true); m.anim.pause()

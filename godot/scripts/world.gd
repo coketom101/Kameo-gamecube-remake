@@ -4,6 +4,16 @@ extends Node3D
 
 const SOLID := 1
 const BLOCK := 8  # invisible walls that stop bodies but not the camera
+const WILD := [["boulderling", 8, -19], ["boulderling", 6, -43], ["cinderling", 24, 25], ["cinderling", -44, 14], ["rimeling", -20, 4], ["rimeling", -14, -41]]  # elemental foes
+const BUGS := [[4, 38], [-6, 14], [3, 1], [17, -13], [-22, -2], [-45, 10], [-12, -41], [12, -44], [-35, -48], [22, 22]]  # where glow gathers
+const BOSS := [12, 15]
+const WINDS := [[16, -25, 13.0], [25, 1, 11.0], [-16, 8, 10.0]]  # x, z, height of the rising wind
+const HOLD := {"clingtail": [22, -2], "galecrest": [24, -46], "magmaback": [-19, -38], "lumisprite": [-46, 22]}  # cages added after the first layout
+const GLOOM := [-54, -49, 7.0]
+var gloom_open := 0.0
+var gloom_at := Vector3.ZERO
+var gloom: ShaderMaterial
+var moon: Node3D
 var d: Dictionary
 var n := 0
 var step := 0.5
@@ -21,6 +31,7 @@ var ice_hp := 1.0
 var cages := {}
 var motes: Array[Node3D] = []
 var heartstone: Node3D
+var leaf_mats: Array[ShaderMaterial] = []
 var _mesh_cache := {}
 var _t := 0.0
 var fields: Array = []
@@ -35,7 +46,7 @@ func _ready() -> void:
 	hgt = FileAccess.get_file_as_bytes("res://assets/world/height.bin").to_float32_array()
 	paint = FileAccess.get_file_as_bytes("res://assets/world/paint.bin").to_float32_array()
 	noise = load("res://assets/textures/detail.png")
-	_light(); _terrain(); _far(); _water(); _plants(); _grass(); _puzzles(); _blockers(); _air()
+	_light(); _terrain(); _far(); _water(); _plants(); _grass(); _puzzles(); _blockers(); _air(); _winds(); _murk()
 
 func height(x: float, z: float) -> float:
 	var fx := clampf((x + half) / step, 0, n - 1.001); var fz := clampf((z + half) / step, 0, n - 1.001)
@@ -45,6 +56,23 @@ func height(x: float, z: float) -> float:
 func pnt(x: float, z: float, k: int) -> float:
 	var i := clampi(roundi((x + half) / step), 0, n - 1); var j := clampi(roundi((z + half) / step), 0, n - 1)
 	return paint[(j * n + i) * 4 + k]
+
+func ground(x: float, z: float) -> Vector3: return Vector3(x, height(x, z), z)
+
+## How strongly the wind lifts at a point, 0 outside the columns.
+func lift(p: Vector3) -> float:
+	for w in WINDS: if Vector2(p.x - w[0], p.z - w[1]).length() < 2.1 and p.y < height(w[0], w[1]) + w[2]: return 1.0
+	return 0.0
+
+func _murk() -> void:
+	var c := ground(GLOOM[0], GLOOM[1]); gloom = ShaderMaterial.new(); gloom.shader = load("res://shaders/gloom.gdshader"); gloom.set_shader_parameter("noise_tex", noise); gloom.set_shader_parameter("centre", c)
+	for i in 5: var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = GLOOM[2] * (1.12 - i * 0.17); s.height = s.radius * 1.5; s.radial_segments = 32; s.rings = 14; s.material = gloom; m.mesh = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = c + Vector3.UP * 0.6; add_child(m)
+	moon = Node3D.new(); moon.position = c + Vector3.UP * 1.3; add_child(moon); var h := MeshInstance3D.new(); h.mesh = prop("heartstone"); h.scale = Vector3.ONE * 0.7; var hm := (h.mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial; hm.set_shader_parameter("color", Color(0.75, 0.8, 1.6)); hm.set_shader_parameter("glow", 1.4); h.material_override = hm; moon.add_child(h); var l := OmniLight3D.new(); l.light_color = Color(0.75, 0.8, 1); l.omni_range = 7; l.light_energy = 1.6; moon.add_child(l)
+
+func _winds() -> void:
+	for w in WINDS:
+		var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 2.3; c.bottom_radius = 1.7; c.height = w[2]; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", noise); c.material = sm; m.mesh = c; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.position = ground(w[0], w[1]) + Vector3.UP * w[2] * 0.5
+		var p := Fx.particles({"n": 26, "once": false, "life": 2.0, "c": Color(1.3, 1.5, 1.4, 0.8), "c2": Color(0.8, 1, 0.9, 0.5), "v": w[2] * 0.55, "dir": Vector3.UP, "spread": 4.0, "damp": 0.0, "g": Vector3.ZERO, "size": 0.14, "box": Vector3(1.4, 0.2, 1.4), "end": 0.6}); add_child(p); p.position = ground(w[0], w[1]) + Vector3.UP * 0.3
 
 func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 
@@ -157,6 +185,7 @@ func prop(id: String) -> Mesh:
 		var nm: String = mesh.surface_get_material(i).resource_name; var m := ShaderMaterial.new()
 		if "leaves" in nm:
 			m.shader = load("res://shaders/leaves.gdshader"); m.set_shader_parameter("tex", tex("leaves"))
+			if id != "tree_far": leaf_mats.append(m)
 			m.set_shader_parameter("tint", {"tree_a": Color(1.0, 1.0, 0.95), "tree_far": Color(1.0, 1.0, 0.95), "tree_b": Color(0.82, 0.98, 0.72), "tree_c": Color(0.80, 0.92, 0.78), "bush": Color(0.92, 1.0, 0.8)}.get(id, Color.WHITE))
 		elif "crystal" in nm:
 			m.shader = load("res://shaders/crystal.gdshader"); m.set_shader_parameter("color", Color.WHITE)
@@ -274,12 +303,13 @@ func _puzzles() -> void:
 	var gt := _piece("waygate", v3(d.gate)); for sx: float in [-1.95, 1.95]: var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 5, 1.2); _body(bx, Transform3D(Basis.IDENTITY, gt.position + Vector3(sx, 2, 0)), SOLID)
 	var veil := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(3.9, 4.0); q.material = Fx.mat(true); q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; q.material.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material.albedo_color = Color(0.4, 0.9, 1.0, 0.55); veil.mesh = q; veil.position = gt.position + Vector3(0, 1.8, 0); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(veil)
 	# caged creatures
+	for id: String in HOLD: var hp0 := ground(HOLD[id][0], HOLD[id][1]); d.cages[id] = [hp0.x, hp0.y, hp0.z]
 	for id: String in d.cages:
 		var p := v3(d.cages[id]) + Vector3(0, 0.75 if id == "tidefin" else 0.0, 0)
 		var body := StaticBody3D.new(); body.collision_layer = SOLID; body.position = p; body.set_meta("kind", "cage"); body.set_meta("form", id); body.set_meta("hp", 3); add_child(body)
-		var mi := MeshInstance3D.new(); mi.mesh = prop("cage"); mi.scale = Vector3.ONE * (1.0 if id == "stonehorn" else 0.78); body.add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = prop("cage"); mi.scale = Vector3.ONE * (1.0 if id in ["stonehorn", "magmaback"] else 0.78); body.add_child(mi)
 		var cy := CylinderShape3D.new(); cy.radius = 2.1 * mi.scale.x; cy.height = 3.4; var c2 := CollisionShape3D.new(); c2.shape = cy; c2.position.y = 1.6; body.add_child(c2)
-		var m := CharModel.make(id); m.scale = Vector3.ONE * (0.8 if id == "stonehorn" else 0.95); m.rotation.y = {"stonehorn": PI, "emberclaw": PI, "tidefin": -PI / 2}[id]; body.add_child(m); cages[id] = body
+		var m := CharModel.make(id); m.scale = Vector3.ONE * (0.8 if id == "stonehorn" else (0.62 if id == "magmaback" else 0.95)); m.rotation.y = {"stonehorn": PI, "emberclaw": PI, "tidefin": -PI / 2}.get(id, PI); body.add_child(m); cages[id] = body
 	# motes
 	for q2 in d.motes: motes.append(_mote(v3(q2)))
 	heartstone = Node3D.new(); heartstone.position = v3(d.heartstone); add_child(heartstone)
@@ -313,7 +343,7 @@ func _air() -> void:
 	p.name = "Pollen"; p.preprocess = 6; add_child(p)
 
 func _process(dt: float) -> void:
-	_t += dt
+	_t += dt; gloom.set_shader_parameter("open", gloom_open); gloom.set_shader_parameter("light_at", gloom_at); moon.get_child(0).rotation.y = _t
 	for i in motes.size():
 		if is_instance_valid(motes[i]): motes[i].get_child(0).position.y = sin(_t * 2.2 + i) * 0.09; motes[i].get_child(1).position.y = motes[i].get_child(0).position.y
 	if is_instance_valid(heartstone): heartstone.get_child(0).rotation.y = _t * 0.9; heartstone.get_child(0).position.y = sin(_t * 1.6) * 0.12

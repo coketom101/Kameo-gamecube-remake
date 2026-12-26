@@ -2,11 +2,12 @@
 
 _Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 
-## Godot version (preview 1, 2026-12-26)
+## Godot version (preview 2, 2026-12-26)
 On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a better-fitting engine, on Windows and Android. The first region is rebuilt in `godot/`.
 - **Verified:** `tests/route.gd` plays Whisperwood Glade from the start to the Heartstone, 32 of 32 checks. In-game screenshots were reviewed on the phone renderer. Both builds export; the APK's signature is valid and its packed files start without script errors on Linux.
 - **Not verified:** nobody has run the APK on a phone or the exe on a Windows PC, so touch feel and frame rate are unknown.
-- **Not ported yet:** the glade's boss, Thornroot, Galecrest and the other creatures, capture, companions, lock-on, levels and evolution, and every other region.
+- **Preview 2, verified by `tests/mechanics.gd`** (each one played headless): elemental shells, pouch summoning and companions, eating glow and evolving, catching, lock-on, wind columns, cliff climbing, flying, bombs, light against gloom, the Bramblemaw fight from face-off to end, saving, and the touch buttons.
+- **Not ported yet:** Thornroot, Springhop, Frostmaw, Pyrowing, Burrowfang, Stormtail and Abysshell, companion temperaments and orders, and every other region.
 
 ## Direction
 On 2026-12-13 Thomas changed the target from N64-era to **GameCube-era design on PC**. N64 presentation remains as an optional retro mode.

@@ -28,4 +28,4 @@ replaced with the game's palette.
 
 ## Reference only
 Stills from a video of an unreleased Kameo prototype, supplied by the project owner, were looked at for the general style
-of the period. Nothing from it is in the game.
+of the period and for which mechanics it shows. Nothing from it is in the game.

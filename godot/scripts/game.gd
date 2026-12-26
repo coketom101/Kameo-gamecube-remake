@@ -3,8 +3,8 @@ extends Node3D
 ## Rules, camera, saving and flow for the Whisperwood Glade preview.
 
 const KEYS := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE], "attack": [KEY_J], "special": [KEY_K], "dodge": [KEY_SHIFT],
-	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_G]}
-const PAD := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "special": JOY_BUTTON_B, "dodge": JOY_BUTTON_RIGHT_SHOULDER, "form0": JOY_BUTTON_DPAD_DOWN, "form1": JOY_BUTTON_DPAD_LEFT, "form2": JOY_BUTTON_DPAD_UP, "form3": JOY_BUTTON_DPAD_RIGHT, "pause": JOY_BUTTON_START, "start": JOY_BUTTON_A}
+	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pouch": [KEY_Q], "page": [KEY_T], "lock": [KEY_TAB, KEY_R], "catch": [KEY_E], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_G]}
+const PAD := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "special": JOY_BUTTON_B, "dodge": JOY_BUTTON_RIGHT_SHOULDER, "form0": JOY_BUTTON_DPAD_DOWN, "form1": JOY_BUTTON_DPAD_LEFT, "form2": JOY_BUTTON_DPAD_UP, "form3": JOY_BUTTON_DPAD_RIGHT, "pouch": JOY_BUTTON_LEFT_SHOULDER, "page": JOY_BUTTON_BACK, "lock": JOY_BUTTON_RIGHT_STICK, "catch": JOY_BUTTON_Y, "pause": JOY_BUTTON_START, "start": JOY_BUTTON_A}
 var save_path := "user://glade.json"
 var world: GladeWorld
 var player: Player
@@ -20,8 +20,21 @@ var shake_v := 0.0
 var unlocked: Array = ["fenna"]
 var got: Array = []
 var flags := {}
-var enemies: Array[Thornling] = []
+var enemies: Array[Foe] = []
 var bolts: Array = []
+var out: Array[Companion] = []  # creatures thrown from the pouch, two at most
+var bugs: Array[GlowBug] = []
+var caught := {}  # wild kinds in the pouch: kind -> times caught
+var grow := {}  # creature -> glow eaten
+var lock: Foe
+var boss: Bramblemaw
+var bomb: Node3D
+var cap := {}  # the catch in progress
+var respawn: Array = []
+var pouch_t := -1.0
+var wild_i := 0
+var page := 0
+var _told := {}
 var quality := 2
 var touch_ui := false
 var music: AudioStreamPlayer
@@ -36,8 +49,10 @@ func _ready() -> void:
 	_input_map(); get_tree().quit_on_go_back = false
 	world = GladeWorld.new(); add_child(world); world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player = Player.new(); add_child(player); player.process_mode = Node.PROCESS_MODE_PAUSABLE; player.setup(self); player.position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.safe = player.position; player.said.connect(func(s: String) -> void: hud.say(s))
-	for p in world.d.enemies:
-		var e := Thornling.new(); add_child(e); e.process_mode = Node.PROCESS_MODE_PAUSABLE; e.setup(self, world.v3(p)); enemies.append(e)
+	for p in world.d.enemies: spawn_foe("thornling", world.v3(p))
+	for q in GladeWorld.WILD: spawn_foe(q[0], world.ground(q[1], q[2]))
+	for i in GladeWorld.BUGS.size(): spawn_bug(world.ground(GladeWorld.BUGS[i][0], GladeWorld.BUGS[i][1]) + Vector3.UP * 1.25, i)
+	boss = Bramblemaw.new(); add_child(boss); boss.process_mode = Node.PROCESS_MODE_PAUSABLE; boss.setup(self, world.ground(GladeWorld.BOSS[0], GladeWorld.BOSS[1]))
 	cam = Camera3D.new(); cam.fov = 60; cam.far = 700; cam.near = 0.08; add_child(cam); cam.make_current(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud = Hud.new(); add_child(hud); hud.setup(self)
 	music = AudioStreamPlayer.new(); var ms: AudioStreamOggVorbis = load("res://assets/audio/music_glade.ogg"); ms.loop = true; music.stream = ms; music.volume_db = -11; add_child(music); music.play()
@@ -51,6 +66,40 @@ func _input_map() -> void:
 		if PAD.has(a): var j := InputEventJoypadButton.new(); j.button_index = PAD[a]; InputMap.action_add_event(a, j)
 	if not touch_ui: for m in [["attack", MOUSE_BUTTON_LEFT], ["special", MOUSE_BUTTON_RIGHT]]: var b := InputEventMouseButton.new(); b.button_index = m[1]; InputMap.action_add_event(m[0], b)
 	for x in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["fwd", JOY_AXIS_LEFT_Y, -1.0], ["back", JOY_AXIS_LEFT_Y, 1.0]]: var q := InputEventJoypadMotion.new(); q.axis = x[1]; q.axis_value = x[2]; InputMap.action_add_event(x[0], q)
+
+## Magmaback's bomb: a short fuse, then a blast that cracks any shell and any weak wall.
+func lay_bomb(p: Vector3) -> void:
+	bomb = Node3D.new(); add_child(bomb); p.y = world.height(p.x, p.z) if absf(world.height(p.x, p.z) - p.y) < 1.5 else p.y; bomb.global_position = p + Vector3.UP * 0.4; sfx("land")
+	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.42; s.height = 0.84; var sm := StandardMaterial3D.new(); sm.albedo_texture = world.tex("rock"); sm.uv1_triplanar = true; sm.albedo_color = Color(0.45, 0.36, 0.34); sm.emission_enabled = true; sm.emission = Color(1, 0.35, 0.05); s.material = sm; m.mesh = s; bomb.add_child(m)
+	var f := Fx.particles({"n": 24, "once": false, "life": 0.4, "c": Color(2.4, 1.6, 0.6), "c2": Color(1.6, 0.4, 0.1), "v": 2.0, "g": Vector3(0, 3, 0), "size": 0.25, "r": 0.06}); f.position.y = 0.45; bomb.add_child(f); var l := OmniLight3D.new(); l.light_color = Color(1, 0.5, 0.2); l.omni_range = 5; bomb.add_child(l)
+	var t := bomb.create_tween(); t.tween_method(func(k: float) -> void: var w := 0.5 + 0.5 * sin(k * k * 60.0); sm.emission_energy_multiplier = 0.4 + 3.0 * w * k; l.light_energy = 1 + 3 * w * k; m.scale = Vector3.ONE * (1 + 0.16 * w * k), 0.0, 1.0, 1.5); t.tween_callback(_blast)
+func _blast() -> void:
+	var p := bomb.global_position; bomb.queue_free(); bomb = null; sfx("break", 4); shake(0.8); hitstop(0.06)
+	for i in 3: Fx.ring(world, p + Vector3.UP * i * 0.4, Color(1, 0.7, 0.3, 0.9), 6.5 - i)
+	Fx.burst(world, p, {"n": 90, "c": Color(2.6, 1.5, 0.5), "c2": Color(1.4, 0.3, 0.05), "v": 13.0, "damp": 7.0, "size": 1.1, "life": 0.7, "light": 8.0}); Fx.dust(world, p, 34, 2.6)
+	for e in enemies.duplicate(): if is_instance_valid(e) and e.state != "dead" and e.centre().distance_to(p) < 4.6 + e.rad: e.damage(6 + stage("magmaback") * 2, (e.centre() - p).normalized(), "bomb")
+	for k in world.cages.keys(): if world.cages[k].position.distance_to(p) < 5: hit_cage(world.cages[k], 3)
+	if is_instance_valid(world.cracked) and Vector2(world.cracked.position.x - p.x, world.cracked.position.z - p.z).length() < 6.0 and absf(world.cracked.position.y - p.y) < 5: wall_broken()
+
+func gust(p: Vector3, r: float) -> void:
+	for e in enemies: if is_instance_valid(e) and e is Thornling and e.state != "dead" and e.global_position.distance_to(p) < r: var d := e.global_position - p; d.y = 0; e.velocity = d.normalized() * 11 + Vector3.UP * 7
+func flare(p: Vector3) -> void:
+	sfx("transform"); Fx.burst(world, p, {"n": 70, "c": Color(2.4, 2.1, 1.3), "v": 9.0, "damp": 6.0, "size": 0.5, "life": 0.7, "light": 9.0}); Fx.ring(world, p, Color(1, 0.95, 0.7), 7.0)
+	for e in enemies: if is_instance_valid(e) and e is Thornling and e.state not in ["dead", "dazed", "held"] and e.global_position.distance_to(p) < 7: e.state = "hurt"; e.t = 3.0; e.velocity = Vector3.UP * 3; e.model.once("hurt", 0.5)
+
+## The gloom hides one corner of the plateau. Only a light giver, as Fenna's form or at her side, pushes it back.
+var _gloom_t := 0.0
+func _gloom(dt: float) -> void:
+	var c := world.ground(GladeWorld.GLOOM[0], GladeWorld.GLOOM[1]); var d := Vector2(player.global_position.x - c.x, player.global_position.z - c.z).length(); var lum := companion("lumisprite"); var lit := player.form == "lumisprite" or lum != null
+	var near := lit and d < GladeWorld.GLOOM[2] + 7; world.gloom_open = move_toward(world.gloom_open, 1.0 if near else 0.0, dt * 0.9); world.gloom_at = lum.global_position if lum and player.form != "lumisprite" else player.global_position
+	if d < GladeWorld.GLOOM[2] - 1.0 and world.gloom_open < 0.3 and absf(player.global_position.y - c.y) < 6:
+		_gloom_t += dt; var o := player.global_position - c; o.y = 0; player.velocity += o.normalized() * 60 * dt
+		if _gloom_t > 0.5: _gloom_t = -2.5; hud.say("The gloom turns Fenna around. A creature that gives light could push it back.")
+	if not flags.has("gloom") and world.gloom_open > 0.7 and player.global_position.distance_to(c) < 2.6:
+		flags.gloom = true; world.moon.visible = false; player.max_hp += 2; player.hp = player.max_hp; sfx("heartstone"); Fx.sparkle(world, c + Vector3.UP * 1.3, Color(0.8, 0.85, 1), 70); hud.banner("Moonseed found!", "It only shines where there is light beside it. Fenna gains a heart.", Color(0.8, 0.85, 1)); save()
+
+func spawn_foe(kind: String, p: Vector3) -> void: var e := Thornling.new(); add_child(e); e.process_mode = Node.PROCESS_MODE_PAUSABLE; e.setup(self, p, kind); enemies.append(e)
+func spawn_bug(p: Vector3, spot := -1) -> GlowBug: var b := GlowBug.new(); add_child(b); b.setup(self, p, spot); bugs.append(b); return b
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and state == "play" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -76,19 +125,41 @@ func _process(dt: float) -> void:
 	if Input.is_action_just_pressed("pause") and state in ["play", "pause"]: pause(state == "play")
 	if Input.is_action_just_pressed("quality") and state != "title": set_quality((quality + 1) % 3)
 	if state == "play":
+		if Input.is_action_just_pressed("pouch"): pouch_t = 0.0
 		for i in 4:
-			if Input.is_action_just_pressed("form%d" % i): change(i)
-		_items(); _hint()
+			if Input.is_action_just_pressed("form%d" % i):
+				if pouch_t >= 0: pouch_t = 99.0; throw_slot(i)
+				else: change(i)
+		if pouch_t >= 0:
+			pouch_t += dt
+			if not Input.is_action_pressed("pouch"): if pouch_t < 0.4: pouch_auto()
+			if not Input.is_action_pressed("pouch"): pouch_t = -1.0
+		if Input.is_action_just_pressed("page"): turn_page()
+		if Input.is_action_just_pressed("lock"): toggle_lock()
+		if Input.is_action_just_pressed("catch"): try_catch()
+		_items(); _hint(); _wild(dt)
+	elif state == "aim" or state == "vortex": _catching(dt)
+	elif state == "card" and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): close_card()
+	if lock and (not is_instance_valid(lock) or lock.state in ["dead", "asleep"] or lock.global_position.distance_to(player.global_position) > 26): lock = null
 	_bolts(dt); _camera(dt)
 	world.grass_mat.set_shader_parameter("pusher", player.global_position)
+	for m in world.leaf_mats: m.set_shader_parameter("focus", player.global_position + Vector3.UP * 0.8 if state != "title" else Vector3(0, -999, 0))
 	(world.get_node("Pollen") as Node3D).global_position = cam.global_position + Vector3(0, 1.5, 0)
 
 func set_quality(q: int) -> void: quality = q; world.quality(q); hud.say("Graphics: " + ["Low", "Medium", "High"][q])
 
+## The pages of creatures worth showing, and the four ids in the slots: Fenna (or a wild one while the pouch is held) and three creatures.
+func pages() -> Array: return range(Forms.PAGES.size()).filter(func(i: int) -> bool: return i == 0 or Forms.PAGES[i].any(func(c: String) -> bool: return c in unlocked))
+func turn_page() -> void: var ps := pages(); page = ps[(ps.find(page) + 1) % ps.size()]; sfx("menumove")
+func slots() -> Array: return [caught.keys()[(wild_i + 1) % caught.size()] if pouch_t >= 0 and not caught.is_empty() else "fenna"] + Forms.PAGES[page]
+
 func change(i: int) -> void:
-	var id: String = Forms.ORDER[i]
+	var id: String = "fenna" if i == 0 else Forms.PAGES[page][i - 1]
+	if id == "": return
 	if id != "fenna" and id == player.form: id = "fenna"
-	if id in unlocked: player.set_form(id)
+	if id in unlocked:
+		var c := companion(id); if c: recall(c, false)
+		player.set_form(id)
 	else: sfx("menumove"); hud.say("That creature is still caged somewhere in the glade.")
 
 func _camera(dt: float) -> void:
@@ -102,6 +173,10 @@ func _camera(dt: float) -> void:
 	# drift behind the runner when the player is not steering the camera
 	if mouse_idle > 1.6 and player.speed_now > 2.5: cam_yaw = lerp_angle(cam_yaw, player.yaw, 1 - exp(-0.9 * dt)); cam_pitch = lerpf(cam_pitch, -0.22, 1 - exp(-0.7 * dt))
 	cam_dist = lerpf(cam_dist, s.cam + (0.9 if player.charge_t > 0 else 0.0), 1 - exp(-4 * dt))
+	if state == "aim" and is_instance_valid(cap.get("foe")):  # over Fenna's shoulder while the lantern takes hold
+		var f := player.forward(); var a := player.global_position - f * 2.3 + Vector3(-f.z, 0, f.x) * 0.95 + Vector3.UP * 1.75; cam_pos = cam_pos.lerp(player.global_position + Vector3.UP * 1.35, 1 - exp(-8 * dt)); cam.look_at_from_position(cam.position.lerp(a, 1 - exp(-7 * dt)), cap.foe.global_position + Vector3.UP * 0.8); cam.fov = lerpf(cam.fov, 48.0, 1 - exp(-6 * dt)); return
+	if lock and is_instance_valid(lock) and state == "play":
+		var ld := lock.centre() - player.global_position; cam_yaw = lerp_angle(cam_yaw, atan2(-ld.x, -ld.z), 1 - exp(-5 * dt)); cam_pitch = lerpf(cam_pitch, clampf(-0.26 + (ld.y - 1.0) * 0.05, -0.5, 0.1), 1 - exp(-3 * dt)); mouse_idle = 0
 	var body := player.get_global_transform_interpolated().origin; var focus: Vector3 = body + Vector3.UP * s.eye; cam_pos = cam_pos.lerp(focus, 1 - exp(-16 * dt)) if cam_pos.distance_to(focus) < 6 else focus
 	var dir := Basis.from_euler(Vector3(cam_pitch, cam_yaw, 0)) * Vector3(0, 0, 1); var want: Vector3 = cam_pos + dir * cam_dist
 	var q := PhysicsRayQueryParameters3D.create(cam_pos, want + dir * 0.3, GladeWorld.SOLID); q.hit_from_inside = false; var h := get_world_3d().direct_space_state.intersect_ray(q)
@@ -123,11 +198,12 @@ func sfx(n: String, db := -6.0) -> void:
 	var p := AudioStreamPlayer.new(); p.stream = _snd[n]; p.volume_db = db - 4; p.pitch_scale = randf_range(0.95, 1.05); add_child(p); p.play(); p.finished.connect(p.queue_free)
 func sfx_loop(n: String, every: float) -> void: if _loop_t <= 0: _loop_t = every; sfx(n, -10)
 
-func nearest_enemy(p: Vector3, r: float, f: Vector3) -> Thornling:
-	var best: Thornling = null; var bd := r
+func nearest_enemy(p: Vector3, r: float, f: Vector3) -> Foe:
+	if lock and is_instance_valid(lock) and lock.state != "dead" and lock.centre().distance_to(p) < r * 1.5: return lock
+	var best: Foe = null; var bd := r
 	for e in enemies:
-		if not is_instance_valid(e) or e.state == "dead": continue
-		var d := e.global_position - p; var l := d.length()
+		if not is_instance_valid(e) or e.state in ["dead", "held", "asleep"]: continue
+		var d := e.centre() - p; var l := d.length()
 		if l < bd and (l < 2.5 or d.normalized().dot(f) > 0.25): bd = l; best = e
 	return best
 
@@ -137,21 +213,21 @@ func nearest_cage(p: Vector3, r: float, f: Vector3) -> Vector3:
 		if d.length() < r and d.normalized().dot(f) > 0.5: return world.cages[k].position + Vector3.UP * 1.2
 	return Vector3.INF
 
-func shoot(p: Vector3, f: Vector3, kind: String, tgt: Vector3) -> void:
+func shoot(p: Vector3, f: Vector3, kind: String, tgt: Vector3, n_ := 1) -> void:
 	var c: Color = Color(1.0, 0.85, 0.4) if kind == "fenna" else Color(0.4, 0.9, 1.0); var n := Node3D.new(); add_child(n); n.global_position = p
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.9, 0.9); var mt := Fx.mat(true); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mt.albedo_color = Color(c.r * 2, c.g * 2, c.b * 2); q.material = mt; m.mesh = q; n.add_child(m)
 	var tr := Fx.particles({"n": 26, "once": false, "life": 0.4, "c": Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), "c2": c, "v": 0.6, "g": Vector3.ZERO, "size": 0.28, "r": 0.05}); n.add_child(tr)
 	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = 5; l.light_energy = 1.6; n.add_child(l)
-	var dir := (tgt + Vector3.UP * 0.7 * float(tgt.y < p.y) - p).normalized() if tgt != Vector3.INF else (f + Vector3.UP * 0.03).normalized()
-	bolts.append({"n": n, "v": dir * 21, "t": 1.1, "k": kind})
+	var dir := (tgt + Vector3.ZERO - p).normalized() if tgt != Vector3.INF else (f + Vector3.UP * 0.03).normalized()
+	bolts.append({"n": n, "v": dir * 21, "t": 1.1, "k": kind, "d": n_})
 
 func _bolts(dt: float) -> void:
 	if get_tree().paused: return
 	for b in bolts.duplicate():
 		b.t -= dt; var p: Vector3 = b.n.global_position; var e := nearest_enemy(p, 5.0, b.v.normalized())
-		if e: b.v = (b.v as Vector3).lerp((e.global_position + Vector3.UP * 0.7 - p).normalized() * 21, 1 - exp(-9 * dt))
+		if e: b.v = (b.v as Vector3).lerp((e.centre() - p).normalized() * 21, 1 - exp(-9 * dt))
 		var to: Vector3 = p + b.v * dt; var dead: bool = b.t <= 0
-		if e and e.global_position.distance_to(to - Vector3.UP * 0.7) < 1.0: e.damage(1, b.v.normalized(), b.k); dead = true
+		if e and e.centre().distance_to(to) < e.rad + 0.5: e.damage(b.d, b.v.normalized(), b.k); dead = true
 		else:
 			var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, to, GladeWorld.SOLID))
 			if h:
@@ -174,18 +250,19 @@ func rescue(id: String, quiet := false) -> void:
 	if id in unlocked: return
 	unlocked.append(id)
 	if quiet: return
-	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + {"stonehorn": "Z", "emberclaw": "X", "tidefin": "C"}[id]], s.color); save()
+	for i in Forms.PAGES.size(): if id in Forms.PAGES[i]: page = i
+	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + ["Z", "X", "C"][maxi(0, Forms.PAGES[page].find(id))]], s.color); save()
 
 func strike(c: Vector3, r: float, n: int, dir: Vector3, kind: String) -> void:
-	for e in enemies:
-		if is_instance_valid(e) and e.state != "dead" and (e.global_position + Vector3.UP * 0.6).distance_to(c) < r + 0.5: e.damage(n, dir, kind)
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.state != "dead" and e.centre().distance_to(c) < r + e.rad: e.damage(n, dir, kind)
 	for k in world.cages.keys():
 		var b: Node3D = world.cages[k]
 		if Vector2(b.position.x - c.x, b.position.z - c.z).length() < r + 1.7 and absf(b.position.y - c.y) < 3 and not b.has_meta("cd"): b.set_meta("cd", 1); get_tree().create_timer(0.3).timeout.connect(func() -> void: if is_instance_valid(b): b.remove_meta("cd")); hit_cage(b, n)
 
 func burn(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
-	for e in enemies:
-		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and (e.global_position + Vector3.UP * 0.6).distance_to(c) < r: e.burn = 0.3; e.damage(1, dir, "fire")
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.5: e.burn = 0.3; e.damage(1 + stage("emberclaw"), dir, "fire")
 	if is_instance_valid(world.ice) and Vector2(world.ice.position.x - c.x, (world.ice.position.z - c.z) * 0.45).length() < r:
 		sfx_loop("melt", 0.3)
 		if world.melt_ice(dt): flags.ice = true; sfx("melt"); hud.say("The ice wall is gone. A shrine lies behind the ridge."); save()
@@ -194,7 +271,167 @@ func wall_broken() -> void:
 	if flags.has("wall"): return
 	flags.wall = true; world.break_wall(); sfx("break", 0); shake(0.7); hitstop(0.08); hud.say("The way into the hollow is open!"); save()
 
-func enemy_down(e: Thornling) -> void: enemies.erase(e); player.energy = 1.0; if player.hp < player.max_hp: player.hp += 1
+func enemy_down(e: Thornling, dropped := true) -> void:
+	enemies.erase(e); if lock == e: lock = null
+	respawn.append({"k": e.kind, "p": e.home, "t": 80.0}); player.energy = 1.0; if player.hp < player.max_hp: player.hp += 1
+	if dropped: drop_glow(e.global_position + Vector3.UP * 0.8, 2 if e.kind == "thornling" else 3)
+
+# ---- pouch, elements, growing and catching -------------------------------------------------------------------------
+
+func stage(id: String) -> int: return Elements.stage(int(grow.get(id, 0)))
+func pouch() -> Array: return unlocked.filter(func(i: String) -> bool: return i != "fenna") + caught.keys()
+func companion(id: String) -> Companion:
+	for c in out: if is_instance_valid(c) and c.id == id: return c
+	return null
+
+## One button throws the two best creatures for whatever is near, or calls everyone back.
+func pouch_auto() -> void:
+	if not out.is_empty():
+		for c in out.duplicate(): recall(c)
+		return
+	var have := pouch().filter(func(i: String) -> bool: return i != player.form)
+	if have.is_empty(): sfx("menumove"); hud.say("The pouch is empty. Free a caged creature, or catch a wild one."); return
+	var score := {}
+	for i in have:
+		score[i] = 1.0 if Forms.S.has(i) else 0.5
+		for e in enemies:
+			if is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(player.global_position) < 18 and Elements.beats(i, e.kind): score[i] += 1.0 if Elements.FOES[e.kind].need.is_empty() else 3.0
+	have.sort_custom(func(a: String, b: String) -> bool: return score[a] > score[b])
+	throw(have[0], 0)
+	if have.size() > 1: throw(have[1], 1)
+
+## Slot 0 throws the wild creatures in turn, the others throw the creature in that slot.
+func throw_slot(i: int) -> void:
+	if i > 0:
+		var id: String = Forms.PAGES[page][i - 1]
+		if id == "": return
+		if id in unlocked: throw(id)
+		else: sfx("menumove"); hud.say("That creature is still caged somewhere in the glade.")
+		return
+	var ks := caught.keys()
+	if ks.is_empty(): sfx("menumove"); hud.say("No wild creatures caught yet. Wear one down until it is dazed, then use %s." % ("the Catch button" if touch_ui else "E")); return
+	wild_i = (wild_i + 1) % ks.size(); throw(ks[wild_i])
+
+func throw(id: String, side := -1) -> void:
+	var c := companion(id); if c: recall(c); return
+	if id == player.form: sfx("menumove"); hud.say("You are %s right now. Turn back into Fenna to throw it." % Elements.title(id)); return
+	if player.swimming and Elements.of(id) == "stone": hud.say("%s cannot swim." % Elements.title(id)); return
+	while out.size() >= 2: recall(out[0])
+	if side < 0: side = out.size()
+	if player.form == "fenna": player.model.once("attack", 0.4)
+	var a := player.global_position + Vector3.UP * 1.2 + player.forward() * 0.5; var b := player.global_position + Basis(Vector3.UP, player.yaw) * Vector3(-1.7 if side == 0 else 1.7, 0.2, -1.6)
+	var q := PhysicsRayQueryParameters3D.create(a, b + Vector3.UP * 0.5, GladeWorld.SOLID | GladeWorld.BLOCK); var h := get_world_3d().direct_space_state.intersect_ray(q); if h: b = player.global_position + Vector3.UP * 0.3
+	b.y = maxf(b.y, world.height(b.x, b.z) + 0.1); var k := Companion.new(); out.append(k); k.id = id; k.visible = false; k.process_mode = Node.PROCESS_MODE_DISABLED; add_child(k); k.setup(self, id, b); k.cd = 0.9
+	var col := Elements.color(id); var s := Fx.particles({"n": 40, "once": false, "life": 0.45, "c": col * 2.2, "c2": col, "v": 0.6, "g": Vector3.ZERO, "size": 0.45, "r": 0.12}); add_child(s); s.global_position = a; sfx("bolt")
+	var t := create_tween(); t.tween_method(func(x: float) -> void: s.global_position = a.lerp(b, x) + Vector3.UP * sin(x * PI) * 1.5, 0.0, 1.0, 0.38)
+	t.tween_callback(func() -> void:
+		s.emitting = false; get_tree().create_timer(0.6).timeout.connect(s.queue_free)
+		if is_instance_valid(k): k.visible = true; k.process_mode = Node.PROCESS_MODE_PAUSABLE; k.pop(); sfx("transform", -10); Fx.sparkle(world, b + Vector3.UP * 0.7, col, 46); Fx.ring(world, b + Vector3.UP * 0.2, col, 2.6); feed_trail(k, id))
+
+func recall(c: Companion, noisy := true) -> void:
+	out.erase(c); if not is_instance_valid(c): return
+	var p := c.global_position + Vector3.UP * 0.7; Fx.sparkle(world, p, Elements.color(c.id), 26); c.queue_free(); if noisy: sfx("dodge")
+
+func shell_broken(e: Foe) -> void: sfx("break", -4); shake(0.3); Fx.burst(world, e.centre(), {"n": 34, "c": Elements.color(e.kind) * 1.7 if Elements.OF.has(e.kind) else Color(1.6, 1.4, 1.1), "v": 9.0, "size": 0.3, "life": 0.55}); Fx.ring(world, e.centre(), Color(1, 1, 1, 0.8), 2.4)
+
+func blocked(e: Foe) -> void:
+	sfx("land", -4); Fx.burst(world, e.centre(), {"n": 8, "c": Color(1.3, 1.3, 1.3), "v": 4.0, "size": 0.14, "life": 0.25})
+	var k := "need_" + e.kind; if _told.get(k, -99.0) > _t - 12: return
+	_told[k] = _t; var w: Array = Elements.FOES[e.kind].need.map(func(n: String) -> String: return Elements.WHO[n]); var shell: String = {"boulderling": "stone shell", "maw_stone": "stone shell", "cinderling": "fire", "maw_fire": "fire", "rimeling": "ice", "maw_frost": "ice"}[e.kind]
+	hud.say("It bounces off the %s's %s. %s can get through: become one, or throw it from the pouch." % [Elements.FOES[e.kind].title, shell, " or ".join(PackedStringArray(w))])
+
+func drop_glow(p: Vector3, n: int) -> void: for i in n: var b := spawn_bug(p); b.home = p + Vector3(randf_range(-1.2, 1.2), randf_range(0.0, 0.7), randf_range(-1.2, 1.2))
+
+## Glow is eaten by creatures. Fenna only gathers it, and hands it over when she summons or changes.
+func _glow() -> void:
+	for i in range(bugs.size() - 1, -1, -1): if not is_instance_valid(bugs[i]) or bugs[i].is_queued_for_deletion(): bugs.remove_at(i)
+	for b in bugs.duplicate():
+		if b.state != "free": continue
+		if player.form != "fenna" and b.global_position.distance_to(player.global_position + Vector3.UP * 0.9) < 1.9: _taken(b); b.eaten_by(player, player.form); continue
+		for c in out: if is_instance_valid(c) and c.visible and b.state == "free" and b.global_position.distance_to(c.global_position + Vector3.UP * 0.8) < 1.7: _taken(b); b.eaten_by(c, c.id); c.model.once("attack", 0.4)
+		if b.state == "free" and player.form == "fenna" and b.global_position.distance_to(player.global_position + Vector3.UP) < 1.6:
+			_taken(b); b.state = "trail"; sfx("collect"); hud.mote_pop()
+			if out.size() > 0 and is_instance_valid(out[0]): b.eaten_by(out[0], out[0].id)
+			elif not flags.has("glow_hint"): flags.glow_hint = true; hud.say("Glow makes creatures grow. It follows you until you become a creature or throw one from the pouch.")
+
+func _taken(b: GlowBug) -> void: if b.fixed >= 0: respawn.append({"bug": b.fixed, "t": 45.0})
+func trail() -> int: return bugs.filter(func(b: GlowBug) -> bool: return is_instance_valid(b) and b.state == "trail").size()
+func feed_trail(n: Node3D, id: String) -> void:
+	var i := 0
+	for b in bugs: if is_instance_valid(b) and b.state == "trail": b.eaten_by(n, id, i * 0.45); i += 1
+
+func feed(id: String, who: Node3D) -> void:
+	var was := stage(id); grow[id] = mini(int(grow.get(id, 0)) + 1, Elements.GROW[1]); sfx("collect"); player.energy = 1.0
+	if stage(id) > was: evolve(id, who)
+
+func evolve(id: String, who: Node3D) -> void:
+	sfx("evolve", 0); shake(0.25); var p := who.global_position; save()
+	for i in 5: get_tree().create_timer(i * 0.12, false).timeout.connect(func() -> void: Fx.ring(world, p + Vector3.UP * (0.2 + i * 0.45), Color.from_hsv(0.52 + i * 0.05, 0.6, 1.0), 2.6 - i * 0.25))
+	Fx.burst(world, p + Vector3.UP, {"n": 90, "c": Color(0.7, 1.4, 2.4), "c2": Color(0.4, 0.6, 1.0), "v": 8.0, "damp": 6.0, "size": 0.35, "life": 1.0, "light": 4.0})
+	if who == player: player.remodel()
+	elif who is Companion: who.remodel(); who.pop()
+	hud.banner("%s has evolved!" % Elements.title(id), ["", "It hits harder and its powers last longer.", "Fully grown. Nothing in the glade hits harder."][stage(id)], Elements.color(id))
+
+func _wild(dt: float) -> void:
+	_glow(); _gloom(dt)
+	for r in respawn.duplicate():
+		r.t -= dt; if r.t > 0: continue
+		if r.has("bug"): respawn.erase(r); spawn_bug(world.ground(GladeWorld.BUGS[r.bug][0], GladeWorld.BUGS[r.bug][1]) + Vector3.UP * 1.25, r.bug)
+		elif player.global_position.distance_to(r.p) > 26 and (flags.has("maw") or r.p.distance_to(boss.global_position) > 16 or boss.state == "sleep"): respawn.erase(r); spawn_foe(r.k, r.p - Vector3.UP * 0.3)
+
+func toggle_lock() -> void:
+	if lock: lock = null; sfx("menumove"); return
+	var best: Foe = null; var bs := 1e9; var f := Basis(Vector3.UP, cam_yaw) * Vector3(0, 0, -1)
+	for e in enemies:
+		if not is_instance_valid(e) or e.state in ["dead", "asleep"]: continue
+		var d := e.centre() - player.global_position; d.y *= 0.5; var l := d.length(); if l > 20: continue
+		var s := l * (1.6 - d.normalized().dot(f)); if s < bs: bs = s; best = e
+	if best: lock = best; sfx("lockon")
+	else: sfx("menumove")
+
+func dazed(e: Foe) -> void:
+	sfx("lockon"); if not caught.has(e.kind): hud.say("The %s is dazed. Use %s to catch it with the lantern." % [Elements.title(e.kind), "Catch" if touch_ui else "E"])
+func can_catch() -> Foe:
+	var best: Foe = null; var bd := 8.0
+	for e in enemies: if is_instance_valid(e) and e.catchable() and e.global_position.distance_to(player.global_position) < bd: bd = e.global_position.distance_to(player.global_position); best = e
+	return best
+
+func try_catch() -> void:
+	var e := can_catch(); if e == null: sfx("menumove"); hud.say("Wear a wild creature down until it is dazed, then catch it."); return
+	if player.climbing or player.swimming or player.charge_t > 0: return
+	if player.form != "fenna": player.set_form("fenna")
+	var d := e.global_position - player.global_position; player.yaw = atan2(-d.x, -d.z); player.velocity = Vector3.ZERO; e.state = "held"; e.velocity = Vector3.ZERO; lock = null; state = "aim"; cap = {"foe": e, "t": 0.0, "s": 0.0}; player.model.once("attack", 1.0); sfx("transform")
+
+func _catching(dt: float) -> void:
+	var e: Foe = cap.foe if is_instance_valid(cap.foe) else null
+	if e == null: state = "play"; hud.vortex.visible = false; return
+	cap.t += dt
+	if state == "aim":
+		cap.s -= dt
+		if cap.s <= 0:
+			cap.s = 0.05; var a := player.global_position + Vector3.UP * 1.15 + player.forward() * 0.55; var k := randf(); var b := e.global_position + Vector3.UP * 0.8
+			Fx.burst(world, a.lerp(b, k) + Vector3(0, sin(k * PI) * 0.25, 0), {"n": 5, "c": Color.from_hsv(randf(), 0.45, 1.0) * 1.9, "v": 0.8, "g": Vector3.ZERO, "size": 0.32, "life": 0.4, "r": 0.1}); Fx.burst(world, b, {"n": 3, "c": Color(1.8, 1.6, 1.0), "v": 2.0, "size": 0.3, "life": 0.4, "r": 0.5})
+		if cap.t > 0.95: state = "vortex"; hud.vortex.begin(e.kind, e.hp); sfx("glide", 0)
+		return
+	var mv := Input.get_vector("left", "right", "fwd", "back"); if touch_ui and hud.touch.move != Vector2.ZERO: mv = hud.touch.move
+	if player.bot.has("steer"): mv = player.bot.steer
+	var r := hud.vortex.step(dt, mv); if r == 0: return
+	hud.flash_white(); hud.vortex.visible = false
+	if r < 0: state = "play"; e.state = "dazed"; (e as Thornling).wake(); sfx("hurt"); hud.say("It broke free of the lantern! Wear it down and try again."); return
+	var kind := e.kind; var fresh := not caught.has(kind); caught[kind] = int(caught.get(kind, 0)) + 1; if not fresh: for i in 3: feed(kind, player)
+	(e as Thornling).state = "dead"; enemy_down(e, false); e.queue_free(); sfx("rescue", 0); state = "card"; hud.show_card(kind, fresh); save()
+	get_tree().create_timer(9.0).timeout.connect(close_card)
+
+func close_card() -> void: if state == "card": state = "play"; hud.hide_card(); player.invuln = 1.5
+
+## Split-screen face-off before the boss fight.
+func versus(b: Bramblemaw) -> void:
+	state = "versus"; lock = null; player.velocity = Vector3.ZERO; if player.form != "fenna": player.set_form("fenna")
+	var d := b.global_position - player.global_position; player.yaw = atan2(-d.x, -d.z); cam_yaw = player.yaw; sfx("roar", 2); shake(0.3); hud.versus(b)
+	get_tree().create_timer(3.6, false).timeout.connect(func() -> void: hud.end_versus(); state = "play"; b.state = "fight"; lock = b.heads[0]; if not flags.has("maw_hint"): flags.maw_hint = true; hud.say("Each head needs its own element. When a head slams down it is stuck for a moment: hit it then."))
+
+func boss_won(b: Bramblemaw) -> void:
+	flags.maw = true; lock = null; b.wither(); player.max_hp += 2; player.hp = player.max_hp; get_tree().create_timer(1.2).timeout.connect(func() -> void: sfx("heartstone", 0); hud.banner("The Bramblemaw is beaten!", "The glade can breathe again. Fenna gains a heart.", Color(1, 0.6, 0.8))); save()
 
 func _items() -> void:
 	var c := player.global_position + Vector3.UP * 0.7
@@ -209,7 +446,9 @@ func win() -> void:
 	hud.banner("Forest Heartstone recovered!", "That is the end of this preview. Keep exploring if you like.", Color(0.5, 1, 0.6)); save()
 
 func fainted() -> void:
-	state = "faint"; sfx("enemydie"); hud.fade(func() -> void: player.hp = player.max_hp; player.set_form("fenna", false); player.global_position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.velocity = Vector3.ZERO; player.reset_physics_interpolation(); cam_yaw = 0; player.yaw = 0; player.invuln = 2; state = "play")
+	state = "faint"; sfx("enemydie"); hud.fade(func() -> void:
+		if boss.state == "fight": boss.reset()
+		lock = null; player.hp = player.max_hp; player.set_form("fenna", false); player.global_position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.velocity = Vector3.ZERO; player.reset_physics_interpolation(); cam_yaw = 0; player.yaw = 0; player.invuln = 2; state = "play")
 
 var _hint_t := 0.0
 func _hint() -> void:
@@ -221,13 +460,17 @@ func _hint() -> void:
 
 func save() -> void:
 	if save_path == "": return
-	var f := FileAccess.open(save_path, FileAccess.WRITE); if f: var p := player.safe; f.store_string(JSON.stringify({"v": 1, "unlocked": unlocked, "motes": got, "flags": flags, "pos": [p.x, p.y, p.z], "hp": player.hp}))
+	var f := FileAccess.open(save_path, FileAccess.WRITE); if f: var p := player.safe; f.store_string(JSON.stringify({"v": 1, "unlocked": unlocked, "motes": got, "flags": flags, "caught": caught, "grow": grow, "glow": trail(), "pos": [p.x, p.y, p.z], "hp": player.hp}))
 func has_save() -> bool: return FileAccess.file_exists(save_path)
 func load_game() -> void:
 	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path)); if not s is Dictionary: return
 	for id in s.unlocked: if id != "fenna": rescue(id, true)
 	for i in s.motes: got.append(int(i)); if is_instance_valid(world.motes[int(i)]): world.motes[int(i)].queue_free()
-	flags = s.flags; if got.size() == world.motes.size(): player.max_hp += 2
+	caught = s.get("caught", {}); grow = s.get("grow", {}); for i in int(s.get("glow", 0)): spawn_bug(player.global_position).state = "trail"
+	flags = s.flags; if flags.has("maw"): player.max_hp += 2; boss.state = "done"; for h in boss.heads: h.queue_free()
+	if flags.has("gloom"): player.max_hp += 2; world.moon.visible = false
+	if flags.has("maw"): boss.heads.clear(); boss.body.scale = Vector3(1.0, 0.45, 1.0)
+	if got.size() == world.motes.size(): player.max_hp += 2
 	if flags.has("wall") and world.cracked: world.cracked.queue_free(); world.cracked = null
 	if flags.has("ice") and world.ice: world.ice.queue_free(); world.ice = null
 	if flags.has("won") and world.heartstone: world.heartstone.queue_free(); world.heartstone = null

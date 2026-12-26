@@ -9,6 +9,9 @@ var look := Vector2.ZERO
 var stick_id := -1
 var look_id := -1
 var origin := Vector2.ZERO
+var slot_id := -1  # a finger resting on a portrait: tap changes, holding throws
+var slot_i := 0
+var slot_t := 0.0
 var held := {}  # finger index -> action
 
 func setup(g: Game, h: Hud) -> void:
@@ -16,22 +19,31 @@ func setup(g: Game, h: Hud) -> void:
 
 func buttons() -> Array:
 	var r := size.x - hud.inset.y; var b := size.y; var f := game.player.form if game.player else "fenna"
-	var a := [["jump", Vector2(r - 100, b - 104), 62.0, "Jump", Color(0.45, 0.85, 0.55)], ["attack", Vector2(r - 236, b - 82), 50.0, {"fenna": "Bolt", "stonehorn": "Horn", "emberclaw": "Claw", "tidefin": "Bubble"}[f], Color(1, 0.82, 0.4)], ["dodge", Vector2(r - 84, b - 236), 40.0, "Dodge", Color(0.6, 0.8, 1)]]
-	if f != "fenna": a.append(["special", Vector2(r - 212, b - 206), 50.0, {"stonehorn": "Charge", "emberclaw": "Flame", "tidefin": "Dive"}[f], Color(1, 0.5, 0.4)])
+	var a := [["jump", Vector2(r - 100, b - 104), 62.0, "Jump", Color(0.45, 0.85, 0.55)], ["attack", Vector2(r - 236, b - 82), 50.0, {"fenna": "Bolt", "stonehorn": "Horn", "emberclaw": "Claw", "tidefin": "Bubble", "clingtail": "Tongue", "galecrest": "Dart", "magmaback": "Fist", "lumisprite": "Glint"}[f], Color(1, 0.82, 0.4)], ["dodge", Vector2(r - 84, b - 236), 40.0, "Dodge", Color(0.6, 0.8, 1)]]
+	a.append(["pouch", Vector2(r - 350, b - 92), 42.0, "Recall" if game.out.size() > 0 else "Pouch", Color(0.85, 0.6, 1)]); a.append(["lock", Vector2(r - 70, b - 340), 32.0, "Lock", Color(1, 0.9, 0.45)])
+	if game.can_catch(): a.append(["catch", Vector2(r - 340, b - 206), 54.0, "Catch!", Color(1, 0.93, 0.5)])
+	if f not in ["fenna", "clingtail"]: a.append(["special", Vector2(r - 212, b - 206), 50.0, {"stonehorn": "Charge", "emberclaw": "Flame", "tidefin": "Dive", "galecrest": "Soar", "magmaback": "Bomb", "lumisprite": "Flare"}[f], Color(1, 0.5, 0.4)])
 	a.append(["pause", Vector2(size.x * 0.5, 34), 26.0, "II", Color(0.8, 0.85, 0.9)])
 	return a
 
 func _input(e: InputEvent) -> void:
-	if game.state != "play": _release_all(); return
+	if game.state == "card" and e is InputEventScreenTouch and e.pressed: game.close_card(); return
+	if game.state != "play" and game.state != "vortex": _release_all(); return
+	if game.state == "vortex" and e is InputEventScreenTouch and e.pressed and stick_id < 0: stick_id = e.index; origin = e.position; move = Vector2.ZERO; return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			for b in buttons():
 				if e.position.distance_to(b[1]) < b[2] * 1.18: held[e.index] = b[0]; Input.action_press(b[0]); return
 			for i in 4:
-				if e.position.distance_to(hud.slots[i]) < 36: game.change(i); return
+				if e.position.distance_to(hud.slots[i]) < 36:
+					if game.pouch_t >= 0: game.pouch_t = 99.0; game.throw_slot(i)
+					else: slot_id = e.index; slot_i = i; slot_t = 0.0
+					return
+			if game.pages().size() > 1 and e.position.distance_to((hud.slots[0] + hud.slots[2]) / 2) < 24: game.turn_page(); return
 			if e.position.x < size.x * 0.45 and stick_id < 0: stick_id = e.index; origin = e.position; move = Vector2.ZERO
 			elif look_id < 0: look_id = e.index
 		else:
+			if e.index == slot_id: slot_id = -1; if slot_t < 0.35: game.change(slot_i)
 			if held.has(e.index): Input.action_release(held[e.index]); held.erase(e.index)
 			if e.index == stick_id: stick_id = -1; move = Vector2.ZERO
 			if e.index == look_id: look_id = -1
@@ -43,9 +55,11 @@ func _input(e: InputEvent) -> void:
 
 func _release_all() -> void:
 	for k in held: Input.action_release(held[k])
-	held.clear(); stick_id = -1; look_id = -1; move = Vector2.ZERO
+	held.clear(); stick_id = -1; look_id = -1; slot_id = -1; move = Vector2.ZERO
 
-func _process(_dt: float) -> void: queue_redraw()
+func _process(dt: float) -> void:
+	queue_redraw(); if slot_id < 0 or slot_t >= 0.35: return
+	slot_t += dt; if slot_t >= 0.35: game.throw_slot(slot_i)
 
 func _paint() -> void:
 	var c := origin if stick_id >= 0 else Vector2(150 + hud.inset.x, size.y - 140); var a := 1.0 if stick_id >= 0 else 0.55

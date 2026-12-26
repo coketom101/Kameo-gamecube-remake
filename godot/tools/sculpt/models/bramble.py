@@ -14,10 +14,66 @@ PETAL = (0.62, 0.10, 0.30)
 PETAL_L = (0.86, 0.28, 0.44)
 MAW = (0.30, 0.04, 0.10)
 EYE = (1.0, 0.62, 0.10)
+GLOW = (1.0, 0.48, 0.10)
+
+BASE = {k: v for k, v in globals().items() if k.isupper()}
+
+# The blight takes an element from whatever ground it grows in. Same bulb, different bark, crown and eyes.
+KINDS = {
+    "bramble": {},
+    "cinderling": dict(BARK=(0.19, 0.13, 0.13), BARK_D=(0.10, 0.07, 0.08), FLESH=(0.62, 0.20, 0.08), VINE=(0.34, 0.17, 0.12), THORN=(0.42, 0.30, 0.26), PETAL=(0.70, 0.16, 0.04), PETAL_L=(0.98, 0.50, 0.12)),
+    "rimeling": dict(BARK=(0.40, 0.55, 0.68), BARK_D=(0.22, 0.34, 0.50), FLESH=(0.50, 0.66, 0.80), VINE=(0.32, 0.50, 0.62), THORN=(0.86, 0.96, 1.0), PETAL=(0.46, 0.72, 0.92), PETAL_L=(0.82, 0.95, 1.0), EYE=(0.45, 0.95, 1.0)),
+    "boulderling": dict(BARK=(0.40, 0.38, 0.35), BARK_D=(0.25, 0.24, 0.24), FLESH=(0.46, 0.36, 0.26), VINE=(0.28, 0.34, 0.14), THORN=(0.66, 0.60, 0.50), PETAL=(0.44, 0.41, 0.37), PETAL_L=(0.58, 0.54, 0.47)),
+}
 
 
-def build():
-    m = Model("bramble")
+def extras(m, kind):
+    """Element dressing on top of the shared bulb."""
+    if kind == "cinderling":
+        m.force_clay = False
+        absolute(m, "crown")
+        for i in range(8):
+            a = i * 2 * math.pi / 8
+            r, h = (0.12, 0.34) if i % 2 else (0.17, 0.24)
+            q = bez((math.sin(a) * r * 0.5, 0.97, math.cos(a) * r * 0.5), (math.sin(a) * r * 1.5, 1.10, math.cos(a) * r * 1.5), (math.sin(a) * r * 0.9, 1.02 + h, math.cos(a) * r * 0.9 + 0.05), 6)
+            m.tongue(GLOW, q, [0.045, 0.062, 0.060, 0.047, 0.031, 0.015, 0.002])
+        m.tongue(GLOW, bez((0, 0.98, 0), (0, 1.25, 0.02), (0.02, 1.50, 0.07), 6), [0.06, 0.085, 0.08, 0.06, 0.04, 0.018, 0.002])
+        absolute(m, "body")
+        for i in range(7):  # glowing cracks between the ribs
+            a = i * 2 * math.pi / 9 + 1.05 + 0.35
+            m.tongue(GLOW, [(math.sin(a + 0.10 * (k % 2)) * r, y, -math.cos(a + 0.10 * (k % 2)) * r) for k, (r, y) in enumerate(((0.265, 0.48), (0.312, 0.58), (0.322, 0.70), (0.300, 0.82)))], [0.004, 0.017, 0.015, 0.004])
+    elif kind == "rimeling":
+        absolute(m, "crown")
+        m.blend = 0.004
+        for i in range(9):
+            a = i * 2 * math.pi / 9 + 0.2
+            h, r = (0.44, 0.075) if i % 3 == 0 else (0.27, 0.055)
+            m.cyl(THORN if i % 2 else PETAL_L, r, 0.004, h, T(math.sin(a) * 0.12, 0.97, math.cos(a) * 0.12) @ RY(a) @ RX(0.42), segs=5)
+        absolute(m, "body")
+        for i in range(7):  # ice plates down the back and sides
+            a = math.pi + (i - 3) * 0.55
+            m.cyl(PETAL_L, 0.07, 0.004, 0.26, T(math.sin(a) * 0.26, 0.66 + 0.1 * (i % 2), -math.cos(a) * 0.26) @ RY(math.pi - a) @ RX(1.0), segs=5)
+    elif kind == "boulderling":
+        absolute(m, "body")
+        m.blend = 0.006
+        for i in range(12):  # slabs of rock grown over the bulb
+            a = 0.75 + i * (2 * math.pi - 1.5) / 5.5 % (2 * math.pi - 1.5)
+            y = 0.52 + 0.20 * (i // 6) + 0.05 * (i % 2)
+            m.sphere(PETAL_L if i % 3 == 0 else PETAL, 0.155, T(math.sin(a) * 0.27, y + 0.03, -math.cos(a) * 0.27) @ RY(-a) @ RZ(0.3 * (i % 3 - 1)) @ S(1.05, 0.85, 0.42))
+        absolute(m, "crown")
+        for i in range(6):
+            a = i * 2 * math.pi / 6
+            m.sphere(PETAL if i % 2 else PETAL_L, 0.13, T(math.sin(a) * 0.15, 1.02 + 0.05 * (i % 2), math.cos(a) * 0.15) @ RY(a) @ S(0.95, 0.75, 0.8))
+        m.sphere(PETAL_L, 0.14, T(0, 1.12, 0.01) @ S(1, 0.8, 1))
+        for s, sx in (("l", -1), ("r", 1)):
+            absolute(m, "fore_" + s)
+            m.sphere(PETAL, 0.115, T(sx * 0.56, 0.42, -0.15) @ S(1, 0.95, 1))
+
+
+def build(kind="bramble"):
+    globals().update(BASE)
+    globals().update(KINDS[kind])
+    m = Model(kind)
     m.TRIS = 9000
     m.PAINT = 0.004
     m.RAGGED = 0.02
@@ -26,7 +82,9 @@ def build():
     m.SKIN = 0.035
     m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", MAW: "wet", FLESH: "wet", "*": "stone"}
     m.force_clay = True
-    m.glows(EYE)
+    if kind in ("rimeling", "boulderling"):
+        m.surf.update({THORN: "eye" if kind == "rimeling" else "stone", PETAL: "horn" if kind == "rimeling" else "stone", PETAL_L: "eye" if kind == "rimeling" else "stone"})
+    m.glows(EYE, GLOW) if kind == "cinderling" else m.glows(EYE)
     m.bone("hips", (0, 0.42, 0))
     m.bone("body", (0, 0.52, 0), "hips")
     m.bone("crown", (0, 0.98, 0), "body")
@@ -85,7 +143,7 @@ def build():
     m.force_clay = True
     absolute(m, "crown")
     m.blend = 0.012
-    for i in range(7):
+    for i in range(7 if kind in ("bramble", "cinderling") else 0):
         a = i * 2 * math.pi / 7
         sa, ca = math.sin(a), -math.cos(a)
         q = bez((sa * 0.05, 0.95, ca * 0.05), (sa * 0.24, 1.10, ca * 0.24), (sa * 0.36, 0.98 + 0.05 * (i % 2), ca * 0.36), 6)
@@ -94,7 +152,7 @@ def build():
             m.sphere(PETAL if t < 0.6 else PETAL_L, 0.085 * math.sin(math.pi * min(0.97, 0.22 + 0.76 * t)) + 0.006, T(*p) @ RY(-a) @ RX(-0.7 + 1.5 * t) @ S(1, 0.2, 0.9))
     m.blend = 0.02
     m.sphere(THORN, 0.06, T(0, 1.02, 0))
-    for i in range(5):
+    for i in range(5 if kind == "bramble" else 0):
         a = i * 2 * math.pi / 5
         spike(m, PETAL_L, (0, 1.02, 0), (math.sin(a) * 0.09, 1.20, math.cos(a) * 0.09), 0.018, n=4)
     for s, sx in (("l", -1), ("r", 1)):
@@ -115,6 +173,7 @@ def build():
         m.blend = 0.02
         for a in (-0.7, 0.0, 0.7, 2.6):
             spike(m, BARK_D, (sx * 0.23, 0.06, 0.0), (sx * 0.23 + math.sin(a) * 0.17, 0.02, -math.cos(a) * 0.17), 0.045, n=5, bend=(0, 0.05, 0))
+    extras(m, kind)
     n = 12
     m.action("idle", 48, {
         "body": loop(48, n, lambda a: (sinf(a) * 3, sinf(a) * 5, sinf(a) * 2)), "crown": loop(48, n, lambda a: (sinf(a + .2) * 7, 0, sinf(a) * 4)),

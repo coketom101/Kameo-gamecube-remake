@@ -1,5 +1,17 @@
 # Changelog
 
+## Godot preview 2 (2026-12-26): the mechanics seen in the reference video
+The ideas come from watching the GameCube-era part of the prototype video. All characters, names, art and rules here are an original reconstruction.
+- **Pouch summoning.** Fenna throws up to two creatures from the pouch. They follow her, fight beside her and pick foes their element can beat. One tap throws the best two, another calls them back.
+- **Elements: stone, fire, water, leaf.** Three new foes wear a shell that only the right element breaks: Boulderling (stone or leaf), Cinderling (water), Rimeling (fire). An icon over each foe shows what it needs.
+- **Eating and evolving.** Beaten foes drop glow, and glowing bugs live in the glade. Creatures leap at it and eat it. Five make a creature evolve, fourteen make it fully grown.
+- **Catching.** Wear a wild foe down until it is dazed, aim the lantern, and steer it into the dark heart of a rainbow tunnel. A card shows what was caught, and it can then be thrown from the pouch.
+- **Glade boss, the Bramblemaw.** Split-screen face-off, then three heads (stone, ember, frost) that each need their own element. A head that slams down is stuck for a moment.
+- **Four more creatures, newly sculpted:** Clingtail runs up any cliff, Galecrest flies on wing beats, Magmaback lays bombs that crack any shell, Lumisprite's light parts the gloom.
+- **Wind columns** lift a gliding Fenna. **Lock-on** keeps her facing a foe while she circles.
+- Leaves between the camera and the player now thin out.
+- Keys, gamepad and touch buttons for all of it; saves keep it. `tests/mechanics.gd` checks each mechanic by playing it.
+
 ## Godot preview 1 (2026-12-26)
 - **New version of the first region in Godot 4.8** (`godot/`), for Windows and Android. The C++ game is unchanged.
 - Whisperwood Glade rebuilt (original reconstruction): rolling terrain, cliffs, a lake with a drowned arch, dense grass, trees, sky, soft shadows.

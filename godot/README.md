@@ -7,8 +7,9 @@ is unchanged and still has the whole campaign.
 godot --path godot                                            # play (--import once first on a fresh clone)
 godot --path godot -- --touch                                 # play with the phone's touch controls on a PC
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/route.gd     # plays the whole region, 32 checks
+godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/mechanics.gd -- [boss pouch ...]   # each mechanic, all if none named
 godot --path godot --fixed-fps 60 -s tests/play_shots.gd -- outdir [names]              # in-game screenshots
-godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim  # frames for a gameplay clip
+godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim|pouch|catch|evolve|cling|fly|bomb|boss  # frames for a gameplay clip
 godot --path godot -s tests/viewer.gd -- out.png fenna:idle:0:20 stonehorn              # character viewer
 godot --headless --path godot --export-release Windows        # to build/windows
 godot --headless --path godot --export-debug Android          # to build/android, needs an Android SDK and a debug keystore

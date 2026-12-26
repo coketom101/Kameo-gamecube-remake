@@ -1,9 +1,9 @@
 # Next Tasks (build order)
 
 ## Godot version, next
-1. Try preview 1 on Thomas's Android phone and a Windows PC; adjust frame rate and touch controls from that.
-2. Port the glade's boss, Thornroot, Galecrest, lock-on, capture and companions.
-3. Re-sculpt the other creatures with `godot/tools/sculpt` (their old scripts run through it; each needs surfaces, painted eyes and a look).
+1. Try preview 2 on Thomas's Android phone and a Windows PC; adjust frame rate and touch controls from that.
+2. Tune the new mechanics from play: boss health, how hard catching is, how often glow returns.
+3. Port the remaining seven creatures. Re-sculpt them with `godot/tools/sculpt` (their old scripts run through it; each needs surfaces, painted eyes and a look).
 4. Replace the synthesised sound effects and music with recorded or free (CC0) ones.
 5. Rebuild the hub, then the other regions.
 
