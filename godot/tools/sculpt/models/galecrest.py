@@ -2,6 +2,7 @@
 wings, a hooked beak and a swept crest. Stage 1 lengthens the crest, stage 2 grows two streamer tail feathers."""
 import math
 
+import moves
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -127,4 +128,5 @@ def build():
     m.action("special", 16, {"wing_l": [(0, z), (5, (0, 0, -120)), (9, (0, 0, -20)), (16, z)], "wing_r": [(0, z), (5, (0, 0, 120)), (9, (0, 0, 20)), (16, z)], "body": [(0, z), (5, (14, 0, 0)), (9, (-24, 0, 0)), (16, z)]})
     m.action("hurt", 10, {"body": [(0, z), (3, (22, 0, 14)), (10, z)], "wing_l": [(0, z), (3, (0, 0, -60)), (10, z)], "wing_r": [(0, z), (3, (0, 0, 60)), (10, z)]})
     m.action("dodge", 10, {"body": [(0, z), (5, (0, 0, 40)), (10, z)]})
+    moves.simple(m)
     return m

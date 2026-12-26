@@ -17,6 +17,8 @@ var tug := 0.0
 var tug_t := 0.0
 var kind := ""
 var _tex: Texture2D
+var her := {}  # Fenna seen from behind, holding the thread
+var it := {}   # the creature on the end of it
 
 func setup(h: Hud) -> void:
 	hud = h; visible = false; mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -24,7 +26,13 @@ func setup(h: Hud) -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/vortex.gdshader"); m.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png")); back.material = m; top.draw.connect(_paint)
 
 func begin(k: String, hp: int) -> void:
-	kind = k; _tex = hud.portraits[k]; var a := randf() * TAU; pos = Vector2(cos(a), sin(a)) * 0.85; hold = 0; time = 0; tug = randf() * TAU; tug_t = 0.4; strength = 0.40 + 0.14 * hp; visible = true; modulate.a = 0; create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
+	if her.is_empty(): her = hud.podium(Vector2i(640, 640)); it = hud.podium(Vector2i(320, 320))
+	hud.on_podium(her, "fenna", 0, "idle"); her.m.rotation.y = 0.0; her.cam.look_at_from_position(Vector3(0.45, 1.75, 2.35), Vector3(0.0, 1.22, -0.8)); her.cam.fov = 38
+	hud.on_podium(it, k, 0, "stun"); if not it.m.has_clip("stun"): it.m.loop("jump")
+	kind = k; _tex = it.v.get_texture(); var a := randf() * TAU; pos = Vector2(cos(a), sin(a)) * 0.85; hold = 0; time = 0; tug = randf() * TAU; tug_t = 0.4; strength = 0.40 + 0.14 * hp; visible = true; modulate.a = 0; create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
+
+func end() -> void:
+	visible = false; if not her.is_empty(): hud.off_podium(her); hud.off_podium(it)
 
 ## Returns 1 when it is caught, -1 when it breaks free, 0 while the struggle goes on.
 func step(dt: float, mv: Vector2) -> int:
@@ -40,15 +48,15 @@ func _paint() -> void:
 	if _tex == null: return
 	var c := size / 2; var R := size.y * 0.42; var p := c + pos * R; var g := Color(1, 0.9, 0.55)
 	# the lantern's thread, swaying from the bottom of the screen
-	var a := Vector2(c.x, size.y + 20); var pts := PackedVector2Array(); var bend := Vector2(sin(time * 3) * 60 + pos.x * 120, 0)
+	var hs := size.y * 0.86; var hx := c.x - hs * 0.5 + pos.x * 26; var a := Vector2(hx + hs * 0.60, size.y - hs * 0.45); var pts := PackedVector2Array(); var bend := Vector2(sin(time * 3) * 60 + pos.x * 120, 0)
 	for i in 25: var k := i / 24.0; pts.append(a.lerp((a + p) / 2 + bend, k).lerp(((a + p) / 2 + bend).lerp(p, k), k))
 	top.draw_polyline(pts, Color(g, 0.35), 14, true); top.draw_polyline(pts, Color(1, 1, 0.9, 0.95), 4, true)
-	var s := 78.0 * (1.0 - 0.45 * clampf(hold / HOLD, 0, 1)) * (0.75 + 0.35 * pos.length()); var ec := Elements.color(kind)
+	var s := 104.0 * (1.0 - 0.45 * clampf(hold / HOLD, 0, 1)) * (0.75 + 0.35 * pos.length()); var ec := Elements.color(kind)
 	for i in 4: top.draw_circle(p, s * (1.30 - i * 0.07), Color(ec.lightened(0.4), 0.10 + 0.05 * i), true, -1, true)
 	top.draw_set_transform(p, sin(time * 9) * 0.25, Vector2.ONE); top.draw_texture_rect(_tex, Rect2(-s, -s, s * 2, s * 2), false); top.draw_set_transform(Vector2.ZERO)
-	top.draw_arc(p, s * 1.12, 0, TAU, 48, Color(1, 1, 1, 0.85), 4, true)
 	var tp := p + Vector2(cos(tug), sin(tug)) * s * 1.45; top.draw_circle(tp, 9, Color(1, 0.45, 0.3, 0.9), true, -1, true)
 	top.draw_arc(c, size.y * 0.235, -PI / 2, -PI / 2 + TAU * clampf(hold / HOLD, 0, 1), 60, g, 10, true)
+	top.draw_texture_rect(her.v.get_texture(), Rect2(hx, size.y - hs * 0.98, hs, hs), false); top.draw_circle(a, 26, Color(1, 0.9, 0.5, 0.25), true, -1, true); top.draw_circle(a, 12, Color(1, 1, 0.85, 0.9), true, -1, true)
 	var w := size.x * 0.4; var y := size.y - 34
 	top.draw_line(Vector2(c.x - w / 2, y), Vector2(c.x + w / 2, y), Color(0.05, 0.02, 0.1, 0.8), 14, true); top.draw_line(Vector2(c.x - w / 2, y), Vector2(c.x - w / 2 + w * (1 - time / LIMIT), y), Color(1, 0.6, 0.9), 8, true)
 	var t := "Steer it into the dark heart and hold it there"; top.draw_string_outline(hud.body, Vector2(0, 62), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, 8, Color(0.05, 0.02, 0.1, 0.9)); top.draw_string(hud.body, Vector2(0, 62), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, 28, Color(1, 0.97, 0.88))

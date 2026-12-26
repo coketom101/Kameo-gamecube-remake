@@ -13,30 +13,34 @@ var wait := 1.5
 var toward := Vector3.BACK
 var shots: Array = []
 var told := 0.0
+var title := "The Bramblemaw"
+var flag := "maw"
+var form := "bramblemaw"
+const BIG := 1.75  # it towers over the glade
 
 func setup(g: Game, p: Vector3) -> void:
-	game = g; position = p; body = CharModel.make("maw_body"); add_child(body); body.scale = Vector3(0.82, 0.70, 0.82)
-	var b := StaticBody3D.new(); b.collision_layer = GladeWorld.SOLID; var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 1.6; cy.height = 2.2; cs.shape = cy; cs.position.y = 1.1; b.add_child(cs); add_child(b)
+	game = g; position = p; body = CharModel.make("maw_body"); add_child(body); body.scale = Vector3(0.82, 0.70, 0.82) * BIG
+	var b := StaticBody3D.new(); b.collision_layer = GladeWorld.SOLID; var cs := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 1.6 * BIG * 0.9; cy.height = 2.2 * BIG; cs.shape = cy; cs.position.y = 1.1 * BIG; b.add_child(cs); add_child(b)
 	for k in ["maw_stone", "maw_fire", "maw_frost"]: var h := MawHead.new(); add_child(h); h.setup(g, self, k); h.reset(); heads.append(h)
 
 ## Turns the heads' resting places to face Fenna (local +Z points at her).
 func basis_to() -> Basis: return Basis(Vector3.UP, atan2(toward.x, toward.z))
 func reach(p: Vector3) -> Vector3:
-	var d := p - global_position; d.y = 0; d = d.normalized() * clampf(d.length(), 3.4, 9.5); var q := global_position + d; q.y = game.world.height(q.x, q.z); return q
+	var d := p - global_position; d.y = 0; d = d.normalized() * clampf(d.length(), 4.6, 12.0); var q := global_position + d; q.y = game.world.height(q.x, q.z); return q
 
 func _process(dt: float) -> void:
 	if get_tree().paused or state == "done": return
 	age += dt; told -= dt; var d := game.player.global_position - global_position; var far := Vector2(d.x, d.z).length()
 	toward = toward.slerp(Vector3(d.x, 0, d.z).normalized(), 1 - exp(-1.6 * dt)).normalized() if far > 0.5 else toward
 	if state == "sleep":
-		body.scale = Vector3(0.82, 0.70 + sin(age * 1.4) * 0.02, 0.82)
+		body.scale = Vector3(0.82, 0.70 + sin(age * 1.4) * 0.02, 0.82) * BIG
 		if game.state != "play" or absf(d.y) > 4: return
-		if ["stonehorn", "emberclaw", "tidefin"].all(func(k: String) -> bool: return k in game.unlocked) and far < 9.5: wake()
-		elif far < 7.5 and told <= 0: told = 25; game.hud.say("A huge bulb sleeps here. Three heads stir inside it: stone, fire and frost. Come back with a creature for each.")
+		if ["stonehorn", "emberclaw", "tidefin"].all(func(k: String) -> bool: return k in game.unlocked) and far < 11.5: wake()
+		elif far < 9.5 and told <= 0: told = 25; game.hud.say("A huge bulb sleeps here. Three heads stir inside it: stone, fire and frost. Come back with a creature for each.")
 		return
-	body.scale = body.scale.lerp(Vector3.ONE, 1 - exp(-3 * dt)); _shots(dt)
+	body.scale = body.scale.lerp(Vector3.ONE * BIG, 1 - exp(-3 * dt)); _shots(dt)
 	if state != "fight" or game.state != "play": return
-	if far > 27: game.hud.say("The Bramblemaw sinks back into its bulb."); reset(); return
+	if far > 32: game.hud.say("The Bramblemaw sinks back into its bulb."); reset(); return
 	for h in heads: if h.state not in ["idle", "dead"]: return
 	wait -= dt; if wait > 0: return
 	var live := heads.filter(func(h: MawHead) -> bool: return h.state == "idle"); if live.is_empty(): return
@@ -52,11 +56,15 @@ func reset() -> void:
 	state = "sleep"; wait = 1.5; for s in shots: s.n.queue_free()
 	shots.clear(); for h in heads: game.enemies.erase(h); h.reset()
 
-func mark(p: Vector3) -> void: Fx.ring(game.world, p + Vector3.UP * 0.12, Color(1, 0.35, 0.2), 2.6); game.sfx("lockon", -6); get_tree().create_timer(0.22, false).timeout.connect(func() -> void: Fx.ring(game.world, p + Vector3.UP * 0.12, Color(1, 0.35, 0.2), 2.6))
+func begin() -> void: state = "fight"; game.lock = heads[0]; if not game.flags.has("maw_hint"): game.flags.maw_hint = true; game.hud.say("Each head needs its own element. When a head slams down it is stuck for a moment: hit it then.")
+func finish() -> void: wither()
+func view() -> Array: return [global_position + basis_to() * Vector3(3.0, 0.8, 16.0), global_position + Vector3.UP * 5.0, 54.0]
+
+func mark(p: Vector3) -> void: Fx.ring(game.world, p + Vector3.UP * 0.12, Color(1, 0.35, 0.2), 3.2); game.sfx("lockon", -6); get_tree().create_timer(0.22, false).timeout.connect(func() -> void: Fx.ring(game.world, p + Vector3.UP * 0.12, Color(1, 0.35, 0.2), 3.2))
 func land(p: Vector3) -> void:
-	game.shake(0.55); game.sfx("break", -2); Fx.dust(game.world, p, 26, 2.0); Fx.ring(game.world, p + Vector3.UP * 0.2, Color(1, 0.8, 0.5, 0.8), 4.5)
-	var d := game.player.global_position - p; if Vector2(d.x, d.z).length() < 2.0 and d.y < 1.6: game.player.hurt(2, p)
-	for c in game.out: if is_instance_valid(c) and c.global_position.distance_to(p) < 2.2: c.hurt(1, p)
+	game.shake(0.65); game.sfx("quake", 0); Fx.dust(game.world, p, 30, 2.6); for i in 3: Fx.ring(game.world, p + Vector3.UP * (0.2 + i * 0.3), Color(1, 0.8, 0.5, 0.8), 5.5 - i)
+	var d := game.player.global_position - p; if Vector2(d.x, d.z).length() < 2.7 and d.y < 1.6: game.player.hurt(2, p)
+	for c in game.out: if is_instance_valid(c) and c.global_position.distance_to(p) < 2.9: c.hurt(1, p)
 
 func spit(h: MawHead) -> void:
 	game.sfx("flame" if h.kind == "maw_fire" else "spit"); var c: Color = Elements.COL.fire if h.kind == "maw_fire" else Color(0.6, 0.92, 1.0)
@@ -83,4 +91,4 @@ func head_down(h: MawHead) -> void:
 func wither() -> void:
 	for h in heads:
 		var tw := h.create_tween(); tw.tween_interval(1.4); tw.tween_property(h, "out_k", 0.0, 0.8); tw.tween_callback(func() -> void: Fx.sparkle(game.world, h.global_position, Color(0.6, 1, 0.6), 40); h.queue_free())
-	heads.clear(); var t := create_tween(); t.tween_interval(1.6); t.tween_property(body, "scale", Vector3(1.0, 0.45, 1.0), 1.2)
+	heads.clear(); var t := create_tween(); t.tween_interval(1.6); t.tween_property(body, "scale", Vector3(1.0, 0.45, 1.0) * BIG, 1.2)

@@ -1,6 +1,8 @@
 """Shared pieces for four-legged sculpts: jointed legs, tapered spines and a full clip set."""
 import math
 
+import moves
+
 from k64blend import T, S, RX, RY, RZ, loop, sinf, cosf
 
 
@@ -86,5 +88,6 @@ def clips(m, tail=(), stride=26, run_stride=42, bob=0.03, run_bob=0.08, heavy=Fa
     m.action("hurt", 10, {"chest": [(0, (0, 0, 0)), (3, (12, 0, 9)), (10, (0, 0, 0))], "neck": [(0, (0, 0, 0)), (3, (20, 16, 0)), (10, (0, 0, 0))],
                           "leg_fl": [(0, (0, 0, 0)), (3, (-26, 0, 0)), (10, (0, 0, 0))]})
     m.action("dodge", 10, {"hips": [(0, (0, 0, 0)), (5, (0, 0, 22)), (10, (0, 0, 0))]}, root=[(0, (0, 0, 0)), (5, (0, .15, 0)), (10, (0, 0, 0))])
+    moves.four(m, jaw or "jaw", heavy)
     if extra:
         extra(m)

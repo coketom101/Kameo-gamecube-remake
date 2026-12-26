@@ -32,7 +32,7 @@ func elements() -> void:
 func pouch() -> void:
 	await clear(); await put(-2, 38); var e := still("cinderling", -2, 30); var r := still("rimeling", 1, 30); await tick(5); g.caught["cinderling"] = 1; g.caught["rimeling"] = 1
 	Input.action_press("pouch"); await tick(3); Input.action_release("pouch"); await tick(40)
-	ok(g.out.size() == 2, "a tap on Pouch throws two creatures"); var ids := g.out.map(func(c: Companion) -> String: return c.id); ok("tidefin" in ids or "rimeling" in ids, "one that beats fire is among them: %s" % [ids])
+	ok(g.out.size() == 2, "a tap on Pouch throws two creatures"); var ids := g.out.map(func(c: Companion) -> String: return c.id); ok(ids.any(func(i: String) -> bool: return Elements.through(Elements.of(i), ["water"])) and ids.filter(func(i: String) -> bool: return Elements.of(i) == "prism").size() < 2, "one that beats fire is among them: %s" % [ids])
 	p.bot = {"move": Vector3.ZERO}; for i in 900: p.invuln = 1; await physics_frame; if not is_instance_valid(e) and not is_instance_valid(r): break
 	ok(not is_instance_valid(e) and not is_instance_valid(r), "the two of them beat a Cinderling and a Rimeling on their own"); await tick(60)
 	var c0: Companion = g.out[0]; p.bot = {"move": Vector3(0, 0, 1)}; await tick(150); p.bot = {"move": Vector3.ZERO}; await tick(60); ok(c0.global_position.distance_to(p.global_position) < 5, "they follow Fenna (%.1f m)" % c0.global_position.distance_to(p.global_position))
@@ -44,7 +44,7 @@ func growing() -> void:
 	await clear(); await put(-2, 36); g.grow.clear(); for i in 3: g.spawn_bug(p.global_position + Vector3(0, 1, 0)); await tick(5)
 	ok(g.trail() == 3, "Fenna gathers glow"); p.set_form("emberclaw"); await tick(150); ok(g.grow.get("emberclaw", 0) == 3, "a creature eats it when she changes")
 	g.spawn_bug(g.world.ground(-2, 32.5) + Vector3.UP * 1.2); await tick(3); await press({"attack": true}); await tick(90); ok(g.grow.emberclaw == 4, "a creature leaps at glow to eat it (%d)" % g.grow.emberclaw)
-	g.spawn_bug(p.global_position + Vector3.UP); await tick(60); ok(g.stage("emberclaw") == 1 and p.model.stage == 1 and p.model.scale.x > 1.2, "five make it evolve"); g.grow.emberclaw = 13; g.feed("emberclaw", p); ok(p.model.stage == 2, "fourteen make it fully grown")
+	g.spawn_bug(p.global_position + Vector3.UP); await tick(60); ok(g.stage("emberclaw") == 1 and p.model.stage == 1 and p.model.scale.x > 1.2, "five make it evolve"); g.grow.emberclaw = 13; g.feed("emberclaw", p); ok(p.model.stage == 2, "fourteen reach the third shape"); g.grow.emberclaw = 29; g.feed("emberclaw", p); await tick(5); ok(g.stage("emberclaw") == 3 and p.model.scale.x > 2.2 and p.size() == 2.1, "thirty make it fully grown and twice the size")
 	await clear(); p.set_form("fenna"); var e := still("thornling", -2, 33); g.caught["thornling"] = 1; await tick(4); await hit(e, 7); ok(g.bugs.size() == 2, "a beaten foe drops glow (%d)" % g.bugs.size())
 	g.throw("stonehorn"); await tick(240); ok(g.grow.get("stonehorn", 0) >= 1, "a companion finds glow and eats it"); g.caught.clear()
 
@@ -121,6 +121,70 @@ func boss() -> void:
 		ok(not is_instance_valid(h) or h.state == "dead", "%s beats the %s in %.0f s" % [form, Elements.FOES[h.kind].title if is_instance_valid(h) else "head", guard / 60.0])
 	p.bot = {"move": Vector3.ZERO}; ok(g.flags.has("maw") and b.state == "done", "with three heads down the boss is beaten"); await tick(200); ok(b.heads.is_empty() and is_instance_valid(b.body), "and it withers")
 
+## Levels come from glow eaten; Fenna's come from glimmer motes.
+func levels() -> void:
+	await clear(); await put(-2, 36, "stonehorn"); g.grow.clear(); var seen: Array[int] = []
+	for i in 40: g.feed("stonehorn", p); if g.level("stonehorn") not in seen: seen.append(g.level("stonehorn"))
+	ok(seen.size() == 10 and seen[-1] == 10, "a creature climbs through ten levels: %s" % [seen]); ok(g.grow.stonehorn == 38, "and stops at the top"); await tick(10); ok(p.shape.height > 1.7 and p.shape.radius <= 0.95, "its body grew but still fits through the glade (%.2f m wide)" % (p.shape.radius * 2))
+	var was := g.got.duplicate(); g.got.assign(range(7)); ok(g.level("fenna") == 4, "seven motes make Fenna level 4"); g.got.assign(was); g.grow.clear()
+
+func powers() -> void:
+	var was := g.got.duplicate()
+	var only: Array = Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return Forms.S.has(a))
+	for id: String in Forms.S:
+		if not only.is_empty() and id not in only: continue
+		for ultra in [false, true]:
+			await clear(); g.grow[id] = 0; g.got.clear(); await put(-2, 38, id); if not ultra: await press({"power": true}); ok(p.energy > 0.95, "%s: no power at level 1" % id)
+			g.grow[id] = 38; g.got.assign(range(24)); await put(-2, 38, id); p.pow_t = 0; p.ult_t = 0; var foes: Array = []; for x: float in [-3.4, -0.8]: var e := still("thornling", x, 35.2); e.hp = 60; e.set_physics_process(false); foes.append(e)
+			await tick(3); face(foes[0].global_position); p.energy = 1; await press({"ultra" if ultra else "power": true}); ok(p.energy < (0.2 if ultra else 0.8), "%s spends energy on %s" % [id, Forms.POWER[id][1 if ultra else 0]])
+			for i in 330: p.invuln = 1; await physics_frame
+			var lost := 0; for e in foes: lost += 60 - (e.hp if is_instance_valid(e) else 0)
+			ok(lost > (6 if ultra else 1), "%s: %s does %d damage" % [id, Forms.POWER[id][1 if ultra else 0], lost])
+	g.got.assign(was); g.grow.clear(); p.set_form("fenna")
+
+func combo() -> void:
+	await clear(); await put(-2, 38); var e := still("thornling", -2, 33); e.hp = 60; e.set_physics_process(false); await tick(3); var most := 0; var clips := {}
+	for i in 3:
+		face(e.global_position); await press({"attack": true}); for k in 26: await physics_frame; most = maxi(most, g.bolts.size()); clips[p.model.anim.current_animation.get_file()] = true
+	ok(clips.has("attack") and clips.has("attack2") and clips.has("attack3"), "three blows run together, each with its own swing: %s" % [clips.keys()]); ok(most >= 3, "the third throws three bolts at once (%d)" % most)
+
+func guard() -> void:
+	await clear(); await put(-2, 38); var e: Thornling = still("thornguard", -2, 33); await tick(5); e.yaw = PI; var hp := e.hp; face(e.global_position); await hit(e, 2); ok(e.hp == hp and e.guard < 4, "a Thornguard's shield stops blows from the front (%d left)" % e.guard)
+	var front := -Vector3(-sin(e.yaw), 0, -cos(e.yaw)); for i in 4: if e.guard > 0: e.state = "chase"; front = -Vector3(-sin(e.yaw), 0, -cos(e.yaw)); e.damage(1, front, "fenna")
+	ok(e.guard == 0 and e.state == "hurt", "enough blows break it and it reels"); e.state = "chase"; e.damage(1, front, "fenna"); ok(e.hp < hp, "and then blows from the front hurt it")
+	await clear(); await put(-2, 38); e = still("thornguard", -2, 33); await tick(5); hp = e.hp; e.damage(2, Vector3(-sin(e.yaw), 0, -cos(e.yaw)), "fenna"); ok(e.hp < hp, "a blow from behind gets past the shield")
+
+## The glade's second boss sleeps until the first is beaten.
+func golem() -> void:
+	await clear(); var b := g.golem; g.flags.erase("maw"); g.flags.erase("golem"); await put(b.home.x + 7, b.home.z); await tick(60); ok(b.state == "asleep" and g.state == "play", "the Prism Golem sleeps while the Bramblemaw rules")
+	g.flags.maw = true; p.max_hp = 60; p.hp = 60; g.grow.stonehorn = 14; g.grow.emberclaw = 14; g.grow.tidefin = 14; await tick(10); ok(g.state == "versus" and g.hud.duel.visible, "then it wakes with a face-off"); await tick(225); ok(g.state == "play" and g.foe_boss == b, "the fight begins"); await tick(60); ok(g.tune == "boss", "with the boss music")
+	var hp := b.hp; b.damage(5, Vector3.FORWARD, "charge" if b.shell != "stone" else "fire"); ok(b.hp == hp, "the wrong element bounces off its crystals"); var time := 0; var shells := {}; var took := p.hp
+	while is_instance_valid(b) and b.state != "dead" and time < 60 * 100:
+		time += 1; shells[b.shell] = true; var want: String = {"fire": "tidefin", "water": "emberclaw", "stone": "stonehorn"}[b.shell]; if b.state == "stun": want = p.form
+		if p.form != want and p.dodge_t <= 0: p.set_form(want)
+		p.hp = maxi(p.hp, 20); var d := b.global_position - p.global_position; d.y = 0; var near_ := 6.0 if want == "tidefin" else 2.8; p.bot = {"move": d.normalized() if d.length() > near_ else Vector3.ZERO, "attack": time % 40 == 0 and d.length() < near_ + 2}; await physics_frame
+	p.bot = {"move": Vector3.ZERO}; ok(g.flags.has("golem"), "the right elements beat it in %.0f s (%d shells seen, %d hits taken)" % [time / 60.0, shells.size(), took - p.hp]); await tick(420); ok("prismgolem" in g.unlocked, "and Fenna can become it"); g.grow.clear(); if g.state != "play": g.state = "play"
+
+func bossforms() -> void:
+	for id: String in ["bramblemaw", "prismgolem"]:
+		if id not in g.unlocked: g.rescue(id, true)
+		g.grow[id] = 5; await clear(); await put(-2, 38, id); ok(p.form == id, "Fenna becomes the %s" % Elements.title(id))
+		for q in [["boulderling", "stone"], ["cinderling", "fire"], ["rimeling", "ice"]]: var e := still(q[0], -2, 35.6); e.set_physics_process(false); await tick(4); var hp := e.hp; await hit(e, 2); ok(not is_instance_valid(e) or e.hp < hp, "%s gets through %s shells" % [id, q[1]]); await clear(); await put(-2, 38, id)
+		var e2 := still("thornling", -2, 33.5); e2.hp = 40; e2.set_physics_process(false); await tick(3); face(e2.global_position); await press({"special": true}); await tick(110); ok(e2.hp < 40, "%s: %s hits (%d damage)" % [id, p.S().spc, 40 - e2.hp])
+		await clear(); await put(-2, 38); g.throw(id); await tick(40); ok(g.out.size() == 1 and g.out[0].id == id, "and can throw it from the pouch"); var e3 := still("thornling", -2, 32); for i in 900: p.invuln = 1; await physics_frame; if not is_instance_valid(e3): break
+		ok(not is_instance_valid(e3), "where it fights by itself")
+	g.grow.clear(); await clear()
+
+func music() -> void:
+	await clear(); await put(-2, 38); await tick(400); var calm := g.tune; ok(calm in ["glade", "quiet"], "calm music in the open (%s)" % calm); ok(g.tunes[calm].playing and g.tunes[calm].volume_db > -20, "and it can be heard"); ok(g.tunes.values().all(func(a: AudioStreamPlayer) -> bool: return a.stream.loop), "every tune loops")
+	still("thornling", -2, 33); var t := 0; while g.tune != "battle" and t < 200: p.invuln = 1; t += 1; await physics_frame
+	ok(g.tune == "battle", "a fight changes the music"); await clear(); await tick(420); ok(g.tune == calm and g.tunes.battle.volume_db < -50, "and it calms down after")
+
+func book() -> void:
+	await clear(); await put(-2, 38); g.pause(true); g.hud.show_book(true); await tick(3); ok(g.hud.book.visible, "the creature book opens")
+	for id: String in g.hud.book_btn: g.hud._book_pick(id); await process_frame; ok(g.hud.book_l.name.text == ("?" if id != "fenna" and id not in g.unlocked else Elements.rank(id, g.stage(id))), "%s has a page" % id)
+	g.pause(false); await tick(2); ok(not g.hud.book.visible and g.state == "play", "and closes with the pause menu"); g.hud.show_credits(true); ok(g.hud.cred.visible, "the credits open"); g.hud.show_credits(false)
+
 func saving() -> void:
 	g.caught = {"thornling": 1}; g.grow = {"emberclaw": 6}; g.flags["maw"] = true; for i in 2: g.spawn_bug(Vector3.ZERO).state = "trail"
 	g.save_path = "user://mech_test.json"; g.save(); var g2: Game = load("res://main.tscn").instantiate(); g2.save_path = g.save_path; root.add_child(g2); await tick(3); g2.load_game()
@@ -148,6 +212,6 @@ func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10)
 	for id in Forms.S: if id != "fenna": g.rescue(id, true)
 	g.page = 0; var want := OS.get_cmdline_user_args()
-	for n in ["elements", "pouch", "growing", "catching", "locking", "wind", "climbing", "flying", "bombing", "light", "boss", "saving", "touch"]:
+	for n in ["elements", "pouch", "growing", "catching", "locking", "wind", "climbing", "flying", "bombing", "light", "boss", "levels", "powers", "combo", "guard", "golem", "bossforms", "music", "book", "saving", "touch"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"
 	print("MECHANICS %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)

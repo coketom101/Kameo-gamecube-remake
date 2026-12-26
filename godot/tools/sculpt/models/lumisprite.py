@@ -2,6 +2,7 @@
 four see-through wings and a lantern of light at the end of its tail. Stage 1 adds a ring of motes, stage 2 a gold ruff."""
 import math
 
+import moves
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -115,4 +116,5 @@ def build():
     m.action("special", 18, {**flut(18, 60, 3), "hips": [(0, z), (9, (0, 180, 0)), (18, (0, 360, 0))]}, root=[(0, z), (9, (0, 0.14, 0)), (18, z)])
     m.action("hurt", 10, {"body": [(0, z), (3, (24, 0, 16)), (10, z)]})
     m.action("dodge", 10, {"hips": [(0, z), (5, (0, 0, 60)), (10, z)]})
+    moves.simple(m)
     return m

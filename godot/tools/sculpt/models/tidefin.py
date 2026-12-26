@@ -1,6 +1,7 @@
 """Tidefin (original design), re-sculpted: a sleek river-seal with a sail fin, broad flippers and a leaf-shaped tail fluke."""
 import math
 
+import moves
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, tube, bez
 
@@ -123,4 +124,5 @@ def build():
     m.action("special", 16, {"hips": [(0, (0, 0, 0)), (5, (22, 0, 0)), (11, (-45, 0, 0)), (16, (0, 0, 0))]}, root=[(0, (0, 0, 0)), (6, (0, .25, 0)), (16, (0, 0, 0))])
     m.action("hurt", 10, {"chest": [(0, (0, 0, 0)), (3, (16, 0, 12)), (10, (0, 0, 0))]})
     m.action("dodge", 12, {"hips": [(0, (0, 0, 0)), (6, (0, 0, 180)), (12, (0, 0, 360))]})
+    moves.simple(m)
     return m

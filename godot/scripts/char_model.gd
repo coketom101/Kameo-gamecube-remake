@@ -2,14 +2,16 @@ class_name CharModel
 extends Node3D
 ## Loads a sculpted character, gives it game materials and plays its clips.
 
-const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge"]
+const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge", "stun", "dead"]
 const LOOK := {
 	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
 	"tidefin": {"rim": 0.5}, "clingtail": {"rim": 0.4}, "galecrest": {"rim": 0.4}, "lumisprite": {"rim": 0.6, "rimc": Color(1.0, 0.9, 0.7)}, "magmaback": {"rim": 0.35, "rimc": Color(1.0, 0.65, 0.4)}, "bramble": {"rim": 0.35}, "cinderling": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "rimeling": {"rim": 0.6},
-	"boulderling": {"rim": 0.28}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6},
+	"boulderling": {"rim": 0.28}, "bramblemaw": {"rim": 0.34}, "prismgolem": {"rim": 0.32}, "thornguard": {"rim": 0.30, "rimc": Color(1.0, 0.85, 0.6)}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6},
 }
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
+var glow: Array[ShaderMaterial] = []
+var gaze: Gaze
 var stage := 0
 var _busy := 0.0
 
@@ -27,7 +29,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			var sm := ShaderMaterial.new()
 			if "glass" in n:
 				sm.shader = load("res://shaders/wing.gdshader")
-			elif "glow" in n and id in ["emberclaw", "cinderling", "maw_fire", "magmaback"]:
+			elif "glow" in n and (id in ["emberclaw", "cinderling", "maw_fire", "magmaback"] or (id == "bramblemaw" and "stage2" in n)):
 				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
 			else:
 				sm.shader = load("res://shaders/creature.gdshader")
@@ -36,7 +38,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
 				sm.set_shader_parameter("rim_strength", look.rim)
 				if look.has("rimc"): sm.set_shader_parameter("rim_color", look.rimc)
-				if "glow" in n: sm.set_shader_parameter("emit", 1.6)
+				if "glow" in n: sm.set_shader_parameter("emit", 1.6); m.glow.append(sm)
 				m.mats.append(sm)
 			var hidden := ("stage1" in n and stage_ < 1) or ("stage2" in n and stage_ < 2)
 			if hidden:
@@ -47,8 +49,31 @@ static func make(id: String, stage_ := 0) -> CharModel:
 	m.anim = s.find_child("AnimationPlayer", true, false)
 	for a in m.anim.get_animation_list():
 		if a in LOOPS: m.anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-	m.anim.play("idle")
+	m.anim.play("idle"); m._secondary(id)
 	return m
+
+const SWAY := {"fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]]}
+## Weight the clips cannot know about: hair and tails trail behind the movement, and the head turns to look at things.
+func _secondary(id: String) -> void:
+	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")
+	if hd >= 0: gaze = Gaze.new(); gaze.bone = hd; sk.add_child(gaze)
+	if not SWAY.has(id): return
+	var sp := SpringBoneSimulator3D.new(); sp.setting_count = SWAY[id].size(); var i := 0
+	for q: Array in SWAY[id]:
+		if sk.find_bone(q[0]) < 0 or sk.find_bone(q[1]) < 0: continue
+		sp.set_root_bone_name(i, q[0]); sp.set_end_bone_name(i, q[1]); sp.set_extend_end_bone(i, true); sp.set_end_bone_length(i, q[2]); sp.set_stiffness(i, 2.2); sp.set_drag(i, 0.45); sp.set_gravity(i, 0.6); i += 1
+	sk.add_child(sp)
+
+## Points the head at something in the world; pass INF to look ahead again.
+func look(at_: Vector3, dt: float) -> void:
+	if gaze == null: return
+	var want := Vector2.ZERO
+	if at_ != Vector3.INF:
+		var d := global_transform.affine_inverse() * at_ - Vector3(0, 1.1, 0); var y := atan2(-d.x, -d.z)
+		if absf(y) < 1.9: want = Vector2(clampf(y, -1.0, 1.0), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.6))
+	gaze.turn = gaze.turn.lerp(want, 1 - exp(-6 * dt))
+
+func tint(c: Color) -> void: for g in glow: g.set_shader_parameter("tint", c)
 
 func has_clip(c: String) -> bool:
 	return anim.has_animation(c)

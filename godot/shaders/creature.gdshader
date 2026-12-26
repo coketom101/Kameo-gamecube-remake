@@ -9,8 +9,9 @@ uniform vec3 rim_color : source_color = vec3(0.75, 0.9, 1.0);
 uniform float rim_strength = 0.30;
 uniform float emit = 0.0;
 uniform float flash = 0.0;
+uniform vec3 tint : source_color = vec3(1.0);
 void fragment() {
-	vec3 c = texture(tex_a, UV).rgb * COLOR.rgb;
+	vec3 c = texture(tex_a, UV).rgb * COLOR.rgb * tint;
 	vec3 m = texture(tex_m, UV).rgb;
 	vec3 n = texture(tex_n, UV).rgb;
 	bool baked = min(n.r, n.g) < 0.99;

@@ -12,16 +12,18 @@ var aim := 0.7  # height of the point bolts fly at
 var rad := 0.5
 
 func centre() -> Vector3: return global_position + Vector3.UP * aim
-func shelled() -> bool: return open_t <= 0 and not Elements.FOES[kind].need.is_empty()
+func need() -> Array: return Elements.FOES[kind].need
+func shelled() -> bool: return open_t <= 0 and not need().is_empty()
+func mark_y() -> float: return 1.35  # how far above centre() its badges float
 func catchable() -> bool: return false
 func damage(_n: int, _dir: Vector3, _src: String) -> void: pass
 
 ## Damage left after the shell has had its say; 0 means it bounced off.
 func resolve(n: int, src: String) -> int:
-	var el := Elements.of(src); var f: Dictionary = Elements.FOES[kind]
-	if f.need.is_empty() and src != "bomb": return n * (2 if el == f.weak else 1)
-	if src == "bomb": open_t = 7.0; return n * (2 if f.need.is_empty() else 1)  # a blast cracks any shell
-	if el in f.need:
+	var el := Elements.of(src); var f: Dictionary = Elements.FOES[kind]; var nd := need()
+	if nd.is_empty() and src != "bomb": return n * (2 if el == f.weak else 1)
+	if src == "bomb": open_t = 7.0; return n * (2 if nd.is_empty() else 1)  # a blast cracks any shell
+	if Elements.through(el, nd):
 		if open_t <= 0: game.shell_broken(self)
 		open_t = 7.0; return n * 2
 	if open_t > 0: return n

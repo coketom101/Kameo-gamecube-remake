@@ -1,0 +1,131 @@
+class_name Powers
+extends Object
+## What each creature's Power and Ultimate do. Fenna's own form and creatures thrown from the pouch share this.
+
+## user: who does it. f: the way it faces. n: extra damage from its level.
+static func use(g: Game, id: String, user: Node3D, f: Vector3, ultra: bool, n: int) -> void:
+	var p := user.global_position; var c := Elements.color(id); var foe := near(g, p, 15.0); var at := foe.global_position if foe else p + f * 5.0; at.y = g.world.height(at.x, at.z) if absf(g.world.height(at.x, at.z) - at.y) < 2.5 else at.y
+	if ultra: g.sfx("ultra", 2); g.shake(0.35); g.hud.flash(c); Fx.burst(g.world, p + Vector3.UP, {"n": 80, "c": c * 2.2, "c2": c, "v": 10.0, "damp": 6.0, "size": 0.4, "life": 0.9, "light": 7.0})
+	match [id, ultra]:
+		["fenna", false]: g.sfx("shimmer", -4); fan(g, user, f, 5, 0.26, 2 + n, id)
+		["fenna", true]: wave(g, p, 9.0, 6 + n, id, Color(0.75, 0.88, 1.0)); rain(g, p, 7.0, 6, 3 + n, id, "star")
+		["stonehorn", false]: g.sfx("quake", 0); wave(g, p, 5.5, 4 + n, id, c, 6.0)
+		["stonehorn", true]: rain(g, at, 6.0, 9, 5 + n, id, "rock")
+		["emberclaw", false]: g.sfx("flame", 0); dash(g, user, f, 3 + n)
+		["emberclaw", true]: for i in 3: g.after(i * 0.22, func() -> void: g.sfx("blast", -2); wave(g, p, 5.0 + i * 2.2, 4 + n, id, Color(1.0, 0.42, 0.12), 4.0, true))
+		["tidefin", false]: g.sfx("splash", 0); wave(g, p, 5.5, 3 + n, id, c, 8.0)
+		["tidefin", true]: whirl(g, at, Vector3.ZERO, 4.6, 4.0, 2 + n, id, c, false)
+		["clingtail", false]: g.sfx("spit", 0); snare(g, p, 6.5, 2 + n)
+		["clingtail", true]: rain(g, at, 6.0, 16, 3 + n, id, "thorn")
+		["galecrest", false]: g.sfx("whirl", 0); wave(g, p, 6.0, 2 + n, id, Color(0.85, 0.97, 1.0), 9.0); g.gust(p, 6.5)
+		["galecrest", true]: whirl(g, p + f * 2.5, f * 4.5, 3.4, 4.0, 2 + n, id, Color(0.85, 0.97, 1.0), true)
+		["magmaback", false]: row(g, p, f, 6, 4 + n, "bomb", "flame")
+		["magmaback", true]: rain(g, at, 6.5, 8, 6 + n, "bomb", "magma")
+		["lumisprite", false]: g.sfx("heal", 2); heal(g, p, 2 + n / 2); wave(g, p, 4.5, 1 + n, id, Color(1.0, 0.92, 0.6), 1.0)
+		["lumisprite", true]: rain(g, at, 6.5, 14, 3 + n, id, "star"); heal(g, p, 4)
+		["bramblemaw", false]: for i in 3: g.after(0.12 + i * 0.2, func() -> void: g.sfx("quake", -4); wave(g, p + (f * 2.4).rotated(Vector3.UP, (i - 1) * 0.7), 3.4, 3 + n, id, Elements.COL[["fire", "stone", "water"][i]], 5.0))
+		["bramblemaw", true]: for k in 5: row(g, p, f.rotated(Vector3.UP, k * TAU / 5), 5, 5 + n, id, "thorn")
+		["prismgolem", false]: g.sfx("crystal", 2); for k in 8: g.shoot(p + Vector3.UP * 1.1 + f.rotated(Vector3.UP, k * TAU / 8) * 1.2, f.rotated(Vector3.UP, k * TAU / 8), id, Vector3.INF, 3 + n, Color.from_hsv(k / 8.0, 0.55, 1.0))
+		["prismgolem", true]: rain(g, at, 7.0, 14, 5 + n, id, "crystal")
+
+static func near(g: Game, p: Vector3, r: float) -> Foe:
+	if g.lock and is_instance_valid(g.lock): return g.lock
+	var best: Foe = null; var bd := r
+	for e in g.enemies: if is_instance_valid(e) and e.state not in ["dead", "held", "asleep"] and e.centre().distance_to(p) < bd: bd = e.centre().distance_to(p); best = e
+	return best
+
+static func fan(g: Game, user: Node3D, f: Vector3, n: int, spread: float, dmg: int, id: String) -> void:
+	for i in n: var d := f.rotated(Vector3.UP, (i - (n - 1) * 0.5) * spread); g.shoot(user.global_position + Vector3.UP * 1.1 + d * 0.6, d, id, Vector3.INF, dmg)
+
+## A ring that spreads over the ground and hits each foe as it reaches it.
+static func wave(g: Game, p: Vector3, r: float, dmg: int, src: String, c: Color, lift := 4.0, fire := false) -> void:
+	for i in 3: Fx.ring(g.world, p + Vector3.UP * (0.15 + i * 0.28), Color(c * 1.5, 0.9), r * (1.0 - i * 0.14))
+	Fx.dust(g.world, p, 22, 1.8); g.shake(0.3)
+	for i in 14: var a := i * TAU / 14; Fx.burst(g.world, p + Vector3(cos(a), 0.05, sin(a)) * r * 0.55, {"n": 9, "c": c * 1.9, "c2": c, "v": 7.0 if fire else 5.0, "dir": Vector3(cos(a) * 0.7, 1, sin(a) * 0.7), "spread": 18.0, "size": 0.75 if fire else 0.4, "life": 0.55, "damp": 4.0})
+	for e in g.enemies.duplicate():
+		if not is_instance_valid(e) or e.state == "dead" or Vector2(e.centre().x - p.x, e.centre().z - p.z).length() > r + e.rad or absf(e.centre().y - p.y) > 4.0: continue
+		var d: Vector3 = e.centre() - p; d.y = 0; g.after(d.length() / 20.0, func() -> void: if is_instance_valid(e) and e.state != "dead": e.damage(dmg, d.normalized(), src); if is_instance_valid(e) and e is Thornling: e.velocity.y = lift)
+	g.hit_cages(p, r * 0.6, 3)
+
+static func _drop(g: Game, kind: String) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	match kind:
+		"rock", "magma":
+			m.mesh = g.world.prop("rock_a"); m.scale = Vector3.ONE * 0.55
+			if kind == "magma": var sm := StandardMaterial3D.new(); sm.albedo_texture = g.world.tex("rock"); sm.uv1_triplanar = true; sm.albedo_color = Color(0.5, 0.3, 0.25); sm.emission_enabled = true; sm.emission = Color(1, 0.35, 0.05); sm.emission_energy_multiplier = 1.4; m.material_override = sm
+		"thorn": var c := CylinderMesh.new(); c.top_radius = 0.17; c.bottom_radius = 0.0; c.height = 1.5; c.radial_segments = 7; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.80, 0.68, 0.42); sm.roughness = 0.5; c.material = sm; m.mesh = c
+		"crystal": m.mesh = g.world.prop("heartstone"); m.scale = Vector3(0.7, 1.3, 0.7); var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/crystal.gdshader"); cm.set_shader_parameter("color", Color.from_hsv(randf(), 0.55, 1.0)); cm.set_shader_parameter("glow", 1.0); m.material_override = cm
+		_: var q := QuadMesh.new(); q.size = Vector2(1.5, 1.5); var mt := Fx.mat(true); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mt.vertex_color_use_as_albedo = false; mt.albedo_color = Color(2.2, 2.0, 1.3); q.material = mt; m.mesh = q
+	return m
+
+## Things falling out of the sky, aimed at whatever is still standing there.
+static func rain(g: Game, p: Vector3, r: float, n: int, dmg: int, src: String, kind: String) -> void:
+	var c: Color = {"rock": Color(1.0, 0.85, 0.6), "magma": Color(1.0, 0.5, 0.15), "thorn": Color(0.7, 1.0, 0.45), "crystal": Color(0.9, 0.8, 1.2)}.get(kind, Color(1.0, 0.95, 0.65))
+	for i in n:
+		g.after(0.12 + i * 0.11, func() -> void:
+			var t := p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).limit_length(1) * r
+			var foes := g.enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(p) < r + 3.0)
+			if not foes.is_empty() and i % 3 != 2: var e: Foe = foes[i % foes.size()]; t = e.global_position + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)); if e is MawHead: t = e.centre()
+			else: t.y = g.world.height(t.x, t.z)
+			var m := _drop(g, kind); g.world.add_child(m); var top := t + Vector3(randf_range(-2, 2), 10, randf_range(-2, 2)); m.global_position = top
+			var tr := Fx.particles({"n": 16, "once": false, "life": 0.35, "c": c * 1.6, "c2": c, "v": 0.5, "g": Vector3.ZERO, "size": 0.5, "r": 0.1}); m.add_child(tr)
+			var tw := m.create_tween(); tw.set_parallel(); tw.tween_property(m, "global_position", t, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			if kind in ["rock", "magma", "crystal"]: tw.tween_property(m, "rotation", Vector3(randf() * 5, randf() * 5, 0) if kind != "crystal" else Vector3(0.2, 1, 0.2), 0.34)
+			tw.chain().tween_callback(func() -> void:
+				g.sfx("thud" if kind in ["rock", "magma"] else ("crystal" if kind == "crystal" else "hit"), -6); g.shake(0.2); Fx.burst(g.world, t + Vector3.UP * 0.2, {"n": 18, "c": c * 1.8, "c2": c, "v": 7.0, "size": 0.35, "life": 0.4, "light": 3.0}); Fx.ring(g.world, t + Vector3.UP * 0.15, Color(c, 0.8), 2.2)
+				if kind in ["rock", "magma"]: Fx.dust(g.world, t, 8, 1.2)
+				g.strike(t + Vector3.UP * 0.7, 1.5, dmg, Vector3.ZERO, src); if tr: tr.emitting = false
+				if kind in ["thorn", "crystal"]: var k := m.create_tween(); k.tween_interval(0.7); k.tween_property(m, "scale", Vector3.ONE * 0.01, 0.2); k.tween_callback(m.queue_free)
+				else: m.queue_free()))
+
+## Spikes or fire bursting out of the ground one after another.
+static func row(g: Game, p: Vector3, f: Vector3, n: int, dmg: int, src: String, kind: String) -> void:
+	for i in n:
+		g.after(0.10 + i * 0.09, func() -> void:
+			var t := p + f * (1.9 + i * 1.45); var y := g.world.height(t.x, t.z); if absf(y - p.y) > 3.0: return
+			t.y = y; g.shake(0.15); Fx.dust(g.world, t, 6, 1.1)
+			if kind == "flame": g.sfx("flame", -6); Fx.burst(g.world, t, {"n": 40, "c": Color(2.8, 1.5, 0.4), "c2": Color(1.6, 0.3, 0.05), "v": 13.0, "dir": Vector3.UP, "spread": 12.0, "size": 0.9, "life": 0.6, "damp": 5.0, "light": 4.0})
+			else:
+				g.sfx("crystal" if kind == "crystal" else "hit", -8)
+				for k in 3:
+					var m := _drop(g, kind); g.world.add_child(m); var h := 0.9 + 0.4 * (k % 2); m.global_position = t + Vector3(randf_range(-0.5, 0.5), -0.9, randf_range(-0.5, 0.5)); m.rotation = Vector3(randf_range(-0.3, 0.3) + (PI if kind == "thorn" else 0.0), randf() * TAU, randf_range(-0.3, 0.3))
+					var tw := m.create_tween(); tw.tween_property(m, "global_position:y", t.y + h * 0.55, 0.09).set_ease(Tween.EASE_OUT); tw.tween_interval(0.5); tw.tween_property(m, "global_position:y", t.y - 1.4, 0.25); tw.tween_callback(m.queue_free)
+			g.strike(t + Vector3.UP * 0.7, 1.35, dmg, f, src))
+
+## A spinning column that drags foes in; it can travel.
+static func whirl(g: Game, p: Vector3, go: Vector3, r: float, secs: float, dmg: int, src: String, c: Color, tall: bool) -> void:
+	var n := Node3D.new(); g.world.add_child(n); n.global_position = p; g.sfx("whirl", 3)
+	for i in 3:
+		var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 6.5 if tall else 1.5; cy.top_radius = r * (0.95 - i * 0.22) if tall else r * (1.0 - i * 0.2); cy.bottom_radius = (0.5 + i * 0.12) if tall else r * (0.55 - i * 0.15); cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 24
+		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", g.world.noise); sm.set_shader_parameter("tint", c); sm.set_shader_parameter("spin", 1.4 + i * 0.5); cy.material = sm; m.mesh = cy; m.position.y = cy.height * 0.5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
+	n.add_child(Fx.particles({"n": 40, "once": false, "life": 0.9, "c": c * 1.5, "c2": c, "v": 4.0, "dir": Vector3.UP, "spread": 60.0, "g": Vector3(0, 2, 0), "size": 0.4, "r": r * 0.6}))
+	var st := {"t": 0.0}; n.scale = Vector3.ONE * 0.1; var tw := n.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var dt: float = t - st.t; st.t = t; n.scale = Vector3.ONE * clampf(minf(t * 3.0, (secs - t) * 2.5), 0.05, 1.0); n.global_position += go * dt; n.global_position.y = lerpf(n.global_position.y, g.world.height(n.global_position.x, n.global_position.z), 0.3)
+		var tick: bool = int(t / 0.45) != int((t - dt) / 0.45)
+		for e in g.enemies.duplicate():
+			if not is_instance_valid(e) or e.state in ["dead", "held", "asleep"]: continue
+			var d: Vector3 = n.global_position - e.centre(); var flat := Vector3(d.x, 0, d.z); if flat.length() > r + 1.5 + e.rad: continue
+			if e is Thornling: e.velocity += (flat.normalized() * 34 + Vector3(-flat.z, 0, flat.x).normalized() * 22) * dt; if tall and e.global_position.y - n.global_position.y < 2.4: e.velocity.y = maxf(e.velocity.y, 3.5)
+			if tick: e.damage(dmg, flat.normalized() * 0.2, src), 0.0, secs, secs)
+	tw.tween_callback(n.queue_free)
+
+## Vines hold every foe near by for a few seconds.
+static func snare(g: Game, p: Vector3, r: float, dmg: int) -> void:
+	Fx.ring(g.world, p + Vector3.UP * 0.2, Color(0.6, 1.2, 0.4), r)
+	for e in g.enemies.duplicate():
+		if not is_instance_valid(e) or e.state in ["dead", "held", "asleep"] or e.centre().distance_to(p) > r + e.rad: continue
+		e.damage(dmg, Vector3.ZERO, "clingtail"); if not is_instance_valid(e) or e is not Thornling or e.state in ["dead", "dazed"]: continue
+		e.state = "hurt"; e.t = 4.0; e.velocity = Vector3.ZERO; var q: Vector3 = e.global_position
+		for k in 5:
+			var a := k * TAU / 5; var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.03; c.bottom_radius = 0.11; c.height = 1.7; c.radial_segments = 6; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.25, 0.5, 0.16); c.material = sm; m.mesh = c; g.world.add_child(m)
+			m.global_position = q + Vector3(cos(a) * 0.62, -0.8, sin(a) * 0.62); m.rotation = Vector3(-sin(a) * 0.45, 0, cos(a) * 0.45)
+			var tw := m.create_tween(); tw.tween_property(m, "global_position:y", q.y + 0.65, 0.18).set_ease(Tween.EASE_OUT); tw.tween_interval(3.4); tw.tween_property(m, "global_position:y", q.y - 1.2, 0.3); tw.tween_callback(m.queue_free)
+
+static func dash(g: Game, user: Node3D, f: Vector3, dmg: int) -> void:
+	if user is Player: user.rush = 0.38; user.invuln = maxf(user.invuln, 0.5)
+	elif user is CharacterBody3D: user.velocity += f * 14
+	for i in 7: g.after(i * 0.055, func() -> void: if is_instance_valid(user): var q: Vector3 = user.global_position; Fx.burst(g.world, q + Vector3.UP * 0.4, {"n": 22, "c": Color(2.6, 1.4, 0.4), "c2": Color(1.5, 0.3, 0.05), "v": 3.0, "dir": Vector3.UP, "spread": 40.0, "g": Vector3(0, 3, 0), "size": 0.8, "life": 0.6, "light": 2.5}); g.strike(q + f * 0.6 + Vector3.UP * 0.7, 1.7, dmg, f, "emberclaw"))
+
+static func heal(g: Game, p: Vector3, n: int) -> void:
+	if g.player.global_position.distance_to(p) < 14: g.player.hp = mini(g.player.max_hp, g.player.hp + n); Fx.sparkle(g.world, g.player.global_position + Vector3.UP, Color(1.0, 0.9, 0.55), 40); Fx.ring(g.world, g.player.global_position + Vector3.UP * 0.3, Color(1.0, 0.9, 0.55), 1.8)

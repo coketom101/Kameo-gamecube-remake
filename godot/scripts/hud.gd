@@ -29,13 +29,16 @@ var card_box := PanelContainer.new()
 var card_l := {}
 var duel := Control.new()
 var duel_v: Array[SubViewport] = []
+var evo := PanelContainer.new(); var evo_l := {}
+var book := Control.new(); var book_l := {}; var book_id := "fenna"; var book_btn := {}
+var cred := Control.new()
 const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.12, -1.2, 3.1], "emberclaw": [1.12, -0.55, 1.75], "tidefin": [0.80, -0.55, 1.65], "bramble": [0.80, -0.1, 3.0], "cinderling": [0.90, -0.1, 3.3], "rimeling": [0.88, -0.1, 3.3], "boulderling": [0.78, -0.1, 3.0],
-	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9]}
+	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9]}
 
 func setup(g: Game) -> void:
 	game = g; layer = 5; body = load("res://assets/fonts/fredoka-latin-600-normal.woff2"); fancy = load("res://assets/fonts/berkshire-swash-latin-400-normal.woff2")
 	root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root)
-	for c: Control in [water, play, vortex, duel, title, menu, white, black]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(c)
+	for c: Control in [water, play, vortex, duel, title, menu, book, cred, white, black]: c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(c)
 	water.color = Color(0.02, 0.32, 0.42, 0.38); water.visible = false; black.color = Color.BLACK
 	white.color = Color(1, 1, 1, 0); duel.visible = false; vortex.setup(self)
 	create_tween().tween_property(black, "color:a", 0.0, 1.2)
@@ -48,7 +51,7 @@ func setup(g: Game) -> void:
 	ban.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); ban.offset_left = -500; ban.offset_right = 500; ban.offset_top = 150; ban.modulate.a = 0; play.add_child(ban)
 	_lab(ban_a, 48, fancy); _lab(ban_b, 24, body); for l in [ban_a, ban_b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban.add_child(l)
 	if game.touch_ui: _safe_area(); touch = TouchPad.new(); play.add_child(touch); touch.setup(game, self)
-	_card_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui()
+	_card_ui(); _evo_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui(); _book_ui(); _credits_ui()
 
 func _lab(l: Label, size: int, f: Font, c := Color(1, 0.97, 0.88)) -> void:
 	l.add_theme_font_override("font", f); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.add_theme_color_override("font_outline_color", Color(0.05, 0.10, 0.12, 0.9)); l.add_theme_constant_override("outline_size", int(size * 0.28)); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -62,6 +65,25 @@ func _portrait_scene() -> void:
 		var m := CharModel.make(id); v.add_child(m); m.anim.seek(0.0, true); m.anim.pause()
 		var c := Camera3D.new(); c.fov = 24; v.add_child(c); var o: Array = FRAME[id]
 		c.look_at_from_position(Vector3(o[2] * 0.45, o[0] + 0.08, o[1] - o[2]), Vector3(0, o[0], o[1])); portraits["thornling" if id == "bramble" else id] = v.get_texture()
+
+## A small live scene with one creature in it, drawn only while something shows it. Its light column is optional.
+func podium(px: Vector2i, column := false) -> Dictionary:
+	var v := SubViewport.new(); v.size = px; v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_2X; v.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(v)
+	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(0, 0, 0, 0); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color(0.72, 0.85, 1); e.environment.ambient_light_energy = 0.8; v.add_child(e)
+	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, 150, 0); s.light_energy = 1.7; v.add_child(s); var rim := DirectionalLight3D.new(); rim.rotation_degrees = Vector3(-20, -25, 0); rim.light_energy = 1.3; rim.light_color = Color(0.7, 0.9, 1); v.add_child(rim)
+	var c := Camera3D.new(); c.fov = 28; v.add_child(c); var d := {"v": v, "cam": c, "m": null, "cols": []}
+	if column:
+		for i in 2: var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 7; cy.top_radius = 1.5 - i * 0.5; cy.bottom_radius = 1.5 - i * 0.5; cy.cap_top = false; cy.cap_bottom = false; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", game.world.noise); sm.set_shader_parameter("spin", 0.8 + i); cy.material = sm; m.mesh = cy; m.position = Vector3(0, 2, 0); v.add_child(m); d.cols.append(m)
+	return d
+func on_podium(d: Dictionary, id: String, st: int, clip := "idle") -> void:
+	if d.m: d.m.queue_free()
+	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = PI + 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
+	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback"]: far *= 1.15
+	(d.cam as Camera3D).look_at_from_position(Vector3(0, h * 0.75 + 0.15, -far), Vector3(0, h * 0.5, 0)); (d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1, h) * 0.8
+func off_podium(d: Dictionary) -> void:
+	(d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED; if d.m: d.m.queue_free(); d.m = null
+func flash(c: Color) -> void: white.color = Color(c.lightened(0.5), 0.38); create_tween().tween_property(white, "color:a", 0.0, 0.35)
 
 func _round(c: Vector2, r: float, tex: Texture2D, edge: Color, back := Color(0.10, 0.22, 0.26, 0.85), dim := false) -> void:
 	disc.draw_circle(c + Vector2(0, 3), r + 5, Color(0, 0, 0, 0.35), true, -1, true); disc.draw_circle(c, r + 4, edge, true, -1, true); disc.draw_circle(c, r, back, true, -1, true)
@@ -84,7 +106,7 @@ func _draw_hud() -> void:
 	# energy ring round the portrait
 	disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76, 48, Color(0.03, 0.08, 0.10, 0.75), 9, true); disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76 * maxf(pl.energy, 0.01), 48, Color(s.color).lightened(0.1), 6, true)
 	for i in pl.max_hp / 2: _heart(Vector2(172 + i * 36, 56), 14.5, clampf((pl.hp - i * 2) / 2.0, 0, 1))
-	_text(Vector2(158, 102), s.title, 25)
+	_text(Vector2(158, 102), "%s   Lv %d" % [s.title if pl.form == "fenna" else Elements.rank(pl.form, game.stage(pl.form)), game.level(pl.form)], 25)
 	# motes
 	var k := 1 + pop * 0.5; var mc := Vector2(172, 126); disc.draw_circle(mc, 9 * k, Color(1, 0.75, 0.25, 0.35), true, -1, true); disc.draw_circle(mc, 6 * k, Color(1, 0.86, 0.45), true, -1, true); _text(Vector2(188, 134), "%d / %d" % [game.got.size(), game.world.motes.size()], 21, Color(1, 0.9, 0.6))
 	# creature slots, set out like a controller's face buttons
@@ -104,20 +126,26 @@ func _draw_hud() -> void:
 		else: _text(c + Vector2(-10, 7), "T", 18, s2, HORIZONTAL_ALIGNMENT_CENTER, 20)
 	if held: _text(c + Vector2(-150, 122), "Throw from the pouch", 20, Color(1, 0.93, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 300)
 	if game.touch_ui: return
-	var y := 246.0
-	_text(Vector2(W - 330, y), "Left click   " + s.atk, 18, Color(0.85, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT, 300); if s.spc != "-": _text(Vector2(W - 330, y + 26), "Right click   " + s.spc, 18, Color(1, 0.85, 0.75), HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	var y := 246.0; var pw: Array = Forms.POWER[pl.form]; var lv := game.level(pl.form); var rows := [["Left click   " + s.atk, Color(0.85, 1, 0.85)]]; if s.spc != "-": rows.append(["Right click   " + s.spc, Color(1, 0.85, 0.75)])
+	rows.append(["V   " + pw[0], Color(0.8, 0.9, 1)] if lv >= 3 else ["%s   level 3" % pw[0], Color(0.6, 0.65, 0.7)]); rows.append(["B   " + pw[1], Color(1, 0.92, 0.55)] if lv >= 6 else ["%s   level 6" % pw[1], Color(0.6, 0.65, 0.7)])
+	for i in rows.size(): _text(Vector2(W - 380, y + i * 26), rows[i][0], 18, rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 350)
 
 ## Creatures that are out, how far each has grown, and the glow still to be eaten.
 func _pouch_row() -> void:
 	var y := 186.0; var x := 60.0
 	for c in game.out:
 		if not is_instance_valid(c): continue
-		var n: int = game.grow.get(c.id, 0); var st := Elements.stage(n); var lo: int = 0 if st == 0 else Elements.GROW[st - 1]; var hi: int = Elements.GROW[mini(st, 1)]; var k := 1.0 if st == 2 else float(n - lo) / (hi - lo)
+		var k := progress(c.id); var st := game.stage(c.id)
 		_round(Vector2(x, y), 27, portraits[c.id], Elements.color(c.id)); disc.draw_arc(Vector2(x, y), 34, -PI / 2, -PI / 2 + TAU * maxf(k, 0.01), 40, Color(0.6, 0.9, 1.0), 4, true)
 		for i in st: disc.draw_circle(Vector2(x - 7 * (st - 1) + i * 14, y + 34), 5, Color(0.7, 0.95, 1), true, -1, true)
-		x += 78
+		_text(Vector2(x - 40, y - 34), "Lv %d" % game.level(c.id), 16, Color(0.85, 0.97, 1), HORIZONTAL_ALIGNMENT_CENTER, 80); x += 78
 	var g := game.trail()
 	if g > 0: var hue := Color.from_hsv(fmod(Time.get_ticks_msec() * 0.0002, 1.0), 0.6, 1); disc.draw_circle(Vector2(x - 10, y), 10, Color(hue, 0.4), true, -1, true); disc.draw_circle(Vector2(x - 10, y), 6, hue, true, -1, true); _text(Vector2(x + 6, y + 8), "x%d" % g, 21)
+
+## How far through its current level a creature is, 0 to 1.
+func progress(id: String) -> float:
+	var steps: Array = Elements.MOTES if id == "fenna" else Elements.LEVELS; var n: int = game.got.size() if id == "fenna" else int(game.grow.get(id, 0)); var l := game.level(id); if l > steps.size(): return 1.0
+	var lo: int = 0 if l == 1 else steps[l - 2]; return float(n - lo) / float(steps[l - 1] - lo)
 
 ## A small badge for an element: stone block, flame, drop, leaf or star.
 func _glyph(c: Vector2, r: float, el: String) -> void:
@@ -127,6 +155,7 @@ func _glyph(c: Vector2, r: float, el: String) -> void:
 		"fire": for q in [[0, -1.05], [0.35, -0.4], [0.72, -0.35], [0.62, 0.5], [0, 0.9], [-0.62, 0.5], [-0.6, -0.1], [-0.2, -0.3]]: p.append(c + Vector2(q[0], q[1]) * r)
 		"water": p.append(c + Vector2(0, -1.05) * r); for i in 9: var a := -0.55 + i * (PI + 1.1) / 8; p.append(c + Vector2(cos(a) * 0.68, 0.25 + sin(a) * 0.68) * r)
 		"leaf": for i in 12: var a := i * TAU / 12; p.append(c + Vector2(cos(a) * 0.95, sin(a) * 0.95).rotated(0.0) * r * (1.0 if i % 6 == 0 else 0.62)); p = Transform2D(-0.8, Vector2.ZERO) * (Transform2D(0, -c) * p); p = Transform2D(0, c) * p
+		"prism": for q in [[0, -1.1], [0.7, -0.3], [0.45, 0.9], [-0.45, 0.9], [-0.7, -0.3]]: p.append(c + Vector2(q[0], q[1]) * r)
 		_: for i in 10: p.append(c + Vector2(sin(i * TAU / 10), -cos(i * TAU / 10)) * r * (1.0 if i % 2 == 0 else 0.45))
 	disc.draw_colored_polygon(p, k)
 
@@ -135,10 +164,11 @@ func _marks() -> void:
 	var cam := game.cam; var at := func(p: Vector3) -> Vector2: return cam.unproject_position(p) - Vector2(inset.x, 0)
 	for e in game.enemies:
 		if not is_instance_valid(e) or e.state in ["dead", "asleep", "held"] or cam.is_position_behind(e.centre()): continue
-		var boss_: bool = e is MawHead; var d := e.centre().distance_to(cam.global_position); if d > (40.0 if boss_ else 17.0): continue
-		var p: Vector2 = at.call(e.centre() + Vector3.UP * (1.5 if boss_ else 1.35)); if not Rect2(-60, -60, disc.size.x + 120, disc.size.y + 120).has_point(p): continue
+		var boss_: bool = e is not Thornling; if boss_ and game.foe_boss == null: continue
+		var d: float = e.centre().distance_to(cam.global_position); if d > (40.0 if boss_ else 17.0): continue
+		var p: Vector2 = at.call(e.centre() + Vector3.UP * e.mark_y()); if not Rect2(-60, -60, disc.size.x + 120, disc.size.y + 120).has_point(p): continue
 		var f: Dictionary = Elements.FOES[e.kind]; var r := clampf(150.0 / d, 9, 17)
-		if e.shelled(): for i in f.need.size(): _glyph(p + Vector2((i - (f.need.size() - 1) * 0.5) * r * 2.9, 0), r, f.need[i])
+		if e.shelled(): var nd: Array = e.need(); for i in nd.size(): _glyph(p + Vector2((i - (nd.size() - 1) * 0.5) * r * 2.9, 0), r, nd[i])
 		if boss_ or e == game.lock: var w := r * 5; var q := p + Vector2(-w / 2, r * 2); disc.draw_rect(Rect2(q - Vector2(2, 2), Vector2(w + 4, 9)), Color(0.04, 0.08, 0.1, 0.85)); disc.draw_rect(Rect2(q, Vector2(w * clampf(float(e.hp) / f.hp, 0, 1), 5)), Color(1, 0.45, 0.4) if not e.shelled() else Color(0.7, 0.75, 0.8))
 		if e.catchable() and not game.touch_ui: _text(p + Vector2(-60, 4), "E  Catch", 22, Color(1, 0.93, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 120)
 	if game.lock and is_instance_valid(game.lock) and not cam.is_position_behind(game.lock.centre()):
@@ -148,29 +178,29 @@ func _marks() -> void:
 func _card_ui() -> void:
 	var st := StyleBoxFlat.new(); st.bg_color = Color(0.05, 0.10, 0.16, 0.94); st.set_corner_radius_all(26); st.set_border_width_all(4); st.border_color = Color(0.95, 0.78, 0.40); st.set_content_margin_all(26)
 	card_box.add_theme_stylebox_override("panel", st); card_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER); card_box.offset_left = -400; card_box.offset_right = 400; card_box.offset_top = -190; card_box.offset_bottom = 170; card_box.visible = false; play.add_child(card_box)
-	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 30); card_box.add_child(h); var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(270, 270); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; h.add_child(pic); card_l.pic = pic
+	var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 30); card_box.add_child(h); var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(270, 270); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; h.add_child(pic); card_l.pic = pic; card_l.pod = podium(Vector2i(400, 400), true)
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 8); h.add_child(v)
 	for q in [["top", 24, body], ["name", 50, fancy], ["el", 24, body], ["size", 21, body], ["about", 21, body], ["use", 19, body]]: var l := Label.new(); _lab(l, q[1], q[2]); l.autowrap_mode = TextServer.AUTOWRAP_WORD; v.add_child(l); card_l[q[0]] = l
 
 func show_card(kind: String, fresh: bool) -> void:
-	var f: Dictionary = Elements.FOES[kind]; var el := Elements.of(kind); card_l.pic.texture = portraits[kind]; card_l.top.text = "Well caught!" if fresh else "Another one! The first grows from it."; card_l.name.text = f.title; card_l.name.add_theme_color_override("font_color", Elements.COL[el].lightened(0.35))
+	var f: Dictionary = Elements.FOES[kind]; var el := Elements.of(kind); on_podium(card_l.pod, kind, 0, "idle"); card_l.pic.texture = card_l.pod.v.get_texture(); card_l.top.text = "Well caught!" if fresh else "Another one! The first grows from it."; card_l.name.text = f.title; card_l.name.add_theme_color_override("font_color", Elements.COL[el].lightened(0.35))
 	card_l.el.text = "Element: %s" % el.capitalize(); card_l.size.text = f.size; card_l.about.text = f.about; card_l.use.text = "Hold the Pouch button and tap the bottom portrait to throw it." if game.touch_ui else "Hold Q and press F to throw it from the pouch."
 	card_box.visible = true; card_box.pivot_offset = Vector2(400, 180); card_box.scale = Vector2.ONE * 0.6; create_tween().tween_property(card_box, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-func hide_card() -> void: card_box.visible = false
-func flash_white() -> void: white.color.a = 1.0; create_tween().tween_property(white, "color:a", 0.0, 0.7)
+func hide_card() -> void: card_box.visible = false; off_podium(card_l.pod)
+func flash_white() -> void: white.color = Color.WHITE; create_tween().tween_property(white, "color:a", 0.0, 0.7)
 
 ## Face-off: Fenna on one side of a slanted split, the boss on the other, both drawn live from the glade.
-func versus(b: Bramblemaw) -> void:
+func versus(b: Node3D) -> void:
 	for c in duel.get_children(): c.queue_free()
 	duel_v.clear(); duel.visible = true; play.visible = false; var W := root.size; get_viewport().disable_3d = true
-	var pl := game.player; var pf := pl.forward(); var bd := b.basis_to(); var views := [[pl.global_position + pf * 1.9 + Vector3.UP * 1.25 + Vector3(-pf.z, 0, pf.x) * 0.5, pl.global_position + Vector3.UP * 1.32, 38.0], [b.global_position + bd * Vector3(1.8, 1.0, 11.0), b.global_position + Vector3.UP * 3.0, 52.0]]
+	var pl := game.player; var pf := pl.forward(); var views := [[pl.global_position + pf * 1.9 + Vector3.UP * 1.25 + Vector3(-pf.z, 0, pf.x) * 0.5, pl.global_position + Vector3.UP * 1.32, 38.0], b.view()]
 	for i in 2:
 		var v := SubViewport.new(); v.size = Vector2i(int(W.x * 0.62), int(W.y)); v.world_3d = game.get_viewport().world_3d; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(v); duel_v.append(v); var c := Camera3D.new(); c.fov = views[i][2]; v.add_child(c); c.look_at_from_position(views[i][0], views[i][1]); c.make_current()
 		create_tween().tween_property(c, "position", c.position.lerp(views[i][1], 0.16), 3.6)
 		var w := W.x * 0.62; var sl := W.x * 0.12; var pts := PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w - sl * 2, W.y), Vector2(0, W.y)]) if i == 0 else PackedVector2Array([Vector2(sl * 2, 0), Vector2(w, 0), Vector2(w, W.y), Vector2(0, W.y)])
 		var g := Polygon2D.new(); g.polygon = pts; g.uv = pts; g.texture = v.get_texture(); duel.add_child(g); var home := 0.0 if i == 0 else W.x - w; g.position.x = -w if i == 0 else W.x; create_tween().tween_property(g, "position:x", home, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	var ln := Line2D.new(); ln.points = PackedVector2Array([Vector2(W.x * 0.62, -10), Vector2(W.x * 0.38, W.y + 10)]); ln.width = 12; ln.default_color = Color(1, 0.9, 0.55); duel.add_child(ln); ln.modulate.a = 0; var t := create_tween(); t.tween_interval(0.3); t.tween_property(ln, "modulate:a", 1.0, 0.1)
-	for q in [["Fenna", Vector2(50, W.y - 150), HORIZONTAL_ALIGNMENT_LEFT, Color(0.75, 0.95, 1)], ["The Bramblemaw", Vector2(W.x - 750, 40), HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 0.7, 0.75)]]: var l := Label.new(); _lab(l, 76, fancy, q[3]); l.text = q[0]; l.position = q[1]; l.size = Vector2(700, 100); l.horizontal_alignment = q[2]; duel.add_child(l)
+	for q in [["Fenna", Vector2(50, W.y - 150), HORIZONTAL_ALIGNMENT_LEFT, Color(0.75, 0.95, 1)], [b.title, Vector2(W.x - 750, 40), HORIZONTAL_ALIGNMENT_RIGHT, Color(1, 0.7, 0.75)]]: var l := Label.new(); _lab(l, 76, fancy, q[3]); l.text = q[0]; l.position = q[1]; l.size = Vector2(700, 100); l.horizontal_alignment = q[2]; duel.add_child(l)
 
 func end_versus() -> void:
 	get_viewport().disable_3d = false; duel.visible = false; play.visible = true; flash_white()
@@ -180,10 +210,11 @@ func end_versus() -> void:
 func _title() -> void:
 	var a := Label.new(); _lab(a, 118, fancy, Color(1, 0.93, 0.70)); a.text = "Shapebloom"; a.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); a.offset_left = -600; a.offset_right = 600; a.offset_top = 96; a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(a); a.add_theme_color_override("font_outline_color", Color(0.10, 0.22, 0.12, 0.95))
 	var b := Label.new(); _lab(b, 32, body); b.text = "Fenna and the Great Tree"; b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); b.offset_left = -600; b.offset_right = 600; b.offset_top = 244; b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(b)
-	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -170; v.offset_right = 170; v.offset_top = -236; v.offset_bottom = -60; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
+	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -170; v.offset_right = 170; v.offset_top = -270; v.offset_bottom = -36; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
 	var sv := game.has_save()
 	if sv: v.add_child(_btn("Continue", func() -> void: _begin(false)))
 	v.add_child(_btn("New game" if sv else "Play", func() -> void: _begin(true)))
+	v.add_child(_btn("Credits", func() -> void: show_credits(true)))
 	(v.get_child(0) as Button).grab_focus.call_deferred()
 
 func _begin(fresh: bool) -> void:
@@ -198,13 +229,15 @@ func _btn(t: String, f: Callable) -> Button:
 
 func _pause_ui() -> void:
 	var bg := ColorRect.new(); bg.color = Color(0.02, 0.06, 0.08, 0.66); bg.set_anchors_preset(Control.PRESET_FULL_RECT); menu.add_child(bg)
-	var l := Label.new(); _lab(l, 56, fancy); l.text = "Paused"; l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); l.offset_left = -300; l.offset_right = 300; l.offset_top = 48; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(l)
-	var v := VBoxContainer.new(); v.name = "V"; v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); v.offset_left = -170; v.offset_right = 170; v.offset_top = 150; v.add_theme_constant_override("separation", 12); menu.add_child(v)
+	var l := Label.new(); _lab(l, 56, fancy); l.text = "Paused"; l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); l.offset_left = -300; l.offset_right = 300; l.offset_top = 28; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(l)
+	var v := VBoxContainer.new(); v.name = "V"; v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); v.offset_left = -170; v.offset_right = 170; v.offset_top = 120; v.add_theme_constant_override("separation", 8); menu.add_child(v)
 	v.add_child(_btn("Resume", func() -> void: game.pause(false)))
+	v.add_child(_btn("Creatures", func() -> void: show_book(true)))
 	var gb: Button = _btn("Graphics", func() -> void: game.set_quality((game.quality + 1) % 3)); gb.name = "G"; v.add_child(gb)
+	v.add_child(_btn("Credits", func() -> void: show_credits(true)))
 	v.add_child(_btn("Save and quit", func() -> void: game.save(); get_tree().quit()))
-	var t := Label.new(); _lab(t, 21, body); t.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); t.offset_left = -560; t.offset_right = 560; t.offset_top = -270; t.offset_bottom = -40; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(t)
-	t.text = "Left thumb moves, dragging the right side turns the camera.\nHold Jump in the air to glide. Tap a portrait to become that creature.\nHold a portrait to throw it from the pouch, or tap Pouch for the best two. Lock keeps you facing a foe." if game.touch_ui else "Move  WASD / left stick        Camera  mouse / right stick\nJump, hold to glide  Space / A        Dodge  Shift / RB\nAttack  left click / X        Special  right click / B\nCreatures  Z X C, Fenna  F (D-pad)        More creatures  T / Back\nPouch  tap Q / LB for the best two, hold it with a creature key to choose\nLock on  Tab / right stick        Catch a dazed creature  E / Y"
+	var t := Label.new(); _lab(t, 18, body); t.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); t.offset_left = -560; t.offset_right = 560; t.offset_top = -214; t.offset_bottom = -14; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(t)
+	t.text = "Left thumb moves, dragging the right side turns the camera.\nHold Jump in the air to glide. Tap a portrait to become that creature.\nHold a portrait to throw it from the pouch, or tap Pouch for the best two. Lock keeps you facing a foe.\nPower opens at level 3 and Ultimate at level 6. Creatures grow by eating glow, Fenna by finding glimmer motes." if game.touch_ui else "Move  WASD / left stick        Camera  mouse / right stick\nJump, hold to glide  Space / A        Dodge  Shift / RB\nAttack  left click / X        Special  right click / B\nCreatures  Z X C, Fenna  F (D-pad)        More creatures  T / Back\nPouch  tap Q / LB for the best two, hold it with a creature key to choose\nLock on  Tab / right stick        Catch a dazed creature  E / Y\nPower  V / RT        Ultimate  B / LT        Creature book  M"
 
 func _process(dt: float) -> void:
 	pop = maxf(0, pop - dt * 4)
@@ -222,7 +255,7 @@ func banner(a: String, b: String, c: Color) -> void:
 	_tw = create_tween(); _tw.tween_property(ban, "modulate:a", 1.0, 0.25); _tw.tween_interval(4.2); _tw.tween_property(ban, "modulate:a", 0.0, 0.7)
 func mote_pop() -> void: pop = 1
 func show_pause(v: bool) -> void:
-	menu.visible = v
+	menu.visible = v; if not v: show_book(false); cred.visible = false
 	if v: (menu.get_node("V").get_child(0) as Button).grab_focus()
 func underwater(v: bool) -> void: water.visible = v
 func fade(mid: Callable) -> void: var t := create_tween(); t.tween_property(black, "color:a", 1.0, 0.6); t.tween_callback(mid); t.tween_interval(0.3); t.tween_property(black, "color:a", 0.0, 0.7)
@@ -230,3 +263,67 @@ func fade(mid: Callable) -> void: var t := create_tween(); t.tween_property(blac
 func _safe_area() -> void:
 	var w := DisplayServer.window_get_size(); var a := DisplayServer.get_display_safe_area(); if w.x <= 0 or a.size.x <= 0: return
 	var k := get_viewport().get_visible_rect().size.x / w.x; inset = Vector2(clampf(a.position.x * k, 0, 90), clampf((w.x - a.end.x) * k, 0, 90))
+
+## "Has become": a panel that slides in with the new shape turning in a column of light. Play goes on behind it.
+func _evo_ui() -> void:
+	var st := StyleBoxFlat.new(); st.bg_color = Color(0.05, 0.10, 0.16, 0.82); st.set_corner_radius_all(22); st.set_border_width_all(3); st.border_color = Color(0.95, 0.78, 0.40); st.set_content_margin_all(14)
+	evo.add_theme_stylebox_override("panel", st); evo.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT); evo.offset_left = 30; evo.offset_right = 290; evo.offset_top = -130; evo.offset_bottom = 190; evo.visible = false; evo.mouse_filter = Control.MOUSE_FILTER_IGNORE; play.add_child(evo)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 2); evo.add_child(v); evo_l.st = st; evo_l.pod = podium(Vector2i(360, 360), true)
+	var a := Label.new(); _lab(a, 18, body); v.add_child(a); evo_l.from = a; var pic := TextureRect.new(); pic.custom_minimum_size = Vector2(232, 210); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; pic.texture = evo_l.pod.v.get_texture(); v.add_child(pic)
+	var b := Label.new(); _lab(b, 30, fancy); v.add_child(b); evo_l.to = b; for l in [a, b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+func evolved(id: String, st: int) -> void:
+	evo_l.from.text = "%s has become" % Elements.rank(id, st - 1); evo_l.to.text = Elements.rank(id, st); evo_l.to.add_theme_color_override("font_color", Elements.color(id).lightened(0.4)); evo_l.st.border_color = Elements.color(id)
+	on_podium(evo_l.pod, id, st, "idle"); if evo_l.pod.m.has_clip("roar"): evo_l.pod.m.once("roar", 1.2)
+	evo.visible = true; evo.modulate.a = 0; if evo_l.has("tw") and evo_l.tw: evo_l.tw.kill()
+	evo_l.tw = create_tween(); evo_l.tw.tween_property(evo, "modulate:a", 1.0, 0.3); evo_l.tw.tween_interval(4.0); evo_l.tw.tween_property(evo, "modulate:a", 0.0, 0.5); evo_l.tw.tween_callback(func() -> void: evo.visible = false; off_podium(evo_l.pod))
+
+func _sheet(into: Control, t: String) -> void:
+	var bg := ColorRect.new(); bg.color = Color(0.03, 0.08, 0.11, 0.97); bg.set_anchors_preset(Control.PRESET_FULL_RECT); into.add_child(bg); into.visible = false
+	var l := Label.new(); _lab(l, 44, fancy, Color(1, 0.93, 0.7)); l.text = t; l.position = Vector2(60, 22); into.add_child(l)
+
+## The creature book: every form, how far it has grown and its four moves.
+func _book_ui() -> void:
+	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 4; g.position = Vector2(56, 100); g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); book.add_child(g)
+	for id: String in ["fenna"] + Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2]:
+		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(122, 122); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 100); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
+	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 396; book.add_child(back)
+	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -640; pic.offset_right = -280; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
+	for q in [["name", 42, fancy, -330, 60, 300], ["lv", 23, body, -330, 170, 300], ["grow", 18, body, -330, 236, 300], ["moves", 21, body, -640, 396, 610]]:
+		var l := Label.new(); _lab(l, q[1], q[2]); l.set_anchors_preset(Control.PRESET_TOP_RIGHT); l.offset_left = q[3]; l.offset_right = q[3] + q[5]; l.offset_top = q[4]; l.autowrap_mode = TextServer.AUTOWRAP_WORD; book.add_child(l); book_l[q[0]] = l
+	var bar := ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.set_anchors_preset(Control.PRESET_TOP_RIGHT); bar.offset_left = -330; bar.offset_right = -50; bar.offset_top = 212; bar.offset_bottom = 226; book.add_child(bar); book_l.bar = bar
+	for q in [["fill", Color(0.6, 0.9, 1.0)], ["background", Color(0.02, 0.05, 0.08)]]: var st := StyleBoxFlat.new(); st.bg_color = q[1]; st.set_corner_radius_all(7); bar.add_theme_stylebox_override(q[0], st)
+func show_book(v: bool) -> void:
+	if book.visible == v: return
+	book.visible = v
+	if v:
+		for id: String in book_btn: (book_btn[id] as Button).disabled = id not in game.unlocked and id != "fenna"; (book_btn[id] as Button).add_theme_color_override("icon_disabled_color", Color(0.03, 0.07, 0.1))
+		(book_btn[game.player.form] as Button).grab_focus(); _book_pick(game.player.form)
+	else: off_podium(book_l.pod); if menu.visible: (menu.get_node("V").get_child(1) as Button).grab_focus()
+func _book_pick(id: String) -> void:
+	if not book.visible or (id == book_id and book_l.pod.m): return
+	book_id = id; var known: bool = id == "fenna" or id in game.unlocked; var st := game.stage(id); on_podium(book_l.pod, id, st); (book_l.pic as TextureRect).modulate = Color.WHITE if known else Color(0.02, 0.05, 0.08)
+	if not known: book_l.name.text = "?"; book_l.lv.text = "Still out there"; book_l.grow.text = "Beat the boss that holds this shape." if Forms.S[id].get("boss", false) else "Free it from its bramble cage."; book_l.moves.text = ""; book_l.bar.value = 0; return
+	var s: Dictionary = Forms.S[id]; var lv := game.level(id); book_l.name.text = Elements.rank(id, st); book_l.name.add_theme_color_override("font_color", Color(s.color).lightened(0.35)); book_l.lv.text = "Level %d   %s" % [lv, Elements.of(id).capitalize()]; book_l.bar.value = progress(id)
+	var steps: Array = Elements.MOTES if id == "fenna" else Elements.LEVELS; var n: int = game.got.size() if id == "fenna" else int(game.grow.get(id, 0)); var what := "glimmer motes" if id == "fenna" else "glow"
+	book_l.grow.text = ("%d more %s to level %d" % [steps[lv - 1] - n, what, lv + 1] if lv <= steps.size() else "Fully grown") + ("\nNext shape: %s" % Elements.rank(id, st + 1) if st < 3 and id != "fenna" else "")
+	var pw: Array = Forms.POWER[id]; book_l.moves.text = "Attack      %s\nSpecial     %s\nPower       %s%s\nUltimate   %s%s\n%s" % [s.atk, s.spc if s.spc != "-" else "Glide and climb" if id == "fenna" else "Climbs cliffs", pw[0], "" if lv >= 3 else "   (level 3)", pw[1], "" if lv >= 6 else "   (level 6)", s.hint]
+
+func _credits_ui() -> void:
+	_sheet(cred, "Credits"); var l := Label.new(); _lab(l, 18, body); l.position = Vector2(60, 92); l.text = CREDITS; cred.add_child(l)
+	var back := _btn("Back", func() -> void: show_credits(false)); back.name = "Back"; back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -80; back.offset_bottom = -18; back.offset_right = 396; cred.add_child(back)
+func show_credits(v: bool) -> void:
+	cred.visible = v; if v: (cred.get_node("Back") as Button).grab_focus()
+	elif menu.visible: (menu.get_node("V").get_child(0) as Button).grab_focus()
+	elif title.visible: for c in title.get_children(): if c is VBoxContainer: (c.get_child(0) as Button).grab_focus()
+const CREDITS := """Shapebloom is an original fan-made game. Characters, creatures, story and models are our own.
+
+Music, cut into loops and levelled:
+"Heroes Theme", "Mystical Theme" and "Heroic Minority" by Alexandr Zhelanov, CC-BY 3.0
+"Battle in the winter" by Johan Brodd, CC-BY 3.0
+"Danza del bosque" by xXUnderTowerXx, CC-BY-SA 3.0
+All first published on opengameart.org.  Licences: creativecommons.org/licenses/by/3.0 and /by-sa/3.0
+
+Ground, bark, rock and prop scans: Poly Haven, CC0
+Sound effects: made for this game, and CC0 sounds from the fastmotion sfx pack
+Fonts: Fredoka and Berkshire Swash, SIL Open Font License
+Engine: Godot, MIT licence"""

@@ -4,9 +4,10 @@ extends Node3D
 
 const SOLID := 1
 const BLOCK := 8  # invisible walls that stop bodies but not the camera
-const WILD := [["boulderling", 8, -19], ["boulderling", 6, -43], ["cinderling", 24, 25], ["cinderling", -44, 14], ["rimeling", -20, 4], ["rimeling", -14, -41]]  # elemental foes
+const WILD := [["boulderling", 8, -19], ["boulderling", 6, -43], ["cinderling", 24, 25], ["cinderling", -44, 14], ["rimeling", -20, 4], ["rimeling", -14, -41], ["thornguard", 20, -11], ["thornguard", 36, -42], ["thornguard", -38, 38]]  # elemental foes
 const BUGS := [[4, 38], [-6, 14], [3, 1], [17, -13], [-22, -2], [-45, 10], [-12, -41], [12, -44], [-35, -48], [22, 22]]  # where glow gathers
 const BOSS := [12, 15]
+const GOLEM := [-46, 43]
 const WINDS := [[16, -25, 13.0], [25, 1, 11.0], [-16, 8, 10.0]]  # x, z, height of the rising wind
 const HOLD := {"clingtail": [22, -2], "galecrest": [24, -46], "magmaback": [-19, -38], "lumisprite": [-46, 22]}  # cages added after the first layout
 const GLOOM := [-54, -49, 7.0]
