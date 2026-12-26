@@ -326,7 +326,7 @@ Music, cut into loops and levelled:
 "Heroes Theme", "Mystical Theme", "Heroic Minority" and "Steeps of Destiny" by Alexandr Zhelanov, CC-BY 3.0
 "Mystical Caverns" by MichaelTheCrow, CC-BY 3.0
 "Battle in the winter" by Johan Brodd, CC-BY 3.0
-"Danza del bosque" by xXUnderTowerXx, CC-BY-SA 3.0
+"Danza del bosque" by xXUnderTowerXx and "Ruinous Laments" by Eliot Corley, CC-BY-SA 3.0
 All first published on opengameart.org.  Licences: creativecommons.org/licenses/by/3.0 and /by-sa/3.0
 
 Ground, bark, rock and prop scans: Poly Haven, CC0

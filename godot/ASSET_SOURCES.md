@@ -14,6 +14,7 @@ Nothing here comes from Rare, Microsoft or any released or unreleased Kameo buil
 | `assets/textures/free/canyon_ground.png` | [Mud Cracked Dry 03](https://polyhaven.com/a/mud_cracked_dry_03), Poly Haven | Dario Barresi, Dimitrios Savva | CC0 |
 | `assets/textures/free/canyon_path.png` | [Worn Rock Natural 01](https://polyhaven.com/a/worn_rock_natural_01), Poly Haven | Rob Tuytel, Dimitrios Savva | CC0 |
 | `assets/textures/free/cave_rock.png` | [Dry Riverbed Rock](https://polyhaven.com/a/dry_riverbed_rock), Poly Haven | Amal Kumar | CC0 |
+| `assets/textures/free/ruin_floor.png` | [Monastery Stone Floor](https://polyhaven.com/a/monastery_stone_floor), Poly Haven | Amal Kumar | CC0 |
 | `assets/fonts/fredoka-*.woff2` | Fredoka, from the `@fontsource/fredoka` npm package | The Fredoka Project Authors | SIL OFL 1.1 (`fredoka-OFL.txt`) |
 | `assets/fonts/berkshire-swash-*.woff2` | Berkshire Swash, from the `@fontsource/berkshire-swash` npm package | Astigmatic | SIL OFL 1.1 (`berkshire-swash-OFL.txt`) |
 
@@ -24,21 +25,22 @@ Nothing here comes from Rare, Microsoft or any released or unreleased Kameo buil
 | `assets/audio/music_canyon.ogg` | "Steeps of Destiny", first published on opengameart.org | Alexandr Zhelanov | CC-BY 3.0 |
 | `assets/audio/music_deep.ogg` | "Mystical Caverns", first published on opengameart.org | MichaelTheCrow | CC-BY 3.0 |
 | `assets/audio/music_glade.ogg` | "Danza del bosque", first published on opengameart.org | xXUnderTowerXx | [CC-BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| `assets/audio/music_ruins.ogg` | "Ruinous Laments", first published on opengameart.org | Eliot Corley | CC-BY-SA 3.0 |
 | `assets/audio/` quake, blast, whirl, gather, ultra, shimmer, heal, levelup, victory, summon, swing, swing2, clang, thud, crystal, beam (`.ogg`) | the CC0 sounds in the `@fastmotion/sfx` 0.7.0 npm package | see that package | CC0 |
 
-The seven tunes were taken from Ubuntu's `edgar-data` package (the free game "The Legend of Edgar"), whose `copyright` file
+The eight tunes were taken from Ubuntu's `edgar-data` package (the free game "The Legend of Edgar"), whose `copyright` file
 gives the authors and licences above. `tools/audio.py` cut them into loops and set their loudness; those are our only
-changes. CC-BY and CC-BY-SA ask for credit, which the game gives on its Credits screen. The changed "Danza del bosque" loop is shared under CC-BY-SA 3.0 too.
+changes. CC-BY and CC-BY-SA ask for credit, which the game gives on its Credits screen. The changed "Danza del bosque" and "Ruinous Laments" loops are shared under CC-BY-SA 3.0 too.
 
-The nine photo textures are repainted by `tools/free_textures.py`: their cracks and grain are kept, their colours are
+The ten photo textures are repainted by `tools/free_textures.py`: their cracks and grain are kept, their colours are
 replaced with the game's palette.
 
 ## Made for this project (original reconstruction)
 | Files | Made by |
 |---|---|
 | `assets/models/*.glb` and their `_a`, `_n`, `_m` textures | `tools/sculpt/build.py` (sculpted, rigged, animated and texture-baked by script) |
-| `assets/props/*.glb` | `tools/sculpt/props.py` |
-| `assets/world/*` | `tools/worldgen.py` (glade), `tools/canyongen.py` (canyon and cave) |
+| `assets/props/*.glb` | `tools/sculpt/props.py`, `tools/sculpt/ruins_props.py` |
+| `assets/world/*` | `tools/worldgen.py` (glade), `tools/canyongen.py` (canyon and cave), `tools/ruinsgen.py` (ruins) |
 | other `assets/textures/*.png` | `tools/textures.py` |
 | `assets/audio/*.wav` | this project's own C++ synthesiser (`src/audio/synth.cpp`) |
 | `assets/icon_192.png` | a render of the game's own Fenna portrait |

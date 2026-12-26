@@ -1,6 +1,6 @@
 # Shapebloom, Godot version
 
-Two regions, Whisperwood Glade and Sunfall Canyon with its cave, in Godot 4.8 for Windows and Android. The C++ game in the repository root
+Three regions, Whisperwood Glade, Sunfall Canyon with its cave, and Moonfall Ruins at night, in Godot 4.8 for Windows and Android. The C++ game in the repository root
 is unchanged and still has the whole campaign.
 
 ```
@@ -10,6 +10,8 @@ godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/route
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/mechanics.gd -- [boss pouch ...]   # each mechanic, all if none named
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/canyon.gd -- [gate burrow karst ...]  # the same for the canyon and cave
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/canyon_route.gd  # walks the canyon and cave from gate to Heartstone
+godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/ruins.gd -- [gate roots rods dusk ...]  # the ruins
+godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/ruins_route.gd  # walks the ruins from gate to Heartstone
 godot --path godot --fixed-fps 60 -s tests/play_shots.gd -- outdir [names]              # in-game screenshots
 godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim|pouch|catch|evolve|cling|fly|bomb|boss|giants|powers|golem|guard  # frames for a gameplay clip
 godot --path godot -s tests/viewer.gd -- out.png fenna:idle:0:20 stonehorn              # character viewer
@@ -19,7 +21,7 @@ godot --headless --path godot --export-debug Android          # to build/android
 
 Models are scripts. `python3 tools/sculpt/build.py fenna` (needs the `bpy`, `scikit-image`, `scipy` and `pillow` packages)
 builds a signed-distance clay sculpt, reduces it to a game mesh, and bakes colour, normal and gloss textures from the
-sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py` and `tools/canyongen.py` for the land.
+sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py`, `tools/canyongen.py` and `tools/ruinsgen.py` for the land.
 
 Balance lives in `scripts/elements.gd` (levels, shapes, shells) and `scripts/forms.gd` (movement, move names); what each power
 does is in `scripts/powers.gd`. `tools/audio.py` prepares the music and the free sound effects.

@@ -260,7 +260,10 @@ def bake(model, ob, prims, stage, kinds, size, path, scale):
         im = np.zeros((size, size, 3), np.uint8)
         im[mask] = np.clip(v * 255 + 0.5, 0, 255).astype(np.uint8)
         im = im[idx[0], idx[1]]
-        Image.fromarray(im).save("%s_%d_%s.png" % (path, stage, tag))
+        out = Image.fromarray(im)
+        if (tag == "m" or stage) and out.width > 1024:  # gloss maps and the small grown-on parts do not need more
+            out = out.resize((1024, 1024), Image.LANCZOS)
+        out.save("%s_%d_%s.png" % (path, stage, tag))
     print("  baked stage %d: %d px, %.0f%% used, %.2f mm per texel" % (stage, size, mask.mean() * 100, mpt * 1000))
 
 

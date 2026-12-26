@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -33,7 +33,38 @@ func _initialize() -> void:
 	if a[1] in ["canyon", "dust", "dig", "plates", "frost", "floe", "karst", "roll"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("canyon"); g.world.quality(1); g.flags.merge({"hint_stakestrue": true, "hint_sungatefalse": true, "hint_sungatetrue": true, "hint_vent0true": true, "hint_karst_seenfalse": true})
 		for id: String in ["burrowfang", "frostmaw", "magmaback", "clingtail"]: g.rescue(id, true)
+	if a[1] in ["night", "grow", "spark", "still", "volt", "dusk", "shade"]:
+		p.global_position = Vector3(0, 3, 54); g.move_to("ruins"); g.world.quality(1); g.flags.merge({"still_hint": true, "volt_hint": true, "dusk_hint": true}); g.hud.msg_t = 0
+		for id: String in ["thornroot", "stormtail", "magmaback", "galecrest"]: g.rescue(id, true)
+		if a[1] not in ["night", "grow"]:
+			for e: Node in g.enemies: e.queue_free()
+			g.enemies.clear()
+	var at := func(e: Node3D) -> float: return atan2(-(e.global_position.x - p.global_position.x), -(e.global_position.z - p.global_position.z))
 	match a[1]:
+		"night": await put(0.4, 50, 0.0); g.cam_pitch = -0.06; await rec(2.2, way(0.0)); await rec(1.4, way(-0.06, {"jump": true, "hold": true}))
+		"grow": await put(0.4, 18.6, 0.0); g.page = 4; await rec(0.4); p.set_form("thornroot"); await rec(1.0); await rec(2.9, {"special": true}); await rec(1.9, way(0.0))
+		"spark":
+			await put(3.6, 8.2, 0.05); g.page = 4; g.cam_pitch = -0.1; await rec(0.3); p.set_form("stormtail"); await rec(0.8)
+			for i: int in [2, 0, 1]: var rq: Vector3 = g.world.rods[i].p - p.global_position; p.yaw = atan2(-rq.x, -rq.z); g.cam_yaw = p.yaw; p.energy = 1; await rec(0.8, {"special": true})
+			g.cam_yaw = 0.35; await rec(1.4)
+		"still":
+			await put(0, 40, 0.0); var st: Thornling = foe.call("stillstone", 0.6, 32.0); st.state = "chase"; await rec(1.0)
+			for i in 2: g.cam_yaw = PI; await rec(0.85); g.cam_yaw = 0.0; await rec(0.85)
+			p.set_form("stonehorn"); await rec(0.7); for i in 3: if is_instance_valid(st): p.yaw = at.call(st); await rec(0.6, {"attack": true})
+		"volt":
+			await put(0, 40, 0.0, "stormtail"); grown.call("stormtail"); g.grow.stormtail = 14; p.remodel(); var vs: Array[Foe] = []; for q in [[-1.8, 34.0], [1.8, 33.4], [0.2, 32.0]]: vs.append(foe.call("voltick", q[0], q[1], 40))
+			await rec(0.7); await rec(1.0, {"power": true}); p.energy = 1; p.ult_t = 0; await rec(2.6, {"ultra": true})
+		"dusk":
+			g.world.storm_open(true); g.flags.storm = true; await put(0, -36.6, 0.0); g.cam_pitch = -0.08; g.dusk.wake(); await rec(3.7); await rec(1.2); p.set_form("emberclaw"); g.throw("magmaback"); var rz := g.world as RuinsWorld
+			for i in 2:
+				var bq: Vector3 = rz.braziers[i].p; p.global_position = rz.ground(bq.x * 0.62, bq.z + 1.2) + Vector3.UP * 0.2; p.reset_physics_interpolation(); var bv := bq - p.global_position; p.yaw = atan2(-bv.x, -bv.z); g.cam_yaw = p.yaw * 0.6; p.energy = 1; await rec(1.1, {"special_hold": true})
+			for i in 30:
+				if not g.dusk.shade: break
+				await rec(0.2)
+			p.set_form("stonehorn"); for i in 14: var dv := g.dusk.global_position - p.global_position; dv.y = 0; p.yaw = at.call(g.dusk); g.cam_yaw = p.yaw; await rec(0.3, {"move": dv.normalized() if dv.length() > 3.2 else Vector3.ZERO, "attack": i % 2 == 0 and dv.length() < 5.0})
+		"shade":
+			grown.call("duskwarden"); g.grow.duskwarden = 14; g.page = 4; await put(0, 41, 0.0, "duskwarden"); for q in [["thornling", -1.5, 33.5], ["thornling", 1.4, 33.0], ["stillstone", 0.0, 31.5]]: foe.call(q[0], q[1], q[2], 60)
+			await rec(0.5); await rec(0.7, {"special": true}); await rec(0.5, {"attack": true}); p.energy = 1; p.pow_t = 0; await rec(0.9, {"power": true}); p.energy = 1; p.ult_t = 0; await rec(2.6, {"ultra": true})
 		"canyon": await put(0.5, 52, 0.05); g.cam_pitch = -0.1; await rec(1.6, way(0.05)); await rec(1.3, way(0.12, {"jump": true, "hold": true})); await rec(0.8, way(0.0))
 		"dust":
 			for e: Node in g.enemies: e.queue_free()

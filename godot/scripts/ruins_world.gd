@@ -38,7 +38,7 @@ func terrain_mat() -> ShaderMaterial:
 func _light() -> void:
 	super(); Fx.earth = Color(0.40, 0.45, 0.56); sun.rotation_degrees = Vector3(-34, 214, 0); sun.light_color = MOON; sun.light_energy = 1.45
 	var sm: ShaderMaterial = env.sky.sky_material; sm.set_shader_parameter("top", Color(0.015, 0.035, 0.115)); sm.set_shader_parameter("mid", Color(0.06, 0.12, 0.29)); sm.set_shader_parameter("low", Color(0.17, 0.27, 0.45)); sm.set_shader_parameter("night", 1.0)
-	env.ambient_light_color = Color(0.34, 0.46, 0.80); env.ambient_light_energy = 0.95; env.tonemap_exposure = 1.12
+	env.ambient_light_color = Color(0.34, 0.46, 0.80); env.ambient_light_energy = 0.95; env.tonemap_exposure = 1.28
 	env.fog_light_color = Color(0.12, 0.20, 0.38); env.fog_depth_begin = 12; env.fog_depth_end = 210; env.fog_density = 0.86; env.fog_sun_scatter = 0.10
 	env.volumetric_fog_albedo = Color(0.55, 0.70, 1.0); env.volumetric_fog_density = 0.010; env.glow_intensity = 0.85; env.adjustment_saturation = 1.05; env.adjustment_contrast = 1.08
 
