@@ -47,7 +47,7 @@ class Prop:
         self.name, self.prims, self.cards = name, [], []
         self.rng = random.Random(seed)
         self.seed = seed
-        self.crisp = []
+        self.crisp, self.panes = [], []
 
     def ell(self, c, r, m, k=0.1):
         self.prims.append(Prim("ell", m, (r,), c, 0, k))
@@ -70,6 +70,10 @@ class Prop:
 
     def card(self, p, n, size, shade):
         self.cards.append((Vector(p), Vector(n), size, shade))
+
+    def pane(self, c, n, w, h):
+        """A lit window: half sizes w and h, facing n."""
+        self.panes.append((Vector(c), Vector(n), w, h))
 
     def build(self, tris, disp=0.0, freq=1.5, res=110, ridged=0.0, moss=0.0, facet=0.0, stretch=(1, 1, 1)):
         verts, faces, cols, nrms = [], [], [], []
@@ -185,6 +189,21 @@ class Prop:
                 mi.append(li)
                 smooth.append(True)
                 uvs.append([(0, 0), (1, 0), (1, 1), (0, 1)])
+        if self.panes:
+            pi = len(mats)
+            mats.append("window")
+            for c, nn, w, h in self.panes:
+                nn = nn.normalized()
+                x = Vector((0, 1, 0)).cross(nn).normalized()
+                k = len(verts)
+                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    verts.append(tuple(c + x * a * w + Vector((0, 1, 0)) * b * h))
+                    cols.append((1.0, 1.0, 1.0, 1.0))
+                    nrms.append(tuple(nn))
+                faces.append((k, k + 1, k + 2, k + 3))
+                mi.append(pi)
+                smooth.append(False)
+                uvs.append([(0, 1), (1, 1), (1, 0), (0, 0)])
         # props are authored in Godot space (+Y up); convert to Blender's Z-up for the exporter
         cv = lambda p: (p[0], -p[2], p[1])
         me = bpy.data.meshes.new(self.name)

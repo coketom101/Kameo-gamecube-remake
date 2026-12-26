@@ -289,7 +289,7 @@ func _sheet(into: Control, t: String) -> void:
 ## The creature book: every form, how far it has grown and its four moves.
 func _book_ui() -> void:
 	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 5; g.position = Vector2(56, 100); g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); book.add_child(g)
-	for id: String in ["fenna"] + Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2] + Forms.PAGES[3]:
+	for id: String in Forms.S:
 		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(106, 106); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 86); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
 	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 396; book.add_child(back)
 	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -650; pic.offset_right = -290; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic

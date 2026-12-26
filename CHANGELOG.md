@@ -8,7 +8,7 @@ The third region, and the first at night. The reference video shows ruins and ni
 - **New puzzles:** roots that lift a barred gate, three storm rods that must hold their charge together, and braziers to light. Companions do these jobs too.
 - **Boss, the Duskwarden:** a shade that blows pass through. Three burning braziers pull it into the light for a while; then it blows them out.
 - **"Moonfall Ruins" on the title screen** starts there directly, in a save of its own.
-- **Fixed:** a bolt aimed at a cage could swerve to a creature close by.
+- **Fixed:** a bolt aimed at a cage could swerve to a creature close by. The creature book now has pages for the three ruins forms (missing from the first upload of this build).
 
 ## Godot preview 4 (2026-12-26): Sunfall Canyon and the Glowdeep
 The second region. The reference video shows canyons and caves; the place, its creatures and its puzzles are an original reconstruction.

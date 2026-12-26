@@ -74,6 +74,10 @@ func moves() -> void:
 	await clear(); await put(0, 38, "duskwarden"); face(Vector3(0, 0, 20)); var z := p.global_position.z; p.energy = 1; await press({"special": true}); await tick(40); ok(p.global_position.z < z - 3.0, "Shade Step carries it %.1f m" % (z - p.global_position.z))
 	await clear(); await put(0, 38, "stormtail"); face(Vector3(0, 0, 20)); z = p.global_position.z; p.energy = 1; await press({"special": true}); await tick(40); ok(p.global_position.z < z - 3.0, "away from rods Spark Dash is a rush of %.1f m" % (z - p.global_position.z))
 
+func book() -> void:
+	for id: String in Forms.S: ok(g.hud.book_btn.has(id) and g.hud.portraits.has(id), "the creature book has a page for %s" % id)
+	await put(0, 38, "thornroot"); g.pause(true); g.hud.show_book(true); await tick(3); ok(g.hud.book.visible and g.hud.book_id == "thornroot" and "Grow" in g.hud.book_l.moves.text, "opened as Thornroot it shows Thornroot"); g.hud.show_book(false); g.pause(false)
+
 func saves() -> void:
 	for f in ["won", "won2", "grown", "storm", "dusk"]: g.flags[f] = true
 	await fresh([]); await put(0, -28); p.safe = p.global_position; g.save_path = "user://ruins_test.json"; g.save(); var g2: Game = load("res://main.tscn").instantiate(); g2.save_path = g.save_path; root.add_child(g2); await tick(3); g2.load_game(); await tick(5)
@@ -84,6 +88,6 @@ func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
 	for id in Forms.S: if id not in ["fenna", "duskwarden"]: g.rescue(id, true)
 	if not want.is_empty() and "gate" not in want: g.flags["won"] = true; g.flags["won2"] = true; await fresh([])
-	for n in ["gate", "roots", "rods", "helpers", "foes", "dusk", "moves", "saves"]:
+	for n in ["gate", "roots", "rods", "helpers", "foes", "dusk", "moves", "book", "saves"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"
 	print("RUINS %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)
