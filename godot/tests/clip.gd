@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -30,7 +30,45 @@ func _initialize() -> void:
 	if OS.has_environment("FAST"): g.world.quality(1); root.msaa_3d = Viewport.MSAA_DISABLED
 	var foe := func(kd: String, x: float, z: float, hp := 0) -> Foe: g.spawn_foe(kd, g.world.ground(x, z)); var e: Foe = g.enemies[-1]; e.home = e.position; e.hp = hp if hp > 0 else e.hp; return e
 	var grown := func(id: String) -> void: g.grow[id] = 38; if id not in g.unlocked: g.rescue(id, true)
+	if a[1] in ["canyon", "dust", "dig", "plates", "frost", "floe", "karst", "roll"]:
+		p.global_position = Vector3(0, 3, 54); g.move_to("canyon"); g.world.quality(1); g.flags.merge({"hint_stakestrue": true, "hint_sungatefalse": true, "hint_sungatetrue": true, "hint_vent0true": true, "hint_karst_seenfalse": true})
+		for id: String in ["burrowfang", "frostmaw", "magmaback", "clingtail"]: g.rescue(id, true)
 	match a[1]:
+		"canyon": await put(0.5, 52, 0.05); g.cam_pitch = -0.1; await rec(1.6, way(0.05)); await rec(1.3, way(0.12, {"jump": true, "hold": true})); await rec(0.8, way(0.0))
+		"dust":
+			for e: Node in g.enemies: e.queue_free()
+			g.enemies.clear(); for bg in g.bugs: bg.queue_free()
+			g.bugs.clear(); await put(0, 42, 0.0, "tidefin"); var ds: Thornling = foe.call("dustscale", 0.8, 33.5); ds.hp = 9; ds.state = "chase"
+			for i in 40:
+				if ds.state in ["lunge", "rest"]: break
+				await rec(0.1)
+			await rec(0.6); for i in 3: if is_instance_valid(ds): p.yaw = atan2(-(ds.global_position.x - p.global_position.x), -(ds.global_position.z - p.global_position.z)); await rec(0.5, {"attack": true})
+			await rec(0.5)
+		"dig":
+			await put(1.4, 26.5, 0.0); g.page = 3; await rec(0.4); p.set_form("burrowfang"); await rec(0.9); await rec(0.1, {"special": true}); await rec(1.5, way(0.0)); await rec(0.8); await rec(1.3, way(0.0, {"attack": true}))
+		"plates":
+			g.flags.stakes = true; g.world.fell_stakes(); for e: Node in g.enemies: e.queue_free()
+			g.enemies.clear(); await put(0, 3.5, 0.0); g.page = 1; await rec(0.4); g.throw("magmaback"); g.throw("clingtail")
+			for i in 30:
+				if g.flags.has("sungate"): break
+				await rec(0.2)
+			await rec(2.0); await rec(1.6, way(0.0))
+		"frost":
+			for e: Node in g.enemies: e.queue_free()
+			g.enemies.clear(); await put(-2.2, -44.6, -0.65, "frostmaw"); g.page = 3; await rec(0.4); await rec(2.2, {"special_hold": true}); await rec(0.7)
+		"floe": await put(11.3, -26, -PI / 2, "frostmaw", -0.25); g.page = 3; for i in 14: p.energy = 1; await rec(0.2, way(-PI / 2, {"special_hold": true}))
+		"karst":
+			await put(29.6, -46, -PI / 2); g.karst.wake(); await rec(3.7); p.set_form("stonehorn"); var kb := g.karst; kb.turn = 0
+			for i in 60:  # wait behind the nearest pillar for it to come rolling
+				if kb.state == "stun": break
+				var best := p.global_position; var bd := 1e9
+				for q in (g.world as CanyonWorld).pillars:
+					var s: Vector3 = q.n.position + (q.n.position - kb.global_position).normalized() * 3.4; if q.t <= 0 and s.distance_to(p.global_position) < bd: bd = s.distance_to(p.global_position); best = s
+				var m := best - p.global_position; m.y = 0; await rec(0.1, {"move": m.normalized() if m.length() > 0.7 else Vector3.ZERO})
+			for i in 12: var to := kb.global_position - p.global_position; to.y = 0; p.yaw = atan2(-to.x, -to.z); await rec(0.25, {"move": to.normalized() if to.length() > 3.2 else Vector3.ZERO, "attack": i % 2 == 0 and to.length() < 4.5})
+		"roll":
+			grown.call("karstback"); g.grow.karstback = 8; await put(1, 44, 0.05, "karstback"); g.page = 3; for q in [["thornling", 0, 38], ["thornling", 1.6, 36]]: foe.call(q[0], q[1], q[2], 40)
+			await rec(0.4); await rec(1.3, way(0.05, {"special": true})); await rec(0.4); g.grow.karstback = 38; p.remodel(); p.energy = 1; p.ult_t = 0; await rec(2.4, {"ultra": true})
 		"guard":
 			g.enemies.clear(); await put(-2, 40, 0.0); var tg: Foe = foe.call("thornguard", -2.6, 33.5); await rec(1.3)
 			for i in 6: if is_instance_valid(tg): p.yaw = atan2(-(tg.global_position.x - p.global_position.x), -(tg.global_position.z - p.global_position.z)); await rec(0.45, {"attack": true})

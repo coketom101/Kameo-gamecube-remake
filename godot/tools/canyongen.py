@@ -83,7 +83,7 @@ for _ in range(40000):  # slabs that break up the walls
     x, z = R.uniform(-64, 64), R.uniform(-62, 66); d = min(sm(x, z, C0), sm(x, z, K0))
     if not .3 < d < 5.5 or sm(x, z, slope) < 2.0 or abs(z - DOOR) < 5 or (abs(x) < 7 and 10 < z < 26) or near(x, z, cliffs, 3.9): continue
     g = (sm(x, z, gx), sm(x, z, gz)); l = math.hypot(*g); dx, dz = -g[0] / l, -g[1] / l
-    cliffs.append(("slab", x + dx * .3, z + dz * .3, sm(x + dx * 1.6, z + dz * 1.6) - .6, math.atan2(dx, dz), R.uniform(.7, 1.25)))
+    cliffs.append(("slab", x + dx * .8, z + dz * .8, sm(x + dx * 1.6, z + dz * 1.6) - .6, math.atan2(dx, dz), R.uniform(.7, 1.25)))
 PILLARS = [(-8.6, 54.5, 1.0), (9.4, 47, 1.15), (-9.6, 36, .9), (8.6, 25.5, .8), (23.5, 40.5, 1.0), (39.5, 25, 1.1), (40, 39, .85), (-41, 45, 1.05), (-30, 32.5, .8), (-8.6, 8.4, .9), (8.8, 9.6, 1.0), (33, 3.0, .85)]
 pillars = [("pillar" if i % 3 else "spire", x, z, sm(x, z) - .4, R.uniform(0, 6.28), s) for i, (x, z, s) in enumerate(PILLARS)]
 for _ in range(20000):  # dry brush and aloes in the canyon, mushrooms and stalagmites in the cave
@@ -95,13 +95,14 @@ for _ in range(20000):  # dry brush and aloes in the canyon, mushrooms and stala
 for _ in range(20000):  # stalactites
     if len(hang) >= 90: break
     x, z = R.uniform(-52, 54), R.uniform(-60, DOOR - 5); d = sm(x, z, K0)
-    if d > -1.2 or near(x, z, hang, 2.4): continue
-    hang.append(("stalagmite", x, z, ceil(x, z) + .35, R.uniform(0, 6.28), R.uniform(.7, 1.9)))
+    room = (ceil(x, z) - max(sm(x, z), 0) - 4.8) / 3.0  # the tips stay above the camera
+    if d > -1.2 or near(x, z, hang, 2.4) or room < .45: continue
+    hang.append(("stalagmite", x, z, ceil(x, z) + .35, R.uniform(0, 6.28), min(room, R.uniform(.7, 1.9))))
 for x, z, c, s in [(-3, -17.5, 0, .8), (-18.5, -38, 1, 1.5), (-8, -43, 0, 1.25), (5.5, -36.5, 2, 1.1), (-17, -25.5, 2, 1.1), (3.5, -23.5, 1, .9), (28, -30.5, 0, 1.4), (12, -17.5, 2, 1.0), (26, -17.5, 1, 1.1), (-26, -34.6, 2, .8), (-48.5, -35.5, 1, 1.4), (-38, -24, 0, 1.0),
                    (1.5, -45.5, 1, .8), (12.5, -56.3, 0, .8), (27.5, -36, 2, 1.4), (49.5, -39, 0, 1.6), (47, -53.5, 1, 1.3), (31, -55, 2, 1.1)]:
     glow.append((x, z, sm(x, z) - .25, c, s))
 P = lambda x, z, l=0.: [x, round(sm(x, z) + l, 3), z]
-motes = [P(x, z, .9) for x, z in [(0, 44), (-2, 36), (13, 32), (31, 42), (40, 32), (-16, 41), (-37, 46), (1.5, 24), (1, 9), (-28, -1), (32, 7), (0, -13), (-13, -29), (-3, -38), (22, -26), (-33, -30), (-44, -26), (4, -50.5), (30, -36), (46, -48)]] + [[-35, 9.4, 38], [-27, 10.2, 3], [16.5, -2.0, -22], [8.5, 8.6, 41.5]]
+motes = [P(x, z, .9) for x, z in [(0, 44), (-2, 36), (13, 32), (31, 42), (37, 33), (-16, 41), (-37, 46), (1.5, 24), (1, 9), (-28, -1), (32, 7), (0, -13), (-13, -29), (-3, -38), (22, -26), (-33, -30), (-44, -26), (4, -50.5), (31, -38), (46, -48)]] + [[-35, 9.4, 38], [-27, 10.2, 3], [16.5, -2.0, -22], [8.5, 8.6, 41.5]]
 json.dump(dict(size=N, step=STEP, half=HALF, water=0.0, pool=[20, -25, 22, 22], spawn=P(0, 54), gate=P(0, 59.2), vine=[-999, 0, -999, 0], motes=motes, rocks=rocks, cliffs=cliffs, pillars=pillars, deco=deco, hang=hang, glow=glow), open(OUT + "/canyon.json", "w"))
 # the land beyond: flat desert with mesas standing on it
 fa = np.concatenate([np.linspace(-560, -72, 60), np.linspace(-60, 60, 11), np.linspace(72, 560, 60)]); FX, FZ = np.meshgrid(fa, fa); fr = np.hypot(FX, FZ)
