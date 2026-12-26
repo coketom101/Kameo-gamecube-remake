@@ -1,5 +1,14 @@
 # Next Tasks (build order)
 
+## Godot version, next
+1. Try preview 1 on Thomas's Android phone and a Windows PC; adjust frame rate and touch controls from that.
+2. Port the glade's boss, Thornroot, Galecrest, lock-on, capture and companions.
+3. Re-sculpt the other creatures with `godot/tools/sculpt` (their old scripts run through it; each needs surfaces, painted eyes and a look).
+4. Replace the synthesised sound effects and music with recorded or free (CC0) ones.
+5. Rebuild the hub, then the other regions.
+
+## C++ version
+
 Done in 0.3: settings menu, Great Tree Hollow hub, waygates, Crystal Caverns first chamber, Magmaback, model import pipeline.
 Done in 0.4: all seven P1 items below, and the Prism Golem (item 17).
 Done in 0.5: items 8, 9, 15 and 17b, plus companion orders (Follow, Attack, Hold).

@@ -1,0 +1,21 @@
+# Shapebloom, Godot version
+
+A rebuild of the first region, Whisperwood Glade, in Godot 4.8 for Windows and Android. The C++ game in the repository root
+is unchanged and still has the whole campaign.
+
+```
+godot --path godot                                            # play (--import once first on a fresh clone)
+godot --path godot -- --touch                                 # play with the phone's touch controls on a PC
+godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/route.gd     # plays the whole region, 32 checks
+godot --path godot --fixed-fps 60 -s tests/play_shots.gd -- outdir [names]              # in-game screenshots
+godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim  # frames for a gameplay clip
+godot --path godot -s tests/viewer.gd -- out.png fenna:idle:0:20 stonehorn              # character viewer
+godot --headless --path godot --export-release Windows        # to build/windows
+godot --headless --path godot --export-debug Android          # to build/android, needs an Android SDK and a debug keystore
+```
+
+Models are scripts. `python3 tools/sculpt/build.py fenna` (needs the `bpy`, `scikit-image`, `scipy` and `pillow` packages)
+builds a signed-distance clay sculpt, reduces it to a game mesh, and bakes colour, normal and gloss textures from the
+sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py` for the land.
+
+Asset origins and licences: [ASSET_SOURCES.md](ASSET_SOURCES.md).

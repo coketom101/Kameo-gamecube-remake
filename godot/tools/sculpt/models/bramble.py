@@ -18,9 +18,13 @@ EYE = (1.0, 0.62, 0.10)
 
 def build():
     m = Model("bramble")
-    m.TRIS = 11000
-    m.PAINT = 0.005
+    m.TRIS = 9000
+    m.PAINT = 0.004
+    m.RAGGED = 0.02
+    m.SCALE = 1.0
+    m.dense = lambda p: 1 + 0.5 * (p[:, 2] < -0.15) * (p[:, 1] > 0.45)
     m.SKIN = 0.035
+    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", MAW: "wet", FLESH: "wet", "*": "stone"}
     m.force_clay = True
     m.glows(EYE)
     m.bone("hips", (0, 0.42, 0))

@@ -19,14 +19,25 @@ def fan(m, col, root, d, side, length, width, n=5, thick=0.02):
         L = length * (1 - 0.32 * t * t)
         tip = tuple(root[i] + d[i] * L + side[i] * width * t for i in range(3))
         base = tuple(root[i] + side[i] * width * 0.22 * t for i in range(3))
-        tube(m, col, [base, tuple((base[i] + tip[i]) / 2 for i in range(3)), tip], [thick * 1.5, thick * 1.7, thick * 0.6])
+        tube(m, col, [base, tuple((base[i] + tip[i]) / 2 for i in range(3)), tip], [thick * 1.5, thick * 1.5, thick * 0.6])
+    webs = n * 3
+    for k in range(webs):  # skin between the ribs, thinner and a little shorter
+        t = (k / (webs - 1) - 0.5) * 2
+        L = length * (1 - 0.32 * t * t) * (0.90 + 0.05 * math.cos(k * math.tau / 3))
+        tip = tuple(root[i] + d[i] * L + side[i] * width * t for i in range(3))
+        base = tuple(root[i] + side[i] * width * 0.22 * t for i in range(3))
+        m.limb(col, base, tip, thick * 0.9, thick * 0.55)
 
 
 def build():
     m = Model("tidefin")
-    m.TRIS = 11000
-    m.PAINT = 0.006
+    m.TRIS = 10000
+    m.PAINT = 0.008
+    m.RAGGED = 0.03
+    m.SCALE = 0.9
+    m.dense = lambda p: 1 + 0.8 * (p[:, 2] < -0.40) * (p[:, 1] > 0.6)
     m.SKIN = 0.05
+    m.surf = {DARK: "eye", "*": "wet"}
     m.force_clay = True
     m.bone("hips", (0, 0.40, 0.10))
     m.bone("chest", (0, 0.44, -0.10), "hips")
@@ -59,7 +70,13 @@ def build():
     for i in range(6):  # sail fin
         z = -0.16 + i * 0.085
         h = 0.27 * math.sin(math.pi * (i + 1.2) / 7.4) + 0.05
-        tube(m, FIN, [(0, 0.60 - i * 0.012, z), (0, 0.66 + h * 0.5, z + 0.07), (0, 0.62 + h, z + 0.18)], [0.032, 0.026, 0.008])
+        tube(m, FIN, [(0, 0.60 - i * 0.012, z), (0, 0.66 + h * 0.5, z + 0.07), (0, 0.62 + h, z + 0.18)], [0.030, 0.022, 0.008])
+        for j in range(1, 5):  # webbing to the next ray
+            t, h2 = j / 5, 0.27 * math.sin(math.pi * (i + 2.2) / 7.4) + 0.05
+            if i < 5:
+                hh = (h + (h2 - h) * t) * (0.88 + 0.12 * abs(2 * t - 1))
+                zz, y0 = z + 0.085 * t, 0.60 - (i + t) * 0.012
+                tube(m, FIN, [(0, y0, zz), (0, y0 + 0.06 + hh * 0.5, zz + 0.07), (0, y0 + 0.02 + hh, zz + 0.17)], [0.016, 0.012, 0.007])
     for i, (x, y, z) in enumerate(((0.17, 0.60, -0.02), (0.20, 0.53, 0.14), (0.15, 0.55, 0.28), (0.19, 0.47, 0.36), (0.19, 0.60, -0.16))):
         for sx in (-1, 1):
             m.sphere(SPOT, 0.045 - i * 0.004, T(sx * x, y, z) @ S(1, 0.9, 1.1))
@@ -79,11 +96,7 @@ def build():
         m.sphere(BLUE_D, 0.05, T(sx * 0.088, 0.915, -0.655) @ RZ(sx * 0.25) @ S(0.9, 0.22, 0.4))
         m.force_clay = False
         e = T(sx * 0.108, 0.835, -0.655) @ RY(-sx * 0.6)
-        m.sphere(DARK, 0.05, e @ S(1, 1.15, 0.7))
-        m.sphere((0.10, 0.45, 0.62), 0.036, e @ T(0, -0.008, -0.014) @ S(1, 1.1, 0.62))
-        m.sphere(DARK, 0.024, e @ T(0, 0, -0.028) @ S(1, 1.15, 0.5))
-        m.sphere((1, 1, 1), 0.0125, e @ T(0.012, 0.022, -0.032))
-        m.sphere((1, 1, 1), 0.006, e @ T(-0.014, -0.018, -0.033))
+        m.eye(e, 0.052, 0.060, (0.10, 0.52, 0.72), iris_r=0.88, pupil=(0.60, 0.62), white=(0.85, 0.93, 0.95), depth=0.72)
         for i in range(3):
             m.seg(PALE, (sx * 0.075, 0.745 - i * 0.02, -0.715), (sx * 0.27, 0.765 - i * 0.045, -0.70), 0.0035, 0.001, segs=2)
         m.force_clay = True

@@ -9,7 +9,7 @@ float lin(vec2 uv, mat4 ip) { float d = texture(depth, uv).r; vec4 v = ip * vec4
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; VERTEX.y += sin(TIME * 1.2 + wp.x * 0.6) * 0.025 + cos(TIME + wp.z * 0.7) * 0.025; }
 void fragment() {
 	float e = 0.12; float h = hgt(wp.xz);
-	vec3 n = normalize(vec3(h - hgt(wp.xz + vec2(e, 0.0)), e * 2.4, h - hgt(wp.xz + vec2(0.0, e))));
+	vec3 n = normalize(vec3(h - hgt(wp.xz + vec2(e, 0.0)), e * 3.4, h - hgt(wp.xz + vec2(0.0, e))));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz) * (FRONT_FACING ? 1.0 : -1.0);
 	vec2 uv = SCREEN_UV + n.xz * 0.05;
 	float here = -VERTEX.z;
@@ -25,5 +25,5 @@ void fragment() {
 	if (!FRONT_FACING) { foam = 0.0; c = bg * vec3(0.6, 0.9, 0.95); }
 	ALBEDO = vec3(foam);
 	EMISSION = c * (1.0 - foam) + vec3(0.5, 0.75, 0.75) * glint * 0.4;
-	ROUGHNESS = 0.06; SPECULAR = 0.6; METALLIC = 0.0;
+	ROUGHNESS = 0.10; SPECULAR = 0.5; METALLIC = 0.0;
 }

@@ -23,6 +23,7 @@ var flags := {}
 var enemies: Array[Thornling] = []
 var bolts: Array = []
 var quality := 2
+var touch_ui := false
 var music: AudioStreamPlayer
 var _snd := {}
 var _loop_t := 0.0
@@ -31,7 +32,8 @@ var _hs := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_input_map()
+	touch_ui = OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	_input_map(); get_tree().quit_on_go_back = false
 	world = GladeWorld.new(); add_child(world); world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	player = Player.new(); add_child(player); player.process_mode = Node.PROCESS_MODE_PAUSABLE; player.setup(self); player.position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.safe = player.position; player.said.connect(func(s: String) -> void: hud.say(s))
 	for p in world.d.enemies:
@@ -39,14 +41,15 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.fov = 60; cam.far = 700; cam.near = 0.08; add_child(cam); cam.make_current(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud = Hud.new(); add_child(hud); hud.setup(self)
 	music = AudioStreamPlayer.new(); var ms: AudioStreamOggVorbis = load("res://assets/audio/music_glade.ogg"); ms.loop = true; music.stream = ms; music.volume_db = -11; add_child(music); music.play()
-	cam_pos = player.position + Vector3(0, 3, 6)
+	if touch_ui: quality = 0; Engine.max_fps = 60
+	world.quality(quality); cam_pos = player.position + Vector3(0, 3, 6)
 
 func _input_map() -> void:
 	for a: String in KEYS:
 		if not InputMap.has_action(a): InputMap.add_action(a, 0.25)
 		for k in KEYS[a]: var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a, e)
 		if PAD.has(a): var j := InputEventJoypadButton.new(); j.button_index = PAD[a]; InputMap.action_add_event(a, j)
-	for m in [["attack", MOUSE_BUTTON_LEFT], ["special", MOUSE_BUTTON_RIGHT]]: var b := InputEventMouseButton.new(); b.button_index = m[1]; InputMap.action_add_event(m[0], b)
+	if not touch_ui: for m in [["attack", MOUSE_BUTTON_LEFT], ["special", MOUSE_BUTTON_RIGHT]]: var b := InputEventMouseButton.new(); b.button_index = m[1]; InputMap.action_add_event(m[0], b)
 	for x in [["left", JOY_AXIS_LEFT_X, -1.0], ["right", JOY_AXIS_LEFT_X, 1.0], ["fwd", JOY_AXIS_LEFT_Y, -1.0], ["back", JOY_AXIS_LEFT_Y, 1.0]]: var q := InputEventJoypadMotion.new(); q.axis = x[1]; q.axis_value = x[2]; InputMap.action_add_event(x[0], q)
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -54,17 +57,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		cam_yaw -= e.relative.x * 0.0032; cam_pitch = clampf(cam_pitch - e.relative.y * 0.0026, -1.1, 0.45); mouse_idle = 0
 
 func _notification(w: int) -> void:
+	if w == NOTIFICATION_WM_GO_BACK_REQUEST: if state in ["play", "pause"]: pause(state == "play"); return
+	if w == NOTIFICATION_APPLICATION_PAUSED and state == "play": save(); pause(true); return
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and player and player.bot.is_empty(): pause(true)
 
 func start(fresh: bool) -> void:
 	if not fresh: load_game()
-	state = "play"; if DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	state = "play"; if DisplayServer.get_name() != "headless" and not touch_ui: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	sfx("menuselect"); hud.title_card("Whisperwood Glade")
-	hud.say("Thorn cages are holding the glade's creatures. Break them open with Wisp Bolts (left click)." if fresh else "Welcome back, Fenna.")
+	hud.say("Thorn cages are holding the glade's creatures. Break them open with Wisp Bolts (%s)." % ("the Bolt button" if touch_ui else "left click") + "" if fresh else "Welcome back, Fenna.")
 
 func pause(v: bool) -> void:
 	state = "pause" if v else "play"; get_tree().paused = v; hud.show_pause(v)
-	if DisplayServer.get_name() != "headless": Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if v else Input.MOUSE_MODE_CAPTURED
+	if DisplayServer.get_name() != "headless" and not touch_ui: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if v else Input.MOUSE_MODE_CAPTURED
 
 func _process(dt: float) -> void:
 	_t += dt; _loop_t = maxf(0, _loop_t - dt)
@@ -89,7 +94,8 @@ func change(i: int) -> void:
 func _camera(dt: float) -> void:
 	shake_v = maxf(0, shake_v - dt * 0.9)
 	if state == "title":
-		var a := _t * 0.035 + 0.3; var c := Vector3(1, 3.0, 38); cam.look_at_from_position(c + Vector3(sin(a) * 12, 2.6 + sin(_t * 0.2) * 0.5, cos(a) * 12), c + Vector3(0, 0.6, -6)); return
+		var a := _t * 0.035 + 0.3; var c := Vector3(-3, 2.6, 24); a = sin(_t * 0.07) * 0.35; cam.look_at_from_position(c + Vector3(sin(a) * 15, 1.5 + sin(_t * 0.2) * 0.4, cos(a) * 15), c + Vector3(0, 1.8, -12)); return
+	if touch_ui and hud.touch.look != Vector2.ZERO: cam_yaw -= hud.touch.look.x * 0.0062; cam_pitch = clampf(cam_pitch - hud.touch.look.y * 0.0046, -1.1, 0.45); hud.touch.look = Vector2.ZERO; mouse_idle = 0
 	var js := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if js.length() > 0.18 and state == "play": cam_yaw -= js.x * dt * 2.8; cam_pitch = clampf(cam_pitch - js.y * dt * 1.9, -1.1, 0.45); mouse_idle = 0
 	mouse_idle += dt; var s := player.S()
@@ -104,6 +110,8 @@ func _camera(dt: float) -> void:
 	cam.look_at_from_position(want, cam_pos + dir * -2.0)
 	if shake_v > 0: cam.position += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake_v * 0.5
 	cam.fov = lerpf(cam.fov, 70.0 if player.charge_t > 0 else 60.0, 1 - exp(-6 * dt)); hud.underwater(cam.position.y < -0.02 and absf(cam.position.x - 42) < 23 and absf(cam.position.z - 10) < 25)
+
+func act(n: String) -> String: return "the %s button" % n if touch_ui else "right click"
 
 func shake(v: float) -> void: shake_v = maxf(shake_v, v)
 func hitstop(s: float) -> void:
@@ -166,7 +174,7 @@ func rescue(id: String, quiet := false) -> void:
 	if id in unlocked: return
 	unlocked.append(id)
 	if quiet: return
-	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. Press %s to transform." % [s.hint, {"stonehorn": "Z", "emberclaw": "X", "tidefin": "C"}[id]], s.color); save()
+	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + {"stonehorn": "Z", "emberclaw": "X", "tidefin": "C"}[id]], s.color); save()
 
 func strike(c: Vector3, r: float, n: int, dir: Vector3, kind: String) -> void:
 	for e in enemies:
@@ -207,7 +215,7 @@ var _hint_t := 0.0
 func _hint() -> void:
 	_hint_t -= get_process_delta_time(); if _hint_t > 0: return
 	var p := player.global_position
-	for h in [["ice", world.d.ice, 8.0, "emberclaw", "A wall of ice seals this gap. Flame would melt it.", "Hold right click to breathe flame on the ice."], ["wall", world.d.cracked, 9.0, "stonehorn", "This rock is cracked right through. A heavy charge would break it.", "Right click to charge the cracked rock."], ["dive", [38, 0, 10], 9.0, "tidefin", "The cliff stands right in the pond. There must be a gap below the water.", "Right click to dive, then swim under the arch."]]:
+	for h in [["ice", world.d.ice, 8.0, "emberclaw", "A wall of ice seals this gap. Flame would melt it.", "Hold %s to breathe flame on the ice." % act("Flame")], ["wall", world.d.cracked, 9.0, "stonehorn", "This rock is cracked right through. A heavy charge would break it.", "Use %s on the cracked rock." % act("Charge")], ["dive", [38, 0, 10], 9.0, "tidefin", "The cliff stands right in the pond. There must be a gap below the water.", "Use %s to dive, then swim under the arch." % act("Dive")]]:
 		if flags.has(h[0]) or flags.has("hint_" + h[0] + str(h[3] in unlocked)): continue
 		if Vector2(p.x - h[1][0], p.z - h[1][2]).length() < h[2]: flags["hint_" + h[0] + str(h[3] in unlocked)] = true; hud.say(h[5] if h[3] in unlocked else h[4]); _hint_t = 4; return
 

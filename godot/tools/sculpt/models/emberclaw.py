@@ -17,9 +17,13 @@ DARK = (0.05, 0.03, 0.03)
 
 def build():
     m = Model("emberclaw")
-    m.TRIS = 13000
-    m.PAINT = 0.005
+    m.TRIS = 12000
+    m.PAINT = 0.003
+    m.RAGGED = 0.013
+    m.SCALE = 0.9
+    m.dense = lambda p: 1 + 0.9 * (p[:, 2] < -0.42)
     m.SKIN = 0.035
+    m.surf = {DARK: "eye", "*": "fur"}
     m.force_clay = True
     m.glows(FLAME, FLAME_D)
     m.bone("hips", (0, 0.68, 0.34))
@@ -73,13 +77,10 @@ def build():
         for i, p in enumerate(pts[1:5]):
             m.sphere(CREAM, 0.040 * (1 - i / 7), T(p[0] - sx * 0.006, p[1], p[2] - 0.025) @ RY(-sx * 0.35) @ S(1, 1.4, 0.32))
         m.sphere(FUR_D, 0.052, T(sx * 0.066, 1.118, -0.640) @ RZ(-sx * 0.42) @ S(1.15, 0.28, 0.5))   # brow
-        m.force_clay = False
-        e = T(sx * 0.074, 1.064, -0.636) @ RY(-sx * 0.55)
-        m.sphere(DARK, 0.041, e @ T(0, 0.001, 0.006) @ RZ(-sx * 0.25) @ S(1.12, 0.92, 0.7))
-        m.sphere(EYE, 0.034, e @ S(1.02, 0.96, 0.8))
-        m.sphere(DARK, 0.022, e @ T(-sx * 0.003, 0, -0.015) @ S(0.5, 1.15, 0.8))
-        m.sphere((1, 1, 1), 0.007, e @ T(0.007, 0.012, -0.027))
-        m.force_clay = True
+        e = T(sx * 0.078, 1.066, -0.640) @ RY(-sx * 0.55) @ RZ(-sx * 0.16)
+        m.blend = 0.004
+        m.sphere(DARK, 0.047, e @ T(0, 0.001, 0.006) @ S(1.14, 0.98, 0.66))
+        m.eye(e, 0.045, 0.041, EYE, iris_r=0.86, pupil=(0.50, 0.62), slit=True, white=(0.95, 0.88, 0.62), depth=0.78)
     absolute(m, "jaw")
     m.blend = 0.015
     m.sphere(CREAM, 0.05, T(0, 0.945, -0.655) @ S(0.95, 0.5, 1.35))
@@ -121,9 +122,8 @@ def build():
     def lick(p, h, r, lean=(0, 0), stage=0, bone="tail3"):
         absolute(m, bone, stage)
         q = bez(p, (p[0] + lean[0] * 0.2, p[1] + h * 0.55, p[2] + lean[1] * 0.2), (p[0] + lean[0], p[1] + h, p[2] + lean[1]), 7)
-        for i in range(7):
-            f0, f1 = [math.sin(min(1, (t / 7) * 1.0 + 0.22) * math.pi) ** 0.8 * r + 0.002 for t in (i, i + 1)]
-            m.seg(FLAME_D if i > 3 else FLAME, q[i], q[i + 1], f0, f1 if i < 6 else 0.001, segs=5)
+        q = [q[0]] + q
+        m.tongue(FLAME, q, [0.002] + [1.25 * r * (0.45 + 1.1 * t) * (1 - t) ** 0.75 + 0.001 for t in (i / 7 for i in range(8))])
     e = tp[-1]
     lick((e[0], e[1] - 0.02, e[2]), 0.36, 0.085, (0, 0.10))
     lick((e[0] - 0.05, e[1] - 0.02, e[2] + 0.03), 0.23, 0.05, (-0.08, 0.10))

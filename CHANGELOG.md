@@ -1,5 +1,14 @@
 # Changelog
 
+## Godot preview 1 (2026-12-26)
+- **New version of the first region in Godot 4.8** (`godot/`), for Windows and Android. The C++ game is unchanged.
+- Whisperwood Glade rebuilt (original reconstruction): rolling terrain, cliffs, a lake with a drowned arch, dense grass, trees, sky, soft shadows.
+- Fenna, Stonehorn, Emberclaw, Tidefin and the Thornling re-sculpted, each with colour, normal and gloss textures baked from the sculpt: hair strands, fur, woven cloth, cracked hide, painted faces and eyes.
+- Playable start to finish: three cages, Thornling fights, ledges, ivy climb, cracked wall, ice wall, dive, Forest Heartstone, saving.
+- Touch controls, phone graphics settings, title and pause menus.
+- Free assets for the first time: five CC0 ground, rock and bark textures from Poly Haven and two OFL fonts. See `godot/ASSET_SOURCES.md`.
+- `godot/tests/route.gd` plays the whole region by steering the real player (32 checks).
+
 ## 0.25.0 (2026-12-14)
 - **Character lighting, GameCube-era style** (GameCube and Enhanced modes; N64 Retro keeps plain lighting): the sun wraps softly round the dark side, ambient light is brighter from the sky than from the ground, and a soft rim light outlines characters against the scene.
 - **Animation cross-fades**: imported models blend between clips over 0.12 s (walk to run, run to jump, landing, attacks) instead of snapping. Used for the player's model.

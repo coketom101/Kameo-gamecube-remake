@@ -24,7 +24,8 @@ func _initialize() -> void:
 	var cam := Camera3D.new(); cam.fov = 28
 	root.add_child(cam)
 	var w := n * sp
-	cam.look_at_from_position(Vector3(0, 1.1 if sp < 2 else 1.6, maxf(w * 1.18, 4.0)), Vector3(0, 0.82, 0))
+	cam.look_at_from_position(Vector3(0, 1.1 if sp < 2 else 1.6, maxf(w * 1.35, 4.0)), Vector3(0, 0.82, 0))
+	if OS.has_environment("CLOSE"): var c := OS.get_environment("CLOSE").split_floats(","); cam.look_at_from_position(Vector3(c[0], c[1], c[2]), Vector3(c[0], c[3], 0))
 	for i in 4: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(a[0])

@@ -19,9 +19,13 @@ DARK = (0.07, 0.05, 0.05)
 
 def build():
     m = Model("stonehorn")
-    m.TRIS = 15000
-    m.PAINT = 0.006
+    m.TRIS = 14000
+    m.PAINT = 0.004
+    m.RAGGED = 0.03
+    m.SCALE = 2.0
+    m.dense = lambda p: 1 + 0.7 * (p[:, 2] < -0.85)
     m.SKIN = 0.06
+    m.surf = {SLATE: "stone", SLATE_L: "stone", HORN: "horn", HORN_D: "horn", MOSS: "fur", "*": "leather"}
     m.force_clay = True
     m.bone("hips", (0, 1.05, 0.55))
     m.bone("chest", (0, 1.15, 0.05), "hips")
@@ -92,12 +96,10 @@ def build():
         m.blend = 0.03
         m.sphere(HIDE, 0.14, T(sx * 0.36, 1.27, -0.88) @ RZ(-sx * 0.9) @ RY(sx * 0.4) @ S(0.42, 1.1, 0.75))     # ear
         m.sphere(BELLY, 0.09, T(sx * 0.385, 1.275, -0.935) @ RZ(-sx * 0.9) @ RY(sx * 0.4) @ S(0.3, 1.05, 0.55))
-        m.force_clay = False
-        e = T(sx * 0.235, 1.115, -1.245) @ RY(-sx * 0.75)
-        m.sphere(EYE, 0.058, e, segs=8)
-        m.sphere(DARK, 0.030, e @ T(0, 0, -0.036) @ S(0.62, 1.15, 1))
-        m.sphere((1, 1, 1), 0.011, e @ T(0.012, 0.022, -0.055))
-        m.force_clay = True
+        e = T(sx * 0.238, 1.112, -1.250) @ RY(-sx * 0.75)
+        m.blend = 0.01
+        m.sphere(HIDE_D, 0.082, e @ T(0, 0, 0.022) @ S(1.1, 0.95, 0.62))
+        m.eye(e, 0.066, 0.062, EYE, iris_r=0.72, pupil=(0.40, 0.46), white=(0.93, 0.88, 0.78), depth=0.85, lid=0.45)
 
     for n in LEGS:
         sx = -1 if n[1] == "l" else 1

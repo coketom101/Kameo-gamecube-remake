@@ -4,6 +4,9 @@ tall brown boots, fingerless gloves, a lantern charm on her belt and two pairs o
 Game space: metres, +Y up, front facing -Z."""
 import math
 
+import numpy as np
+
+from bake import mix, smooth
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 
 SKIN = (0.98, 0.78, 0.64)
@@ -26,8 +29,7 @@ VEIN = (0.30, 0.66, 0.74)
 def tube(m, color, pts, radii, colors=None):
     for i in range(len(pts) - 1):
         c = colors[i] if colors else color
-        m.seg(c, pts[i], pts[i + 1], radii[i], radii[i + 1])
-        m.sphere(c, radii[i + 1], T(*pts[i + 1]))
+        m.limb(c, pts[i], pts[i + 1], radii[i], radii[i + 1])
 
 
 def lock(m, color, a, b, c, r, n=6, flat=0.6):
@@ -39,17 +41,20 @@ def lock(m, color, a, b, c, r, n=6, flat=0.6):
     for i, p in enumerate(pts):
         t = i / n
         rad = r * (1 - t) ** 0.7 * (0.75 + 0.6 * math.sin(math.pi * min(1, t + 0.25))) + 0.006
-        m.sphere(color, rad, T(*p))
         if i:
-            m.seg(color, pts[i - 1], p, last, rad)
+            m.limb(color, pts[i - 1], p, last, rad)
         last = rad
 
 
 def build():
     m = Model("fenna")
-    m.TRIS = 17000
-    m.PAINT = 0.0028
+    m.TRIS = 22000
+    m.PAINT = 0.0009
+    m.FLOW = (0.0, -1.0, 0.25)
+    m.dense = lambda p: 1 + 1.5 * (p[:, 1] > 1.27) * (p[:, 2] < -0.05)
+    m.paint = [face, outfit]
     m.SKIN = 0.022
+    m.surf = {TUNIC: "cloth", TUNIC_D: "cloth", TRIM: "metal", HAIR: "hair", HAIR_L: "hair", HAIR_D: "hair", BOOT: "leather", BOOT_L: "leather", LEAF: "wet"}
     m.force_clay = True
     m.bone("hips", (0, 0.82, 0))
     m.bone("spine", (0, 0.92, 0), "hips")
@@ -93,13 +98,15 @@ def build():
         m.sphere(TRIM, 0.04, T(math.sin(a) * 0.062, 1.222, 0.012 - math.cos(a) * 0.056) @ RY(-a) @ RX(-0.9) @ S(0.72, 1.0, 0.2))
     # belt, buckle, sash
     at("spine")
-    m.cyl(BOOT, 0.093, 0.099, 0.035, T(0, 0.885, 0.002) @ S(1.08, 1, 0.86))
-    m.sphere(TRIM, 0.028, T(0, 0.902, -0.088) @ S(1, 1, 0.45))
-    m.sphere(LEAF, 0.013, T(0, 0.902, -0.101))
+    m.cyl(BOOT, 0.112, 0.118, 0.032, T(0, 0.875, 0.002) @ S(1.04, 1, 0.90))
+    m.sphere(TRIM, 0.027, T(0, 0.891, -0.106) @ S(1, 1, 0.42))
+    m.sphere(LEAF, 0.013, T(0, 0.891, -0.117))
     # gold tunic edging down the front
     at("chest")
-    for i in range(7):
-        m.sphere(TRIM, 0.011, T(0, 0.94 + i * 0.04, -0.070 - 0.017 * math.sin(i / 6 * math.pi)) @ S(0.7, 2.0, 0.7))
+    edge = [(0, 0.915 + i * 0.0335, z) for i, z in enumerate((-0.072, -0.069, -0.071, -0.077, -0.084, -0.088, -0.086, -0.078, -0.066))]
+    tube(m, TRIM, edge, [0.0085] * 9)
+    for q in (2, 4, 6):
+        m.sphere(TRIM, 0.013, T(edge[q][0], edge[q][1], edge[q][2] - 0.004))
     # ---- leaf-cut skirt ----
     m.blend = 0.018
     for i in range(10):
@@ -126,31 +133,28 @@ def build():
     m.sphere(SKIN, 0.03, T(0, 1.325, -0.085) @ S(1.1, 0.8, 0.9))
     m.blend = 0.03
     for sx in (-1, 1):
-        m.sphere(CHEEK, 0.036, T(sx * 0.066, 1.375, -0.083) @ S(1, 0.85, 0.75))
+        m.sphere(SKIN, 0.036, T(sx * 0.066, 1.375, -0.083) @ S(1, 0.85, 0.75))
     m.blend = 0.012
     m.sphere(SKIN, 0.012, T(0, 1.393, -0.131) @ S(0.85, 0.8, 1.1))
     m.blend = 0.006
-    m.sphere((0.80, 0.36, 0.34), 0.017, T(0, 1.349, -0.1165) @ S(1.25, 0.24, 0.42))
+    m.sphere(SKIN, 0.017, T(0, 1.3515, -0.1145) @ S(1.15, 0.22, 0.42))
+    m.sphere(SKIN, 0.017, T(0, 1.3425, -0.1125) @ S(0.95, 0.26, 0.42))
     for sx in (-1, 1):  # pointed ears
         m.blend = 0.015
         m.seg(SKIN, (sx * 0.115, 1.41, 0.01), (sx * 0.225, 1.475, 0.055), 0.03, 0.005)
         # brows
         m.blend = 0.004
-        m.sphere(HAIR_D, 0.03, T(sx * 0.054, 1.488, -0.117) @ RZ(sx * 0.18) @ S(1, 0.17, 0.3))
+        m.sphere(HAIR_D, 0.027, T(sx * 0.054, 1.489, -0.117) @ RZ(sx * 0.18) @ S(1, 0.12, 0.3))
     # eyes: crisp meshes set into the face
     m.force_clay = False
     for sx in (-1, 1):
         x = sx * 0.050
         yaw = RY(-sx * 0.34)
         base = T(x, 1.427, -0.1045) @ yaw
-        m.sphere((0.97, 0.97, 0.98), 0.034, base @ S(0.92, 1.12, 0.62))
-        m.sphere(IRIS, 0.0245, base @ T(-sx * 0.004, -0.001, -0.0105) @ S(0.92, 1.14, 0.55))
-        m.sphere((0.02, 0.03, 0.05), 0.0135, base @ T(-sx * 0.004, 0.0, -0.0185) @ S(0.95, 1.2, 0.5))
-        m.sphere((1, 1, 1), 0.0068, base @ T(sx * 0.004 + 0.004, 0.0125, -0.0235))
-        m.sphere((1, 1, 1), 0.0032, base @ T(-sx * 0.011, -0.012, -0.022))
+        m.eye(base @ T(0, 0.002, 0), 0.0315, 0.0355, IRIS, iris_r=0.80, pupil=(0.38, 0.42), gaze=(-sx * 0.08, -0.03), depth=0.60, skin=SKIN)
         for i in range(7):  # upper lash line
             a = -1.1 + i * 2.2 / 6
-            m.sphere(LASH, 0.0075 + 0.002 * (sx * a > 0.4), base @ T(math.sin(a) * 0.0325, 0.006 + math.cos(a) * 0.0345, -0.010 - math.cos(a) * 0.006) @ RZ(-a) @ S(1.5, 0.55, 1))
+            m.sphere(LASH, 0.0055 + 0.0022 * (sx * a > 0.4), base @ T(math.sin(a) * 0.0325, 0.006 + math.cos(a) * 0.0345, -0.011 - math.cos(a) * 0.006) @ RZ(-a) @ S(1.9, 0.55, 1))
     m.force_clay = True
 
     # ---- hair ----
@@ -167,10 +171,18 @@ def build():
         lock(m, HAIR, (sx * 0.08, 1.55, -0.04), (sx * 0.17, 1.50, -0.06), (sx * 0.128, 1.33, -0.075), 0.032)
         lock(m, HAIR_D, (sx * 0.10, 1.54, 0.03), (sx * 0.19, 1.45, 0.05), (sx * 0.165, 1.30, 0.045), 0.036)
     at("hair")
-    for i, (x, col, dy) in enumerate(((-0.13, HAIR, 0.0), (-0.08, HAIR_L, -0.02), (-0.03, HAIR, -0.045), (0.03, HAIR_L, -0.04), (0.08, HAIR, -0.015), (0.13, HAIR_D, 0.0))):
-        lock(m, col, (x * 0.6, 1.57, 0.06), (x * 1.25, 1.50, 0.22), (x * 1.35, 1.275 + dy, 0.165 + 0.03 * (i % 2)), 0.044, n=7)
-    for i, (x, col) in enumerate(((-0.10, HAIR_D), (-0.04, HAIR), (0.04, HAIR_D), (0.10, HAIR))):
-        lock(m, col, (x * 0.7, 1.50, 0.09), (x * 1.2, 1.40, 0.19), (x * 1.6, 1.245, 0.10), 0.040)
+    m.blend = 0.02
+    m.sphere(HAIR_D, 0.118, T(0, 1.395, 0.072) @ S(1.08, 1.0, 0.86))      # mass under the back locks
+    m.blend = 0.010
+    crown = (0.02, 1.603, 0.0)
+    for i in range(7):                                                    # long top layer, swept back and flicking out
+        x = (i - 3) / 3
+        c = (HAIR, HAIR_L, HAIR, HAIR_L, HAIR, HAIR_L, HAIR_D)[i]
+        lock(m, c, (crown[0] + x * 0.05, 1.592 - abs(x) * 0.02, 0.02), (x * 0.215, 1.585 - 0.03 * abs(x), 0.255 - 0.09 * abs(x)),
+             (x * 0.185, 1.285 + 0.02 * (i % 2), 0.200 - 0.055 * abs(x)), 0.047, n=9)
+    for i in range(6):                                                    # shorter layer beneath
+        x = (i - 2.5) / 2.5
+        lock(m, HAIR_D if i % 2 else HAIR, (x * 0.10, 1.47, 0.12), (x * 0.18, 1.36, 0.225 - 0.06 * abs(x)), (x * 0.150, 1.228, 0.150 - 0.05 * abs(x)), 0.043, n=7)
     # leaf sprig
     at("head")
     tube(m, LEAF, [(0.03, 1.60, 0.0), (0.045, 1.655, 0.01), (0.075, 1.69, 0.02)], [0.008, 0.006, 0.005])
@@ -261,6 +273,57 @@ def build():
                     m.seg(VEIN, top[i], bot[min(i + 1, n)], 0.0022, 0.0016, segs=3, alpha=0.7)
     animate(m)
     return m
+
+
+def face(c):
+    """Lips, blush, freckles, warm nose and eye shadow, painted on the skin."""
+    i = np.flatnonzero((c.kind == 0) & (c.p[:, 1] > 1.29) & (c.p[:, 2] < -0.02))
+    x, y = c.p[i, 0], c.p[i, 1]
+    ax = np.abs(x)
+    col = c.col[i]
+    col = mix(col, np.array((0.95, 0.47, 0.40)), 0.55 * np.exp(-(((ax - 0.072) / 0.026) ** 2 + ((y - 1.378) / 0.018) ** 2)))
+    col = mix(col, np.array((0.95, 0.52, 0.42)), 0.35 * np.exp(-((x / 0.014) ** 2 + ((y - 1.394) / 0.011) ** 2)))
+    col = mix(col, np.array((0.78, 0.42, 0.36)), 0.45 * np.exp(-(((ax - 0.052) / 0.032) ** 2 + ((y - 1.468) / 0.010) ** 2)))
+    line = 1.3465 + 4.2 * x * x                                             # a small closed smile
+    half = 0.0285
+    w = np.clip(1 - (ax / half) ** 2, 0, 1)
+    up = line + 0.0062 * w ** 0.6 * (1 - 0.35 * np.exp(-(x / 0.004) ** 2))
+    lo = line - 0.0082 * w ** 0.7
+    lips = smooth(-0.0008, 0.0008, up - y) * smooth(-0.0008, 0.0008, y - lo) * (ax < half)
+    col = mix(col, np.array((0.84, 0.36, 0.35)), 0.85 * lips)
+    col = mix(col, np.array((0.40, 0.10, 0.10)), 0.9 * smooth(0.0017, 0.0005, np.abs(y - line)) * smooth(half + 0.003, half - 0.003, ax))
+    for fx, fy in ((0.030, 1.392), (0.044, 1.398), (0.037, 1.383), (0.056, 1.388), (0.050, 1.379), (0.066, 1.395)):
+        for s in (-1, 1):
+            d = np.hypot(x - s * fx - 0.002 * s, y - fy + 0.003 * (s > 0))
+            col = mix(col, np.array((0.74, 0.42, 0.28)), 0.55 * smooth(0.0021, 0.0011, d))
+    c.col[i] = col
+    c.rough[i] = np.where(lips > 0.5, 0.30, c.rough[i])
+
+
+def outfit(c):
+    """Leaf veins stitched into the skirt, seams, boot laces."""
+    p = c.p
+    a = np.arctan2(p[:, 0], -p[:, 2] / 0.92) / (math.pi / 5)
+    i = np.flatnonzero((c.kind == 2) & (p[:, 1] < 0.865) & (p[:, 1] > 0.6) & (np.hypot(p[:, 0], p[:, 2]) > 0.08))
+    u = (a[i] % 1.0 - 0.5) * np.hypot(p[i, 0], p[i, 2]) * 0.63               # metres from the panel's midrib
+    side = np.abs(((p[i, 1] + np.abs(u) * 0.8) * 34) % 1.0 - 0.5) / 34
+    vein = np.maximum(smooth(0.0022, 0.0010, np.abs(u)), 0.75 * smooth(0.0013, 0.0005, side) * smooth(0.040, 0.030, np.abs(u)))
+    c.col[i] = mix(c.col[i], np.array((0.50, 0.78, 0.96)), 0.75 * vein)
+    c.h[i] += vein * 0.0010
+    c.col[i] *= (0.78 + 0.30 * smooth(0.64, 0.86, p[i, 1]))[:, None]          # deeper blue towards the hem
+    i = np.flatnonzero((c.kind == 2) & (p[:, 1] > 0.90))
+    ax = np.abs(p[i, 0])
+    front = p[i, 2] < -0.02
+    seam = smooth(0.0016, 0.0007, np.abs(ax - 0.026 - 0.30 * np.clip(p[i, 1] - 0.95, 0, 0.3) * 0.6)) * front
+    dash = (np.sin(p[i, 1] * 620) > -0.2)
+    c.col[i] = mix(c.col[i], np.array((0.93, 0.74, 0.34)), 0.9 * seam * dash)
+    c.h[i] += seam * dash * 0.0012
+    i = np.flatnonzero((c.kind == 3) & (p[:, 1] > 0.10) & (p[:, 1] < 0.37) & (p[:, 2] < 0.0))   # criss-cross laces
+    x = np.abs(p[i, 0]) - 0.0855
+    t = np.abs(((p[i, 1] * 20) % 1.0) * 2 - 1) - 0.5
+    lace = np.maximum(smooth(0.0032, 0.0018, np.abs(x - t * 0.036)), smooth(0.0032, 0.0018, np.abs(x + t * 0.036))) * (np.abs(x) < 0.0195)
+    c.col[i] = mix(c.col[i], np.array((0.86, 0.70, 0.44)), lace)
+    c.h[i] += lace * 0.0022
 
 
 def animate(m):

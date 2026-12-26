@@ -225,7 +225,7 @@ def canopy(p, centre, r, n, size, top=1.0):
         p.card(q, d, size * p.rng.uniform(0.8, 1.2), min(shade, 1.1))
 
 
-def tree(name, seed, h, r, puffs, lean, cards, size):
+def tree(name, seed, h, r, puffs, lean, cards, size, tris=1500):
     p = Prop(name, seed)
     R = p.rng
     trunk = bez((0, -0.6, 0), (lean[0] * 0.2, h * 0.55, lean[1] * 0.2), (lean[0], h, lean[1]), 7)
@@ -241,7 +241,7 @@ def tree(name, seed, h, r, puffs, lean, cards, size):
         mid = ((s[0] + e[0]) / 2, min(s[1], e[1]) + abs(e[1] - s[1]) * 0.25, (s[2] + e[2]) / 2)
         p.tube(BARK, bez(s, mid, e, 5), [r * 0.42 * (1 - i / 6.5) + 0.03 for i in range(6)], r * 0.25)
         canopy(p, c, rad, int(cards * rad[0] * rad[0] / 4), size)
-    p.build(2600, disp=0.09 * r / 0.5, freq=3.0, res=170, ridged=0.6, moss=0.55, stretch=(1, 3.5, 1))
+    p.build(tris, disp=0.09 * r / 0.5, freq=3.0, res=170, ridged=0.6, moss=0.55, stretch=(1, 3.5, 1))
 
 
 def rock(name, seed, blobs, tris, disp, freq):
@@ -253,6 +253,11 @@ def rock(name, seed, blobs, tris, disp, freq):
 
 def tree_a():
     tree("tree_a", 3, 5.2, 0.42, [((0.2, 6.7, 0), (2.5, 1.7, 2.5)), ((-1.9, 5.7, 0.7), (1.7, 1.15, 1.7)), ((1.8, 5.5, -1.0), (1.8, 1.2, 1.7)), ((0.3, 5.4, 1.9), (1.6, 1.05, 1.6)), ((-0.6, 5.9, -1.8), (1.6, 1.1, 1.6))], (0.3, 0.1), 78, 0.62)
+
+
+def tree_far():
+    """tree_a for the woods beyond the glade: a few big leaf clumps instead of hundreds of small ones."""
+    tree("tree_far", 3, 5.2, 0.42, [((0.2, 6.7, 0), (2.5, 1.7, 2.5)), ((-1.9, 5.7, 0.7), (1.7, 1.15, 1.7)), ((1.8, 5.5, -1.0), (1.8, 1.2, 1.7)), ((0.3, 5.4, 1.9), (1.6, 1.05, 1.6)), ((-0.6, 5.9, -1.8), (1.6, 1.1, 1.6))], (0.3, 0.1), 9, 1.75, tris=110)
 
 
 def tree_b():
@@ -407,7 +412,7 @@ def vine_wall():
     p.build(2200, res=150)
 
 
-ALL = [vine_wall, tree_a, tree_b, tree_c, bush, rock_a, rock_b, rock_c, arch, cracked_wall, chunk, ice_wall, heartstone, cage, waygate, pedestal, column, mushroom]
+ALL = [vine_wall, tree_a, tree_far, tree_b, tree_c, bush, rock_a, rock_b, rock_c, arch, cracked_wall, chunk, ice_wall, heartstone, cage, waygate, pedestal, column, mushroom]
 if __name__ == "__main__":
     want = sys.argv[1:]
     for fn in ALL:

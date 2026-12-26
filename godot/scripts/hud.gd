@@ -18,8 +18,10 @@ var black := ColorRect.new()
 var water := ColorRect.new()
 var disc: Control
 var pop := 0.0
-var cur := ""
-var sel := 0
+var hearts: Texture2D = preload("res://assets/textures/hearts.png")
+var touch: TouchPad
+var inset := Vector2.ZERO  # notch / rounded corner margin
+var slots: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 var _tw: Tween
 
 func setup(g: Game) -> void:
@@ -36,6 +38,7 @@ func setup(g: Game) -> void:
 	_lab(card, 58, fancy); card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); card.offset_left = -500; card.offset_right = 500; card.offset_top = 130; card.offset_bottom = 220; card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; card.modulate.a = 0; play.add_child(card)
 	ban.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); ban.offset_left = -500; ban.offset_right = 500; ban.offset_top = 150; ban.modulate.a = 0; play.add_child(ban)
 	_lab(ban_a, 48, fancy); _lab(ban_b, 24, body); for l in [ban_a, ban_b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban.add_child(l)
+	if game.touch_ui: _safe_area(); touch = TouchPad.new(); play.add_child(touch); touch.setup(game, self)
 	_title(); menu.visible = false; play.visible = false; _pause_ui()
 
 func _lab(l: Label, size: int, f: Font, c := Color(1, 0.97, 0.88)) -> void:
@@ -59,7 +62,7 @@ func _round(c: Vector2, r: float, tex: Texture2D, edge: Color, back := Color(0.1
 		disc.draw_colored_polygon(pts, Color(0.02, 0.05, 0.07, 0.8) if dim else Color.WHITE, uv, tex)
 
 func _heart(c: Vector2, s: float, fill: float) -> void:
-	var t: Texture2D = load("res://assets/textures/hearts.png"); var r := Rect2(c - Vector2(s, s) * 1.2, Vector2(s, s) * 2.4)
+	var t := hearts; var r := Rect2(c - Vector2(s, s) * 1.2, Vector2(s, s) * 2.4)
 	disc.draw_texture_rect_region(t, r, Rect2(128, 0, 128, 128))
 	if fill > 0: disc.draw_texture_rect_region(t, Rect2(r.position, Vector2(r.size.x * fill, r.size.y)), Rect2(0, 0, 128 * fill, 128))
 
@@ -67,7 +70,7 @@ func _text(p: Vector2, t: String, size: int, c := Color(1, 0.97, 0.88), al := HO
 	disc.draw_string_outline(body, p, t, al, w, size, 7, Color(0.04, 0.08, 0.10, 0.9)); disc.draw_string(body, p, t, al, w, size, c)
 
 func _draw_hud() -> void:
-	var pl := game.player; var W := disc.size.x; var s := pl.S(); var gold := Color(0.95, 0.78, 0.40)
+	disc.draw_set_transform(Vector2(inset.x, 0)); var pl := game.player; var W := disc.size.x - inset.x - inset.y; var s := pl.S(); var gold := Color(0.95, 0.78, 0.40)
 	_round(Vector2(84, 80), 52, portraits[pl.form], gold)
 	# energy ring round the portrait
 	disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76, 48, Color(0.03, 0.08, 0.10, 0.75), 9, true); disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76 * maxf(pl.energy, 0.01), 48, Color(s.color).lightened(0.1), 6, true)
@@ -79,29 +82,46 @@ func _draw_hud() -> void:
 	var c := Vector2(W - 124, 104); var key := ["F", "Z", "X", "C"]; var at := [Vector2(0, 52), Vector2(-60, 0), Vector2(0, -52), Vector2(60, 0)]
 	for i in 4:
 		var id: String = Forms.ORDER[i]; var have: bool = id in game.unlocked; var on: bool = pl.form == id
-		_round(c + at[i], 31 if on else 26, portraits[id], Color(1, 0.93, 0.6) if on else (Color(Forms.S[id].color).darkened(0.25) if have else Color(0.25, 0.28, 0.3)), Color(0.10, 0.22, 0.26, 0.85), not have); disc.draw_circle(c + at[i] + Vector2(22, 21), 11, Color(0.05, 0.10, 0.12, 0.95), true, -1, true); _text(c + at[i] + Vector2(12, 28), key[i], 17, Color(1, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 20)
+		slots[i] = c + at[i] + Vector2(inset.x, 0)
+		_round(c + at[i], 31 if on else 26, portraits[id], Color(1, 0.93, 0.6) if on else (Color(Forms.S[id].color).darkened(0.25) if have else Color(0.25, 0.28, 0.3)), Color(0.10, 0.22, 0.26, 0.85), not have)
+		if game.touch_ui: continue
+		disc.draw_circle(c + at[i] + Vector2(22, 21), 11, Color(0.05, 0.10, 0.12, 0.95), true, -1, true); _text(c + at[i] + Vector2(12, 28), key[i], 17, Color(1, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 20)
+	if game.touch_ui: return
 	var y := 226.0
 	_text(Vector2(W - 330, y), "Left click   " + s.atk, 18, Color(0.85, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT, 300); if s.spc != "-": _text(Vector2(W - 330, y + 26), "Right click   " + s.spc, 18, Color(1, 0.85, 0.75), HORIZONTAL_ALIGNMENT_RIGHT, 300)
 
 func _title() -> void:
 	var a := Label.new(); _lab(a, 118, fancy, Color(1, 0.93, 0.70)); a.text = "Shapebloom"; a.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); a.offset_left = -600; a.offset_right = 600; a.offset_top = 96; a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(a); a.add_theme_color_override("font_outline_color", Color(0.10, 0.22, 0.12, 0.95))
 	var b := Label.new(); _lab(b, 32, body); b.text = "Fenna and the Great Tree"; b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); b.offset_left = -600; b.offset_right = 600; b.offset_top = 244; b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(b)
-	var m := Label.new(); m.name = "M"; _lab(m, 32, body); m.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); m.offset_left = -400; m.offset_right = 400; m.offset_top = -200; m.offset_bottom = -90; m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(m)
-	sel = 0 if game.has_save() else 1
+	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -170; v.offset_right = 170; v.offset_top = -236; v.offset_bottom = -60; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
+	var sv := game.has_save()
+	if sv: v.add_child(_btn("Continue", func() -> void: _begin(false)))
+	v.add_child(_btn("New game" if sv else "Play", func() -> void: _begin(true)))
+	(v.get_child(0) as Button).grab_focus.call_deferred()
+
+func _begin(fresh: bool) -> void:
+	if game.state != "title": return
+	title.visible = false; play.visible = true; game.start(fresh)
+
+func _btn(t: String, f: Callable) -> Button:
+	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(340, 62); b.add_theme_font_override("font", body); b.add_theme_font_size_override("font_size", 27); b.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
+	for k in [["normal", Color(0.05, 0.16, 0.18, 0.82), Color(0.95, 0.78, 0.40, 0.55)], ["hover", Color(0.10, 0.28, 0.28, 0.9), Color(1, 0.86, 0.5)], ["pressed", Color(0.20, 0.40, 0.32, 0.95), Color(1, 0.95, 0.7)], ["focus", Color(0, 0, 0, 0), Color(1, 0.9, 0.55)]]:
+		var st := StyleBoxFlat.new(); st.bg_color = k[1]; st.border_color = k[2]; st.set_border_width_all(3); st.set_corner_radius_all(31); st.draw_center = k[0] != "focus"; b.add_theme_stylebox_override(k[0], st)
+	b.pressed.connect(func() -> void: game.sfx("menuselect")); b.pressed.connect(f); return b
 
 func _pause_ui() -> void:
-	var bg := ColorRect.new(); bg.color = Color(0.02, 0.06, 0.08, 0.62); bg.set_anchors_preset(Control.PRESET_FULL_RECT); menu.add_child(bg)
-	var l := Label.new(); _lab(l, 56, fancy); l.text = "Paused"; l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); l.offset_left = -300; l.offset_right = 300; l.offset_top = 110; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(l)
-	var t := Label.new(); _lab(t, 23, body); t.text = "Move  WASD or left stick        Camera  mouse or right stick\nJump, hold to glide  Space / A        Dodge  Shift / RB\nAttack  left click / X        Special  right click / B\nFenna  F        Stonehorn  Z        Emberclaw  X        Tidefin  C\n\nG  graphics quality        Esc  resume        Q  save and quit"
-	t.set_anchors_and_offsets_preset(Control.PRESET_CENTER); t.offset_left = -480; t.offset_right = 480; t.offset_top = -90; t.offset_bottom = 180; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(t)
+	var bg := ColorRect.new(); bg.color = Color(0.02, 0.06, 0.08, 0.66); bg.set_anchors_preset(Control.PRESET_FULL_RECT); menu.add_child(bg)
+	var l := Label.new(); _lab(l, 56, fancy); l.text = "Paused"; l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); l.offset_left = -300; l.offset_right = 300; l.offset_top = 48; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(l)
+	var v := VBoxContainer.new(); v.name = "V"; v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); v.offset_left = -170; v.offset_right = 170; v.offset_top = 150; v.add_theme_constant_override("separation", 12); menu.add_child(v)
+	v.add_child(_btn("Resume", func() -> void: game.pause(false)))
+	var gb: Button = _btn("Graphics", func() -> void: game.set_quality((game.quality + 1) % 3)); gb.name = "G"; v.add_child(gb)
+	v.add_child(_btn("Save and quit", func() -> void: game.save(); get_tree().quit()))
+	var t := Label.new(); _lab(t, 21, body); t.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); t.offset_left = -560; t.offset_right = 560; t.offset_top = -270; t.offset_bottom = -40; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(t)
+	t.text = "Left thumb moves, dragging the right side turns the camera.\nHold Jump in the air to glide. Tap a creature's portrait to become it." if game.touch_ui else "Move  WASD / left stick        Camera  mouse / right stick\nJump, hold to glide  Space / A        Dodge  Shift / RB\nAttack  left click / X        Special  right click / B\nFenna  F        Stonehorn  Z        Emberclaw  X        Tidefin  C        (D-pad on a gamepad)"
 
 func _process(dt: float) -> void:
 	pop = maxf(0, pop - dt * 4)
-	if game.state == "title":
-		var sv := game.has_save(); (title.get_node("M") as Label).text = ("%s Continue %s\n%s New game %s" % (["›", "‹", " ", " "] if sel == 0 else [" ", " ", "›", "‹"])) if sv else "Press Enter to begin"
-		if sv and (Input.is_action_just_pressed("fwd") or Input.is_action_just_pressed("back")): sel = 1 - sel; game.sfx("menumove")
-		if Input.is_action_just_pressed("start"): title.visible = false; play.visible = true; game.start(sel == 1 or not sv)
-	elif game.state == "pause" and Input.is_physical_key_pressed(KEY_Q): game.save(); get_tree().quit()
+	(menu.get_node("V/G") as Button).text = "Graphics: " + ["Low", "Medium", "High"][game.quality]
 	if play.visible: disc.queue_redraw()
 	if msg_box.visible:
 		msg_n += dt * 55; msg.visible_characters = int(msg_n); msg_t -= dt; msg_box.modulate.a = clampf(msg_t * 3, 0, 1); if msg_t <= 0: msg_box.visible = false
@@ -114,6 +134,12 @@ func banner(a: String, b: String, c: Color) -> void:
 	ban_a.text = a; ban_b.text = b; ban_a.add_theme_color_override("font_color", c.lightened(0.45)); card.modulate.a = 0; if _tw: _tw.kill()
 	_tw = create_tween(); _tw.tween_property(ban, "modulate:a", 1.0, 0.25); _tw.tween_interval(4.2); _tw.tween_property(ban, "modulate:a", 0.0, 0.7)
 func mote_pop() -> void: pop = 1
-func show_pause(v: bool) -> void: menu.visible = v
+func show_pause(v: bool) -> void:
+	menu.visible = v
+	if v: (menu.get_node("V").get_child(0) as Button).grab_focus()
 func underwater(v: bool) -> void: water.visible = v
 func fade(mid: Callable) -> void: var t := create_tween(); t.tween_property(black, "color:a", 1.0, 0.6); t.tween_callback(mid); t.tween_interval(0.3); t.tween_property(black, "color:a", 0.0, 0.7)
+
+func _safe_area() -> void:
+	var w := DisplayServer.window_get_size(); var a := DisplayServer.get_display_safe_area(); if w.x <= 0 or a.size.x <= 0: return
+	var k := get_viewport().get_visible_rect().size.x / w.x; inset = Vector2(clampf(a.position.x * k, 0, 90), clampf((w.x - a.end.x) * k, 0, 90))

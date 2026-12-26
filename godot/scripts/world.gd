@@ -23,6 +23,7 @@ var motes: Array[Node3D] = []
 var heartstone: Node3D
 var _mesh_cache := {}
 var _t := 0.0
+var fields: Array = []
 
 func tex(name_: String) -> Texture2D:
 	var free := "res://assets/textures/free/%s.png" % name_
@@ -61,15 +62,23 @@ func _light() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.08; env.tonemap_white = 3.2
 	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_strength = 1.05; env.glow_bloom = 0.10; env.glow_hdr_threshold = 0.95; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = Color(0.66, 0.80, 0.86); env.fog_depth_begin = 24; env.fog_depth_end = 330; env.fog_depth_curve = 0.75; env.fog_density = 0.80; env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.18
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.14; env.adjustment_contrast = 1.05
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08; env.adjustment_contrast = 1.05
 	quality(2)
 
 ## 0 low, 1 medium, 2 high
 func quality(q: int) -> void:
-	env.ssao_enabled = q >= 1; env.ssao_radius = 1.3; env.ssao_intensity = 2.2; env.ssao_light_affect = 0.15
-	env.volumetric_fog_enabled = q >= 2; env.volumetric_fog_density = 0.0065; env.volumetric_fog_albedo = Color(0.95, 0.96, 0.85); env.volumetric_fog_length = 60; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_sky_affect = 0.0
+	var fwd := RenderingServer.get_current_rendering_method() == "forward_plus"
+	env.ssao_enabled = q >= 1 and fwd; env.ssao_radius = 1.3; env.ssao_intensity = 2.2; env.ssao_light_affect = 0.15
+	env.volumetric_fog_enabled = q >= 2 and fwd; env.volumetric_fog_density = 0.0065; env.volumetric_fog_albedo = Color(0.95, 0.96, 0.85); env.volumetric_fog_length = 60; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_sky_affect = 0.0
 	sun.directional_shadow_max_distance = [45.0, 65.0, 85.0][q]
-	if is_inside_tree(): get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	var phone := OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	if phone: sun.directional_shadow_max_distance = [32.0, 45.0, 60.0][q]; env.volumetric_fog_enabled = false; env.ssao_enabled = false
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if q == 0 or phone else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	for f in fields: f[0].visibility_range_end = f[1] * ([0.45, 0.65, 0.9][q] if phone else [0.6, 0.85, 1.0][q]); (f[0] as MultiMeshInstance3D).multimesh.visible_instance_count = int((f[0] as MultiMeshInstance3D).multimesh.instance_count * ([0.5, 0.7, 1.0][q] if phone else [0.65, 1.0, 1.0][q]))
+	if is_inside_tree():
+		get_viewport().anisotropic_filtering_level = Viewport.ANISOTROPY_2X if phone or q == 0 else Viewport.ANISOTROPY_4X
+		get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+		get_viewport().scaling_3d_scale = [0.7, 0.85, 1.0][q] if phone else 1.0
 
 func terrain_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader")
@@ -121,7 +130,7 @@ func _far() -> void:
 	st.create_from_arrays(arr); st.generate_normals(); st.set_material(terrain_mat())
 	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	# distant woods
-	var xs: Array[Transform3D] = []; var rng := RandomNumberGenerator.new(); rng.seed = 9
+	var ring := {}; var rng := RandomNumberGenerator.new(); rng.seed = 9
 	for i in 900:
 		var ang := rng.randf() * TAU; var r := rng.randf_range(82, 250); var x := cos(ang) * r; var z := sin(ang) * r
 		if maxf(absf(x), absf(z)) < 74: continue
@@ -129,8 +138,10 @@ func _far() -> void:
 		var fj := 0; while fj < m - 2 and a[2 + fj] < z: fj += 1
 		var u := (x - a[1 + fi]) / (a[2 + fi] - a[1 + fi]); var v := (z - a[1 + fj]) / (a[2 + fj] - a[1 + fj])
 		var y := lerpf(lerpf(V[fj * m + fi].y, V[fj * m + fi + 1].y, u), lerpf(V[(fj + 1) * m + fi].y, V[(fj + 1) * m + fi + 1].y, u), v)
-		xs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.0, 1.7)), Vector3(x, y - 0.6, z)))
-	_multi("tree_a", xs, false)
+		var k := int(ang / TAU * 12)  # twelve slices, so the ones behind the camera are skipped
+		if not ring.has(k): ring[k] = [] as Array[Transform3D]
+		ring[k].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.0, 1.7)), Vector3(x, y - 0.6, z)))
+	for k in ring: _multi("tree_far", ring[k], false)
 
 func _water() -> void:
 	var pm := PlaneMesh.new(); pm.size = Vector2(46, 50); pm.subdivide_width = 40; pm.subdivide_depth = 40
@@ -146,7 +157,7 @@ func prop(id: String) -> Mesh:
 		var nm: String = mesh.surface_get_material(i).resource_name; var m := ShaderMaterial.new()
 		if "leaves" in nm:
 			m.shader = load("res://shaders/leaves.gdshader"); m.set_shader_parameter("tex", tex("leaves"))
-			m.set_shader_parameter("tint", {"tree_a": Color(1.0, 1.0, 0.95), "tree_b": Color(0.82, 0.98, 0.72), "tree_c": Color(0.80, 0.92, 0.78), "bush": Color(0.92, 1.0, 0.8)}.get(id, Color.WHITE))
+			m.set_shader_parameter("tint", {"tree_a": Color(1.0, 1.0, 0.95), "tree_far": Color(1.0, 1.0, 0.95), "tree_b": Color(0.82, 0.98, 0.72), "tree_c": Color(0.80, 0.92, 0.78), "bush": Color(0.92, 1.0, 0.8)}.get(id, Color.WHITE))
 		elif "crystal" in nm:
 			m.shader = load("res://shaders/crystal.gdshader"); m.set_shader_parameter("color", Color.WHITE)
 		else:
@@ -218,7 +229,7 @@ func _field(mesh: Mesh, xs: Array[Transform3D], cu: Array[Color], vis: float) ->
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = xs.size()
 	for i in xs.size(): mm.set_instance_transform(i, xs[i].translated(-c)); mm.set_instance_custom_data(i, cu[i])
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c; mi.material_override = grass_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = vis; mi.visibility_range_end_margin = 6; add_child(mi)
+	mi.visibility_range_end = vis; mi.visibility_range_end_margin = 6; add_child(mi); fields.append([mi, vis])
 
 func _tuft() -> Mesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var rng := RandomNumberGenerator.new(); rng.seed = 2

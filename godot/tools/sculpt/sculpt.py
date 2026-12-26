@@ -2,11 +2,10 @@
 
 The model scripts in tools/blender/models describe creatures as spheres, cones and boxes. The C++
 game draws those shapes as they are. Here the same shapes become one signed-distance field, blended
-smoothly like clay, then meshed, decimated, skinned and vertex painted (colour + baked occlusion).
+smoothly like clay, then meshed, decimated, skinned and baked to colour, normal and gloss textures.
 Small crisp parts (eyes, claws, crystals, wings) stay as separate meshes.
 
-Rest-pose position is stored in UV (x, y) and UV2 (z, side) so the game's shader can add skin or fur
-detail that sticks to the body while it animates.
+The clay is unwrapped and textured by bake.py. The small crisp parts carry vertex colours only.
 
   PYTHONPATH=<bpy env> python3 godot/tools/sculpt/build.py fenna stonehorn
 """
@@ -24,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.path.insert(0, os.path.join(ROOT, "tools", "blender"))
 import k64blend  # noqa: E402
 from k64blend import C, T  # noqa: E402
+import bake  # noqa: E402
 
 _Base = k64blend.Model
 
@@ -55,8 +55,20 @@ class Prim:
             r0, r1, h = self.params
             r = max(r0, r1)
             return [(-r * s[0], r * s[0]), (0, h * s[1]), (-r * s[2], r * s[2])]
+        if self.kind == "round":
+            r0, r1, h = self.params
+            r = max(r0, r1)
+            return [(-r, r), (-r0, h + r1), (-r, r)]
         h = np.array(self.params) * s
         return [(-h[0], h[0]), (-h[1], h[1]), (-h[2], h[2])]
+
+    def axis(self):
+        """Direction hair and fur follow on this shape: along a limb, or the longest way across a blob."""
+        if self.kind in ("cone", "round"):
+            return self.inv[1, :3] * 1.0
+        s = self.scl if self.kind == "ell" else self.scl * np.array(self.params, np.float32)
+        i = int(np.argmax(s))
+        return self.inv[i, :3] * float(1 - np.sort(s)[1] / s[i])
 
     def dist(self, p):
         q = p @ self.inv[:3, :3].T + self.inv[:3, 3]
@@ -82,16 +94,33 @@ class Prim:
             cbx, cby = x - k1x + k2x * t, y - k1y + k2y * t
             sg = np.where((cbx < 0) & (cay < 0), -1.0, 1.0)
             return sg * np.sqrt(np.minimum(cax * cax + cay * cay, cbx * cbx + cby * cby)) - rd
+        if self.kind == "round":  # two balls and the skin stretched between them
+            r0, r1, h = self.params
+            x, y = np.hypot(q[..., 0], q[..., 2]), q[..., 1]
+            b = np.clip((r0 - r1) / h, -0.999, 0.999)
+            a = math.sqrt(1 - b * b)
+            k = -b * x + a * y
+            return np.where(k < 0, np.hypot(x, y) - r0, np.where(k > a * h, np.hypot(x, y - h) - r1, x * a + y * b - r0))
         h = np.array(self.params, np.float32) * s
         rd = 0.4 * h.min()
         d = np.abs(q) - (h - rd)
         return np.linalg.norm(np.maximum(d, 0), axis=-1) + np.minimum(d.max(-1), 0) - rd
 
 
+# surface kinds understood by bake.py
+SURF = {"skin": 0, "hair": 1, "cloth": 2, "leather": 3, "fur": 4, "stone": 5, "horn": 6, "eye": 7, "metal": 8, "wet": 9}
+
+
 class SculptModel(_Base):
     BLEND = 0.45     # how much neighbouring shapes melt together, relative to their thickness
     BLEND_MAX = 0.09
     TRIS = 7000
+    PAINT = 0.002    # softness of colour borders, metres
+    RAGGED = 0.0     # how uneven colour borders are, metres
+    FLOW = (0.0, -0.4, 1.0)  # way fur lies where the shapes don't say
+    TEX = int(os.environ.get("TEX", 2048))
+    SCALE = 1.0      # size of the surface grain
+    dense = None     # function(points) -> how much more texture they get
 
     def __init__(self, name, detail=1.0):
         super().__init__(name, detail)
@@ -101,6 +130,8 @@ class SculptModel(_Base):
         self.col = self.bm.loops.layers.float_color.new("Color")
         self.force_clay = False
         self.blend = None
+        self.surf = {}   # colour -> surface kind (see SURF); shapes default to skin
+        self.paint = []  # functions(ctx) that paint on top of the default surfaces, see bake.py
 
     def _add(self, kind, xf, params, color, rmin):
         m = T(*self.offset) @ xf
@@ -139,6 +170,41 @@ class SculptModel(_Base):
         if self._crisp(color, alpha, max(half)):
             return super().box(color, half, xf, alpha, noise, grad)
         self._add("box", xf, tuple(half), color, min(half))
+
+    def limb(self, color, a, b, r0, r1):
+        """A smooth tapering segment with ball ends; chains of these have no ridges at the joints."""
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        if d.length < 1e-5:
+            return
+        self._add("round", Matrix.LocRotScale(a, Vector((0, 1, 0)).rotation_difference(d), None), (r0, r1, d.length), color, min(r0, r1) + 0.3 * max(r0, r1))
+
+    def tongue(self, color, pts, radii, sides=10):
+        """One smooth lathed shape along pts, for flames."""
+        rings = []
+        for i, (p, r) in enumerate(zip(pts, radii)):
+            d = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
+            u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            w = u.cross(d)
+            rings.append([self.bm.verts.new(k64blend.G(Vector(p) + (u * math.cos(a) + w * math.sin(a)) * r)) for a in (k * math.tau / sides for k in range(sides))])
+        for a, b in zip(rings, rings[1:]):
+            for k in range(sides):
+                self.bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
+        fs = {f for r in rings for v in r for f in v.link_faces}
+        bmesh.ops.recalc_face_normals(self.bm, faces=list(fs))
+        self._finish([v for r in rings for v in r], color, 1.0, True, 0, 0)
+
+    def eye(self, xf, rx, ry, iris, depth=0.62, **kw):
+        """A painted eyeball at xf, looking down its -Z."""
+        m = T(*self.offset) @ xf
+        loc, rot, _ = m.decompose()
+        was, self.force_clay = self.force_clay, True
+        blend, self.blend = self.blend, 0.002
+        col = (0.95, 0.95, 0.941)
+        self.surf[col] = "eye"
+        self.sphere(col, 1.0, xf @ Matrix.Diagonal((rx, ry, rx * depth, 1)))
+        self.force_clay, self.blend = was, blend
+        self.paint.append(bake.eye(_npm(Matrix.LocRotScale(loc, rot, None).inverted()), (rx, ry), iris, **kw))
 
     # ---- meshing ----
     def _field(self, prims, p):
@@ -187,30 +253,20 @@ class SculptModel(_Base):
         me.vertices.foreach_get("co", co)
         co = co.reshape(-1, 3)
         gp = np.stack([-co[:, 0], co[:, 2], co[:, 1]], -1)  # Blender -> game space
-        # colour and bone weights from the nearest shapes
+        # bone weights from the nearest shapes
         ds = np.stack([np.abs(pr.dist(gp)) for pr in prims], -1)
         dn = ds - ds.min(-1, keepdims=True)
-        wc = np.exp(-dn / getattr(self, 'PAINT', 0.007))
-        wc /= wc.sum(-1, keepdims=True)
-        col = wc @ np.stack([pr.color for pr in prims])
         wb0 = np.exp(-dn / getattr(self, "SKIN", 0.03))
         wb = np.zeros((len(gp), len(self.bones)), np.float32)
         for i, pr in enumerate(prims):
             wb[:, pr.bone] = np.maximum(wb[:, pr.bone], wb0[:, i])
-        # normals and ambient occlusion from the field
-        e = step * 1.5
-        ex = np.eye(3, dtype=np.float32) * e
-        nrm = np.stack([self._field(prims, gp + ex[i]) - self._field(prims, gp - ex[i]) for i in range(3)], -1)
-        nrm /= np.maximum(np.linalg.norm(nrm, axis=-1, keepdims=True), 1e-6)
-        occ, size = 0, float((hi - lo).max())
-        for i, h in enumerate((0.02, 0.05, 0.1, 0.18)):
-            h *= size / 1.6
-            occ = occ + (1 - np.clip(self._field(prims, gp + nrm * h) / h, 0, 1)) * (0.42, 0.28, 0.18, 0.12)[i]
-        ao = 1 - 0.75 * np.clip(occ, 0, 1)
-        shade = ao * (0.9 + 0.1 * nrm[:, 1])
-        # painted shadows: darker areas lean towards the saturated, cooler side of the colour
-        lin = np.where(col <= 0.04045, col / 12.92, ((col + 0.055) / 1.055) ** 2.4)
-        lin = lin * (shade[:, None] ** np.array([0.9, 1.05, 0.85]))
+        kinds = [SURF[self.surf.get(tuple(round(float(x), 4) for x in pr.color), self.surf.get("*", "skin"))] for pr in prims]
+        bake.unwrap(ob, self.dense)
+        bake.bake(self, ob, prims, stage, kinds, self.TEX if stage == 0 else self.TEX // 2, self.texpath, self.SCALE)
+        uvs = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers.active.data.foreach_get("uv", uvs)
+        uvs = uvs.reshape(-1, 2)
+        polys = [(tuple(p.vertices), tuple(p.loop_indices)) for p in me.polygons]
         bpy.data.objects.remove(ob)
         # append to the crisp mesh
         base = [self.bm.verts.new(c) for c in co]
@@ -222,32 +278,34 @@ class SculptModel(_Base):
                 if w[j] / tot > 0.03:
                     vt[self.deform][int(j)] = float(w[j] / tot)
         self.cur_stage = stage
-        mi = self._material(1.0)
-        for p in me.polygons:
-            vs = [base[i] for i in p.vertices]
+        mi = self._clay_material()
+        for vs, ls in polys:
             try:
-                fc = self.bm.faces.new(vs)
+                fc = self.bm.faces.new([base[i] for i in vs])
             except ValueError:
                 continue
             fc.smooth = True
             fc.material_index = mi
-            for lp, i in zip(fc.loops, p.vertices):
-                lp[self.col] = (*[float(x) for x in lin[i]], 1.0)
-        return len(me.polygons)
+            for lp, i in zip(fc.loops, ls):
+                lp[self.uv].uv = uvs[i]
+                lp[self.col] = (1, 1, 1, 1)
+        return len(polys)
+
+    def _clay_material(self):
+        name = "clay" + ("" if self.cur_stage == 0 else "_stage%d" % self.cur_stage)
+        if name not in self.mat_index:
+            self.mat_index[name] = len(self.materials)
+            self.materials.append(name)
+        return self.mat_index[name]
 
     def build(self, out_glb, out_blend):
-        total = sum(len(p) for p in self.clay.values()) or 1
+        self.texpath = os.path.splitext(out_glb)[0]
         for stage, prims in self.clay.items():
             self._mesh_clay(stage, prims, int(self.TRIS if stage == 0 else self.TRIS * 0.25))
         self.bm.verts.ensure_lookup_table()
-        uv2 = self.bm.loops.layers.uv.new("Rest2")
-        for f in self.bm.faces:
-            for lp in f.loops:
-                x, y, z = lp.vert.co
-                lp[self.uv].uv = (x, z)
-                lp[uv2].uv = (y, 0)
         self._out = (out_glb, out_blend)
         me = bpy.data.meshes.new(self.name)
+        bmesh.ops.triangulate(self.bm, faces=[f for f in self.bm.faces if len(f.verts) > 3])
         self.bm.normal_update()
         self.bm.to_mesh(me)
         self.bm.free()
@@ -310,7 +368,7 @@ class SculptModel(_Base):
             bpy.ops.wm.save_as_mainfile(filepath=out_blend, compress=True)
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.export_scene.gltf(filepath=out_glb, export_format="GLB", export_animations=True, export_animation_mode="ACTIONS",
-                                  export_force_sampling=True, export_frame_step=1, export_skins=True, export_yup=True,
+                                  export_force_sampling=True, export_frame_step=1, export_skins=True, export_yup=True, export_tangents=True,
                                   export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
         tris = sum(len(p.vertices) - 2 for p in me.polygons)
         print("sculpted %s: %d triangles, %d bones, %d clips, materials %s" % (self.name, tris, len(self.bones), len(self.actions), self.materials))

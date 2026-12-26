@@ -4,22 +4,13 @@ extends Node3D
 
 const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge"]
 const LOOK := {
-	"fenna": {"scale": 14.0, "strength": 0.10, "fur": 0.0, "gloss": 0.35, "rim": 0.45},
-	"stonehorn": {"scale": 2.2, "strength": 0.55, "fur": 0.0, "gloss": 0.25, "rim": 0.3},
-	"emberclaw": {"scale": 5.0, "strength": 0.5, "fur": 1.0, "gloss": 0.2, "rim": 0.5, "rimc": Color(1.0, 0.72, 0.4)},
-	"tidefin": {"scale": 3.0, "strength": 0.2, "fur": 0.0, "gloss": 0.75, "rim": 0.5},
-	"bramble": {"scale": 4.0, "strength": 0.5, "fur": 0.0, "gloss": 0.2, "rim": 0.35},
+	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
+	"tidefin": {"rim": 0.5}, "bramble": {"rim": 0.35},
 }
-static var detail: Texture2D
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
 var stage := 0
 var _busy := 0.0
-
-static func detail_texture() -> Texture2D:
-	if detail == null:
-		detail = load("res://assets/textures/detail.png")
-	return detail
 
 static func make(id: String, stage_ := 0) -> CharModel:
 	var m := CharModel.new()
@@ -35,13 +26,13 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			var sm := ShaderMaterial.new()
 			if "glass" in n:
 				sm.shader = load("res://shaders/wing.gdshader")
+			elif "glow" in n and id == "emberclaw":
+				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
 			else:
 				sm.shader = load("res://shaders/creature.gdshader")
-				sm.set_shader_parameter("detail_tex", detail_texture())
-				sm.set_shader_parameter("detail_scale", look.scale)
-				sm.set_shader_parameter("detail_strength", look.strength)
-				sm.set_shader_parameter("fur", look.fur)
-				sm.set_shader_parameter("gloss", look.gloss)
+				if "clay" in n:
+					var st := 2 if "stage2" in n else (1 if "stage1" in n else 0)
+					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
 				sm.set_shader_parameter("rim_strength", look.rim)
 				if look.has("rimc"): sm.set_shader_parameter("rim_color", look.rimc)
 				if "glow" in n: sm.set_shader_parameter("emit", 1.6)

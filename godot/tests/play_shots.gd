@@ -3,10 +3,10 @@ extends SceneTree
 var g: Game
 var p: Player
 func sim(n: int) -> void:
-	RenderingServer.render_loop_enabled = false
-	for i in n: await physics_frame
-func shot(dir: String, n: String) -> void:
+	# only every 12th frame is drawn, which keeps particles moving without a GPU
+	for i in n: RenderingServer.render_loop_enabled = i % 12 == 0; await physics_frame
 	RenderingServer.render_loop_enabled = true
+func shot(dir: String, n: String) -> void:
 	for i in 3: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [dir, n]); print("shot ", n)
@@ -17,7 +17,9 @@ func put(x: float, z: float, yaw: float, form := "fenna", pitch := -0.16) -> voi
 func run(yaw: float, n: int, o := {}) -> void:
 	var b := {"move": Vector3(-sin(yaw), 0, -cos(yaw))}; b.merge(o); p.bot = b; g.mouse_idle = 0; await sim(n)
 func _initialize() -> void:
-	var a := OS.get_cmdline_user_args(); var want := a.slice(1); g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await process_frame; p = g.player; p.bot = {"move": Vector3.ZERO}
+	var a := OS.get_cmdline_user_args(); var want := Array(a.slice(1)).filter(func(s: String) -> bool: return not s.begins_with("--")); g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await process_frame; p = g.player
+	if OS.has_environment("FAST"): root.msaa_3d = Viewport.MSAA_DISABLED; root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA  # drawing without a GPU
+	p.bot = {"move": Vector3.ZERO}
 	var w := func(n: String) -> bool: return want.is_empty() or n in want
 	if w.call("title"): await sim(90); await shot(a[0], "title")
 	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]

@@ -39,8 +39,8 @@ def strokes(img, n, cols, L, w, ang, spread):
 
 N = 512
 n = fbm(N, 4)
-g = Image.fromarray(ramp(n, [(0, (52, 92, 24)), (.5, (84, 134, 34)), (1, (128, 170, 52))]).astype("uint8"))
-g = strokes(g, 5200, [(40, 82, 18, 120), (110, 160, 42, 130), (150, 190, 66, 110), (70, 122, 28, 130)], 26, 5, -math.pi / 2, .7)
+g = Image.fromarray(ramp(n, [(0, (62, 90, 30)), (.5, (94, 126, 40)), (1, (138, 160, 58))]).astype("uint8"))
+g = strokes(g, 5200, [(50, 80, 24, 120), (118, 150, 50, 130), (158, 180, 78, 110), (80, 114, 34, 130)], 26, 5, -math.pi / 2, .7)
 g.filter(ImageFilter.GaussianBlur(.7)).save(OUT + "/grass.png")
 n = fbm(N, 5)
 d = Image.fromarray(ramp(n, [(0, (104, 72, 44)), (.5, (146, 106, 66)), (1, (184, 144, 94))]).astype("uint8"))
@@ -50,12 +50,23 @@ for _ in range(120):
     x, y, r = R.randrange(20, 490), R.randrange(20, 490), R.uniform(3, 11); c = R.choice([(150, 134, 112), (122, 108, 92), (176, 158, 130)])
     dr.ellipse((x - r, y - r * .7 + 2, x + r, y + r * .7 + 3), fill=(60, 40, 26, 120)); dr.ellipse((x - r, y - r * .7, x + r, y + r * .7), fill=c + (235,)); dr.ellipse((x - r * .6, y - r * .55, x + r * .3, y), fill=tuple(min(255, k + 26) for k in c) + (170,))
 d.filter(ImageFilter.GaussianBlur(.8)).save(OUT + "/path.png")
-pts = rng.random((46, 2)) * N; yy, xx = np.mgrid[0:N, 0:N]; ds = []
-for p in pts:
-    dx = np.abs(xx - p[0]); dy = np.abs(yy - p[1]); dx = np.minimum(dx, N - dx); dy = np.minimum(dy, N - dy); ds.append(np.hypot(dx, dy * 1.5))
-ds = np.stack(ds); idx = ds.argmin(0); so = np.sort(ds, 0); edge = np.clip((so[1] - so[0]) / 16, 0, 1); tone = rng.random(46)[idx]
-v = .25 + .32 * tone + .35 * (fbm(N, 6) - .5) + .1 * (np.clip((so[1] - so[0]) / 40, 0, 1)); v = v * (.45 + .55 * edge)
-Image.fromarray(ramp(v, [(0, (44, 42, 46)), (.35, (104, 100, 96)), (.65, (150, 144, 130)), (1, (206, 196, 170))]).astype("uint8")).filter(ImageFilter.GaussianBlur(.8)).save(OUT + "/rock.png")
+yy, xx = np.mgrid[0:N, 0:N]
+# weathered rock: tilted strata broken by a few long cracks, lit from above like a hand-painted tile
+w1, w2 = fbm(N, 3, 4), fbm(N, 7, 5)
+def cells(k, sx, sy, seed):
+    q = np.random.default_rng(seed).random((k, 2)) * N; ds = []
+    ux, uy = xx + (w1 - .5) * 90, yy + (w2 - .5) * 60
+    for a_, b_ in q:
+        dx = np.abs((ux - a_ + N / 2) % N - N / 2); dy = np.abs((uy - b_ + N / 2) % N - N / 2); ds.append(np.hypot(dx * sx, dy * sy))
+    ds = np.stack(ds); i_ = ds.argmin(0); so = np.sort(ds, 0); return np.random.default_rng(seed + 1).random(k)[i_], so[1] - so[0]
+t1, e1 = cells(13, .55, 1.25, 5); t2, e2 = cells(44, .6, 1.3, 6)
+relief = .55 * t1 + .28 * t2 + .55 * w2 + .25 * fbm(N, 14, 4) + .10 * np.sin((yy / N * 7 + w1 * 1.4) * 2 * np.pi)
+light = np.clip((relief - np.roll(relief, 3, 0)) * 3.2, -.35, .35)
+v = .36 + .16 * (t1 - .5) + .10 * (t2 - .5) + .30 * (w2 - .5) + light * .55
+v *= (.62 + .38 * np.clip(e1 / 13, 0, 1)) * (.86 + .14 * np.clip(e2 / 6, 0, 1))
+rk = ramp(v, [(0, (50, 46, 52)), (.25, (98, 92, 92)), (.45, (140, 131, 120)), (.7, (178, 166, 144)), (1, (214, 204, 178))])
+rk = rk * (1 + .10 * (fbm(N, 3, 3) - .5)[..., None] * np.array([1.6, .3, -1.2]))
+Image.fromarray(np.clip(rk, 0, 255).astype("uint8")).filter(ImageFilter.GaussianBlur(.6)).save(OUT + "/rock.png")
 n = fbm(N, 4); s = np.sin((xx / N * 11 + fbm(N, 3, 3) * 1.6) * 2 * np.pi) * .5 + .5; s2 = np.array(Image.fromarray((fbm(N, 16, 3) * 255).astype("uint8")).resize((N, N * 4)).crop((0, 0, N, N))) / 255
 v = .55 * s ** .7 + .45 * s2
 Image.fromarray(ramp(v, [(0, (96, 90, 84)), (.4, (170, 160, 148)), (1, (240, 230, 214))]).astype("uint8")).save(OUT + "/bark.png")

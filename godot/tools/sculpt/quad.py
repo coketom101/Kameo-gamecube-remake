@@ -10,8 +10,7 @@ def bez(a, b, c, n):
 
 def tube(m, col, pts, radii):
     for i in range(len(pts) - 1):
-        m.seg(col, pts[i], pts[i + 1], radii[i], radii[i + 1])
-        m.sphere(col, max(radii[i + 1], 0.004), T(*pts[i + 1]))
+        m.limb(col, pts[i], pts[i + 1], max(radii[i], 0.004), max(radii[i + 1], 0.004))
 
 
 def spike(m, col, base, tip, r, n=6, bend=(0, 0, 0)):

@@ -18,6 +18,8 @@ Continue from the existing code. Never restart the project.
 ## Direction
 GameCube-era (2001–2002) design on PC is the default. N64 Retro is an optional presentation mode.
 
+Since 2026-12-26 new work goes into the Godot version in `godot/` (Windows and Android, free licensed assets allowed; record each in `godot/ASSET_SOURCES.md`). Read `godot/README.md`. The C++ version stays as it is.
+
 ## Commands
 ```
 cmake -B build -DK64_BUILD_GAME=OFF && cmake --build build -j && ./build/k64_tests   # fast loop, no SDL

@@ -32,6 +32,10 @@ void fragment() {
 	if (wp.y < 0.12) c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.70), smoothstep(0.12, -0.25, wp.y));
 	float ao = COLOR.a;
 	ALBEDO = c * mix(vec3(0.50, 0.60, 0.66), vec3(1.0), ao);
+	float hb = dot(c, vec3(0.5)) ; float near = clamp(1.4 - length(VERTEX) * 0.035, 0.0, 1.0);   // relief from the paint itself
+	vec3 dpx = dFdx(VERTEX), dpy = dFdy(VERTEX); float hx = dFdx(hb), hy = dFdy(hb);
+	vec3 r1 = cross(dpy, NORMAL), r2 = cross(NORMAL, dpx); float det = dot(dpx, r1);
+	NORMAL = normalize(abs(det) * NORMAL - sign(det) * (hx * r1 + hy * r2) * mix(0.05, 0.22, kr) * near);
 	ROUGHNESS = mix(0.95, 0.8, kr);
 	SPECULAR = 0.2;
 	AO = ao; AO_LIGHT_AFFECT = 0.25;

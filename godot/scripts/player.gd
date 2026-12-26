@@ -51,7 +51,7 @@ func set_form(id: String, fx := true) -> void:
 		var m := CharModel.make(id); m.scale = Vector3.ONE * S().get("scale", 1.0); models[id] = m; add_child(m)
 	model = models[id]; model.visible = true; model.anim.play("idle")
 	shape.radius = S().r; shape.height = maxf(S().h, S().r * 2.0 + 0.01); col.position.y = shape.height / 2 + 0.02
-	flame_t = 0; diving = false; gliding = false
+	flame_t = 0; diving = false; gliding = false; flame_fx.emitting = false; flame_fx.visible = id == "emberclaw"
 	if fx:
 		game.sfx("transform"); var c: Color = S().color
 		Fx.sparkle(game.world, global_position + Vector3.UP * 0.9, c, 60); Fx.ring(game.world, global_position + Vector3.UP * 0.2, c, 3.0); Fx.ring(game.world, global_position + Vector3.UP * 1.1, Color(1, 1, 1, 0.8), 1.7)
@@ -64,6 +64,7 @@ func intent() -> Dictionary:
 	if not bot.is_empty(): return bot
 	if game.state != "play": return {"move": Vector3.ZERO}
 	var v := Input.get_vector("left", "right", "fwd", "back")
+	if game.touch_ui and game.hud.touch.move != Vector2.ZERO: v = game.hud.touch.move
 	var b := Basis(Vector3.UP, game.cam_yaw)
 	return {"move": b * Vector3(v.x, 0, v.y), "jump": Input.is_action_just_pressed("jump"), "hold": Input.is_action_pressed("jump"), "attack": Input.is_action_just_pressed("attack"),
 		"special": Input.is_action_just_pressed("special"), "special_hold": Input.is_action_pressed("special"), "dodge": Input.is_action_just_pressed("dodge"), "down": Input.is_action_pressed("dodge")}
