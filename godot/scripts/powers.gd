@@ -51,7 +51,7 @@ static func _drop(g: Game, kind: String) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	match kind:
 		"rock", "magma":
-			m.mesh = g.world.prop("rock_a"); m.scale = Vector3.ONE * 0.55
+			m.mesh = g.world.prop("rock_a"); m.scale = Vector3.ONE * randf_range(0.75, 1.15)
 			if kind == "magma": var sm := StandardMaterial3D.new(); sm.albedo_texture = g.world.tex("rock"); sm.uv1_triplanar = true; sm.albedo_color = Color(0.5, 0.3, 0.25); sm.emission_enabled = true; sm.emission = Color(1, 0.35, 0.05); sm.emission_energy_multiplier = 1.4; m.material_override = sm
 		"thorn": var c := CylinderMesh.new(); c.top_radius = 0.17; c.bottom_radius = 0.0; c.height = 1.5; c.radial_segments = 7; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.80, 0.68, 0.42); sm.roughness = 0.5; c.material = sm; m.mesh = c
 		"crystal": m.mesh = g.world.prop("heartstone"); m.scale = Vector3(0.7, 1.3, 0.7); var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/crystal.gdshader"); cm.set_shader_parameter("color", Color.from_hsv(randf(), 0.55, 1.0)); cm.set_shader_parameter("glow", 1.0); m.material_override = cm
@@ -68,13 +68,13 @@ static func rain(g: Game, p: Vector3, r: float, n: int, dmg: int, src: String, k
 			if not foes.is_empty() and i % 3 != 2: var e: Foe = foes[i % foes.size()]; t = e.global_position + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)); if e is MawHead: t = e.centre()
 			else: t.y = g.world.height(t.x, t.z)
 			var m := _drop(g, kind); g.world.add_child(m); var top := t + Vector3(randf_range(-2, 2), 10, randf_range(-2, 2)); m.global_position = top
-			var tr := Fx.particles({"n": 16, "once": false, "life": 0.35, "c": c * 1.6, "c2": c, "v": 0.5, "g": Vector3.ZERO, "size": 0.5, "r": 0.1}); m.add_child(tr)
-			var tw := m.create_tween(); tw.set_parallel(); tw.tween_property(m, "global_position", t, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+			var tr := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(1.1 if kind != "star" else 0.7, 6.5); tq.center_offset = Vector3(0, 2.6, 0); var tm := Fx.mat(true); tm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; tm.vertex_color_use_as_albedo = false; tm.albedo_color = Color(c * 1.7, 0.85); tq.material = tm; tr.mesh = tq; tr.top_level = true; tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(tr); tr.global_position = top
+			var tw := m.create_tween(); tw.set_parallel(); tw.tween_property(m, "global_position", t, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_property(tr, "global_position", t, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			if kind in ["rock", "magma", "crystal"]: tw.tween_property(m, "rotation", Vector3(randf() * 5, randf() * 5, 0) if kind != "crystal" else Vector3(0.2, 1, 0.2), 0.34)
 			tw.chain().tween_callback(func() -> void:
-				g.sfx("thud" if kind in ["rock", "magma"] else ("crystal" if kind == "crystal" else "hit"), -6); g.shake(0.2); Fx.burst(g.world, t + Vector3.UP * 0.2, {"n": 18, "c": c * 1.8, "c2": c, "v": 7.0, "size": 0.35, "life": 0.4, "light": 3.0}); Fx.ring(g.world, t + Vector3.UP * 0.15, Color(c, 0.8), 2.2)
+				g.sfx("thud" if kind in ["rock", "magma"] else ("crystal" if kind == "crystal" else "hit"), -6); g.shake(0.2); Fx.burst(g.world, t + Vector3.UP * 0.2, {"n": 22, "c": c * 1.8, "c2": c, "v": 9.0, "size": 0.35, "life": 0.45, "light": 5.0}); Fx.burst(g.world, t + Vector3.UP * 0.4, {"n": 2, "c": c * 1.4, "c2": c, "v": 0.1, "size": 2.6, "life": 0.22}); Fx.ring(g.world, t + Vector3.UP * 0.15, Color(c, 0.8), 2.8)
 				if kind in ["rock", "magma"]: Fx.dust(g.world, t, 8, 1.2)
-				g.strike(t + Vector3.UP * 0.7, 1.5, dmg, Vector3.ZERO, src); if tr: tr.emitting = false
+				g.strike(t + Vector3.UP * 0.7, 1.5, dmg, Vector3.ZERO, src); tr.queue_free()
 				if kind in ["thorn", "crystal"]: var k := m.create_tween(); k.tween_interval(0.7); k.tween_property(m, "scale", Vector3.ONE * 0.01, 0.2); k.tween_callback(m.queue_free)
 				else: m.queue_free()))
 
@@ -97,7 +97,7 @@ static func whirl(g: Game, p: Vector3, go: Vector3, r: float, secs: float, dmg: 
 	var n := Node3D.new(); g.world.add_child(n); n.global_position = p; g.sfx("whirl", 3)
 	for i in 3:
 		var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = 6.5 if tall else 1.5; cy.top_radius = r * (0.95 - i * 0.22) if tall else r * (1.0 - i * 0.2); cy.bottom_radius = (0.5 + i * 0.12) if tall else r * (0.55 - i * 0.15); cy.cap_top = false; cy.cap_bottom = false; cy.radial_segments = 24
-		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", g.world.noise); sm.set_shader_parameter("tint", c); sm.set_shader_parameter("spin", 1.4 + i * 0.5); cy.material = sm; m.mesh = cy; m.position.y = cy.height * 0.5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
+		var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", g.world.noise); sm.set_shader_parameter("tint", c); sm.set_shader_parameter("spin", 1.4 + i * 0.5); sm.set_shader_parameter("gain", 3.0); cy.material = sm; m.mesh = cy; m.position.y = cy.height * 0.5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
 	n.add_child(Fx.particles({"n": 40, "once": false, "life": 0.9, "c": c * 1.5, "c2": c, "v": 4.0, "dir": Vector3.UP, "spread": 60.0, "g": Vector3(0, 2, 0), "size": 0.4, "r": r * 0.6}))
 	var st := {"t": 0.0}; n.scale = Vector3.ONE * 0.1; var tw := n.create_tween()
 	tw.tween_method(func(t: float) -> void:

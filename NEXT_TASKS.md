@@ -1,10 +1,10 @@
 # Next Tasks (build order)
 
 ## Godot version, next
-1. Try preview 2 on Thomas's Android phone and a Windows PC; adjust frame rate and touch controls from that.
-2. Tune the new mechanics from play: boss health, how hard catching is, how often glow returns.
-3. Port the remaining seven creatures. Re-sculpt them with `godot/tools/sculpt` (their old scripts run through it; each needs surfaces, painted eyes and a look).
-4. Replace the synthesised sound effects and music with recorded or free (CC0) ones.
+1. Get Thomas's view of preview 3 on his phone: frame rate with giants on screen, how the music sounds, how hard the Prism Golem is.
+2. Build the next places in Godot. The video shows canyons, caves, ruins and night scenes; the Godot version has only the glade.
+3. Port the remaining seven creatures. Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).
+4. Replace the synthesised sound effects that are left (`.wav` files) with free ones.
 5. Rebuild the hub, then the other regions.
 
 ## C++ version

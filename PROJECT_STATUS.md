@@ -2,11 +2,13 @@
 
 _Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 
-## Godot version (preview 2, 2026-12-26)
+## Godot version (preview 3, 2026-12-26)
 On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a better-fitting engine, on Windows and Android. The first region is rebuilt in `godot/`.
 - **Verified:** `tests/route.gd` plays Whisperwood Glade from the start to the Heartstone, 32 of 32 checks. In-game screenshots were reviewed on the phone renderer. Both builds export; the APK's signature is valid and its packed files start without script errors on Linux.
-- **Not verified:** nobody has run the APK on a phone or the exe on a Windows PC, so touch feel and frame rate are unknown.
+- **Preview 2 on a real phone:** Thomas ran it on his Android phone and said it runs smoothly and the buttons feel right.
+- **Not verified:** preview 3 has not been run on a phone, and no build has been run on a Windows PC. The music was chosen by measuring key, tempo and loudness, not by ear.
 - **Preview 2, verified by `tests/mechanics.gd`** (each one played headless): elemental shells, pouch summoning and companions, eating glow and evolving, catching, lock-on, wind columns, cliff climbing, flying, bombs, light against gloom, the Bramblemaw fight from face-off to end, saving, and the touch buttons.
+- **Preview 3, verified by `tests/mechanics.gd`:** both boss forms (as Fenna and from the pouch), the Prism Golem fight, the Thornguard's shield, ten levels and four shapes, all twenty powers and ultimates, the three-blow combo, music changes, the creature book and credits.
 - **Not ported yet:** Thornroot, Springhop, Frostmaw, Pyrowing, Burrowfang, Stormtail and Abysshell, companion temperaments and orders, and every other region.
 
 ## Direction

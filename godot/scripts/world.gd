@@ -11,6 +11,7 @@ const GOLEM := [-46, 43]
 const WINDS := [[16, -25, 13.0], [25, 1, 11.0], [-16, 8, 10.0]]  # x, z, height of the rising wind
 const HOLD := {"clingtail": [22, -2], "galecrest": [24, -46], "magmaback": [-19, -38], "lumisprite": [-46, 22]}  # cages added after the first layout
 const GLOOM := [-54, -49, 7.0]
+var mists: Array = []  # [centre, material list, how thick]
 var gloom_open := 0.0
 var gloom_at := Vector3.ZERO
 var gloom: ShaderMaterial
@@ -66,6 +67,7 @@ func lift(p: Vector3) -> float:
 	return 0.0
 
 func _murk() -> void:
+	_arena(ground(BOSS[0], BOSS[1]), 17.0, Color(0.22, 0.72, 0.66)); _arena(ground(GOLEM[0], GOLEM[1]), 14.0, Color(0.55, 0.50, 0.95)); _shafts()
 	var c := ground(GLOOM[0], GLOOM[1]); gloom = ShaderMaterial.new(); gloom.shader = load("res://shaders/gloom.gdshader"); gloom.set_shader_parameter("noise_tex", noise); gloom.set_shader_parameter("centre", c)
 	for i in 5: var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = GLOOM[2] * (1.12 - i * 0.17); s.height = s.radius * 1.5; s.radial_segments = 32; s.rings = 14; s.material = gloom; m.mesh = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = c + Vector3.UP * 0.6; add_child(m)
 	moon = Node3D.new(); moon.position = c + Vector3.UP * 1.3; add_child(moon); var h := MeshInstance3D.new(); h.mesh = prop("heartstone"); h.scale = Vector3.ONE * 0.7; var hm := (h.mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial; hm.set_shader_parameter("color", Color(0.75, 0.8, 1.6)); hm.set_shader_parameter("glow", 1.4); h.material_override = hm; moon.add_child(h); var l := OmniLight3D.new(); l.light_color = Color(0.75, 0.8, 1); l.omni_range = 7; l.light_energy = 1.6; moon.add_child(l)
@@ -208,6 +210,12 @@ func _multi(id: String, xs: Array[Transform3D], shadow := true, vis := 0.0) -> v
 	if vis > 0: mi.visibility_range_end = vis
 	add_child(mi)
 
+var _hulls := {}
+## A prop's collision shape is worked out once and shared, which saves many seconds of loading.
+func _hull(id: String) -> ConvexPolygonShape3D:
+	if not _hulls.has(id): _hulls[id] = prop(id).create_convex_shape(true, true)
+	return _hulls[id]
+
 func _plants() -> void:
 	# group by 48 m cells so off-screen groups are culled
 	var g := {}
@@ -220,9 +228,9 @@ func _plants() -> void:
 			if key == "trees":
 				var c := CylinderShape3D.new(); c.height = 6; c.radius = {"tree_a": 0.5, "tree_b": 0.45, "tree_c": 1.0}[q[0]] * q[5]; _body(c, Transform3D(Basis.IDENTITY, t.origin + Vector3.UP * 3), SOLID)
 			elif key == "rocks":
-				var h := prop(q[0]).create_convex_shape(true, true); _body(h, Transform3D(Basis.IDENTITY, t.origin), SOLID).get_child(0).transform.basis = t.basis
+				var h := _hull(q[0]); _body(h, Transform3D(Basis.IDENTITY, t.origin), SOLID).get_child(0).transform.basis = t.basis
 			elif key == "cliffs":
-				var h2 := prop(q[0]).create_convex_shape(true, true); _body(h2, Transform3D(Basis.IDENTITY, t.origin), SOLID).get_child(0).transform.basis = t.basis
+				var h2 := _hull(q[0]); _body(h2, Transform3D(Basis.IDENTITY, t.origin), SOLID).get_child(0).transform.basis = t.basis
 	for k in g: _multi(k[0], g[k], k[3])
 
 func _grass() -> void:
@@ -369,3 +377,21 @@ func melt_ice(dt: float) -> bool:
 func open_cage(id: String) -> void:
 	if not cages.has(id): return
 	var b: Node3D = cages[id]; cages.erase(id); Fx.sparkle(self, b.position + Vector3.UP * 1.2, Color(1, 0.55, 0.85), 60); Fx.dust(self, b.position, 14, 1.4); Fx.ring(self, b.position + Vector3.UP * 0.3, Color(1, 0.7, 0.4, 0.8), 4.0); b.queue_free()
+
+## Layers of drifting mist over a boss's arena.
+func _arena(c: Vector3, r: float, tint: Color) -> void:
+	var ms := []
+	for i in 3:
+		var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2.ONE * r * 2.0; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/mist.gdshader"); sm.set_shader_parameter("noise_tex", noise); sm.set_shader_parameter("tint", tint); sm.set_shader_parameter("layer", float(i)); q.material = sm
+		m.mesh = q; m.position = c + Vector3.UP * (0.35 + i * 0.55); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); ms.append(sm)
+	mists.append([c, ms, 0.0])
+func mist(at_: Vector3, dt: float) -> void:
+	for a in mists: var want := 1.0 if at_ != Vector3.INF and at_.distance_to(a[0]) < 18 else 0.0; a[2] = move_toward(a[2], want, dt * 0.5); for sm: ShaderMaterial in a[1]: sm.set_shader_parameter("rise", a[2])
+
+## Beams of sun coming down through the leaves.
+func _shafts() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 5; var dir := sun.basis.z.normalized()
+	for q in [[-6, 34], [4, 24], [-14, 18], [10, 44], [-26, 6], [26, 30], [-4, 4], [18, -16], [-46, 40], [8, 12], [-20, 44]]:
+		for i in 2:
+			var m := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(r.randf_range(2.0, 4.2), 15.0); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/shaft.gdshader"); sm.set_shader_parameter("seed", r.randf() * 9); sm.set_shader_parameter("power", r.randf_range(0.10, 0.19)); qm.material = sm; m.mesh = qm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 55
+			var up := dir; var side := up.cross(Vector3(cos(i * PI / 2 + r.randf()), 0, sin(i * PI / 2 + r.randf()))).normalized(); m.basis = Basis(side, up, side.cross(up)); m.position = ground(q[0] + r.randf_range(-1.5, 1.5), q[1] + r.randf_range(-1.5, 1.5)) + up * 6.6; add_child(m)

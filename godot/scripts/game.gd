@@ -158,7 +158,7 @@ func pause(v: bool) -> void:
 	if DisplayServer.get_name() != "headless" and not touch_ui: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if v else Input.MOUSE_MODE_CAPTURED
 
 func _process(dt: float) -> void:
-	_t += dt; _loop_t = maxf(0, _loop_t - dt); _music(dt)
+	_t += dt; _loop_t = maxf(0, _loop_t - dt); _music(dt); world.mist(foe_boss.global_position if foe_boss else Vector3.INF, dt)
 	if Input.is_action_just_pressed("book") and state in ["play", "pause"]:
 		if state == "play": pause(true); hud.show_book(true)
 		else: pause(false); return

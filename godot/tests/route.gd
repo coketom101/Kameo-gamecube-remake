@@ -40,8 +40,11 @@ func _initialize() -> void:
 	var e := g.enemies[0]; var n := g.enemies.size(); p.global_position = e.global_position + Vector3(0, 0.5, -7); p.hp = 8; p.bot = {"move": Vector3.ZERO}
 	for i in 420: p.invuln = 0.0 if p.hp == 8 else 1.0; await physics_frame; if p.hp < 8: break
 	ok(p.hp < 8, "a Thornling's lunge costs health")
-	for i in 26: if is_instance_valid(e) and e.state != "dead": p.invuln = 1; face(e.global_position.x, e.global_position.z); await press({"attack": true}); await tick(30)
-	ok(g.enemies.size() == n - 1, "Wisp Bolts beat a Thornling")
+	var shots := 0
+	while is_instance_valid(e) and e.state != "dead" and shots < 45:  # keep in range, as a player would
+		shots += 1; p.invuln = 1; if e.global_position.distance_to(p.global_position) > 9: await go(e.global_position.x, e.global_position.z, {"r": 6.0, "t": 3.0})
+		if is_instance_valid(e): face(e.global_position.x, e.global_position.z); await press({"attack": true}); await tick(34)
+	ok(not is_instance_valid(e) or e.state == "dead", "Wisp Bolts beat a Thornling (%d shots)" % shots)
 	# cracked wall: bolts fail, the charge works
 	p.set_form("stonehorn"); ok(p.form == "stonehorn", "transform into Stonehorn"); await tick(20); p.set_form("fenna"); await tick(10)
 	ok(await go(1, -10) and await go(9, -15) and await go(16.2, -18.3), "reach the ledges")

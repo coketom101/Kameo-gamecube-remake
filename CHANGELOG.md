@@ -1,5 +1,19 @@
 # Changelog
 
+## Godot preview 3 (2026-12-26): bosses to play as, levels, powers and music
+Style and mechanics are measured against the reference video. Everything in it is an original reconstruction; nothing from the video is in the game.
+- **Beaten bosses join Fenna.** The Bramblemaw and the new Prism Golem can be turned into or thrown from the pouch. Their attacks carry every element, so they get through any shell.
+- **New boss, the Prism Golem.** It sleeps until the Bramblemaw is beaten. Its crystals change between fire, water and stone; the element that beats the colour cracks them and brings it to its knees.
+- **New soldier, the Thornguard:** a tall armoured brute whose shield stops blows from the front.
+- **Ten levels and four shapes for every creature**, by eating glow. The last shape is two and a half times the first one's size. Each shape has its own name. Fenna levels up from glimmer motes.
+- **Twenty new moves.** Every form has a Power from level 3 and an Ultimate from level 6: earthquakes, tornadoes, whirlpools, falling stars and more. Creatures thrown from the pouch use theirs too.
+- **Bosses are much bigger**, with mist over their arenas.
+- **Animation:** Fenna has a three-blow combo, a throw, a cast, a cheer and an idle fidget. Creatures, foes and bosses roar, eat, land, get stunned and swing two ways. Heads turn to look at things, and hair and tails swing behind the movement.
+- **Music:** five free tunes that fade between title, glade, high ground, fights and bosses. Sixteen new sound effects. Credits screen.
+- **Catching** is now seen from behind Fenna, with the live creature on the end of the thread.
+- **Creature book** (M, or in the pause menu): each form live, its level, its next shape and its four moves.
+- Sunbeams through the trees. Loading is about ten times quicker (20 s to 2 s in the headless test).
+
 ## Godot preview 2 (2026-12-26): the mechanics seen in the reference video
 The ideas come from watching the GameCube-era part of the prototype video. All characters, names, art and rules here are an original reconstruction.
 - **Pouch summoning.** Fenna throws up to two creatures from the pouch. They follow her, fight beside her and pick foes their element can beat. One tap throws the best two, another calls them back.

@@ -77,10 +77,10 @@ func podium(px: Vector2i, column := false) -> Dictionary:
 	return d
 func on_podium(d: Dictionary, id: String, st: int, clip := "idle") -> void:
 	if d.m: d.m.queue_free()
-	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = PI + 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
+	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
 	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback"]: far *= 1.15
 	(d.cam as Camera3D).look_at_from_position(Vector3(0, h * 0.75 + 0.15, -far), Vector3(0, h * 0.5, 0)); (d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1, h) * 0.8
+	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1.0, h) * 0.5
 func off_podium(d: Dictionary) -> void:
 	(d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_DISABLED; if d.m: d.m.queue_free(); d.m = null
 func flash(c: Color) -> void: white.color = Color(c.lightened(0.5), 0.38); create_tween().tween_property(white, "color:a", 0.0, 0.35)
@@ -287,10 +287,10 @@ func _book_ui() -> void:
 	for id: String in ["fenna"] + Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2]:
 		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(122, 122); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 100); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
 	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 396; book.add_child(back)
-	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -640; pic.offset_right = -280; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
-	for q in [["name", 42, fancy, -330, 60, 300], ["lv", 23, body, -330, 170, 300], ["grow", 18, body, -330, 236, 300], ["moves", 21, body, -640, 396, 610]]:
+	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -650; pic.offset_right = -290; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
+	for q in [["name", 36, fancy, -280, 50, 260], ["lv", 23, body, -280, 170, 260], ["grow", 18, body, -280, 236, 260], ["moves", 21, body, -640, 396, 610]]:
 		var l := Label.new(); _lab(l, q[1], q[2]); l.set_anchors_preset(Control.PRESET_TOP_RIGHT); l.offset_left = q[3]; l.offset_right = q[3] + q[5]; l.offset_top = q[4]; l.autowrap_mode = TextServer.AUTOWRAP_WORD; book.add_child(l); book_l[q[0]] = l
-	var bar := ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.set_anchors_preset(Control.PRESET_TOP_RIGHT); bar.offset_left = -330; bar.offset_right = -50; bar.offset_top = 212; bar.offset_bottom = 226; book.add_child(bar); book_l.bar = bar
+	var bar := ProgressBar.new(); bar.max_value = 1; bar.show_percentage = false; bar.set_anchors_preset(Control.PRESET_TOP_RIGHT); bar.offset_left = -280; bar.offset_right = -40; bar.offset_top = 212; bar.offset_bottom = 226; book.add_child(bar); book_l.bar = bar
 	for q in [["fill", Color(0.6, 0.9, 1.0)], ["background", Color(0.02, 0.05, 0.08)]]: var st := StyleBoxFlat.new(); st.bg_color = q[1]; st.set_corner_radius_all(7); bar.add_theme_stylebox_override(q[0], st)
 func show_book(v: bool) -> void:
 	if book.visible == v: return

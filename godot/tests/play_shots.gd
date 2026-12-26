@@ -5,10 +5,10 @@ var tick_n := 0
 var p: Player
 func sim(n: int) -> void:
 	# only every 12th frame is drawn, which keeps particles moving without a GPU
-	for i in n: tick_n += 1; RenderingServer.render_loop_enabled = tick_n % 30 == 0 or (n > 9 and i > n - 5); await physics_frame
+	for i in n: tick_n += 1; RenderingServer.render_loop_enabled = tick_n % 40 == 0 or (n > 9 and i > n - 4); await physics_frame
 	RenderingServer.render_loop_enabled = true
 func shot(dir: String, n: String) -> void:
-	for i in 3: await process_frame
+	for i in 2: await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("%s/%s.png" % [dir, n]); print("shot ", n)
 func put(x: float, z: float, yaw: float, form := "fenna", pitch := -0.16) -> void:
@@ -19,7 +19,7 @@ func run(yaw: float, n: int, o := {}) -> void:
 	var b := {"move": Vector3(-sin(yaw), 0, -cos(yaw))}; b.merge(o); p.bot = b; g.mouse_idle = 0; await sim(n)
 func _initialize() -> void:
 	var a := OS.get_cmdline_user_args(); var want := Array(a.slice(1)).filter(func(s: String) -> bool: return not s.begins_with("--")); g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await process_frame; p = g.player
-	if OS.has_environment("FAST"): root.msaa_3d = Viewport.MSAA_DISABLED; root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA  # drawing without a GPU
+	if OS.has_environment("FAST"): g.world.quality(0); root.scaling_3d_scale = 0.75; root.msaa_3d = Viewport.MSAA_DISABLED; root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA  # drawing without a GPU
 	p.bot = {"move": Vector3.ZERO}
 	var w := func(n: String) -> bool: return want.is_empty() or n in want
 	if w.call("title"): await sim(90); await shot(a[0], "title")
@@ -49,6 +49,20 @@ func _initialize() -> void:
 		for i in 200: await sim(1); if g.state == "versus": break
 		p.bot = {"move": Vector3.ZERO}; await sim(60); await shot(a[0], "versus"); await sim(200); p.invuln = 99; await sim(40); await shot(a[0], "boss"); for i in 400: await sim(1); if g.boss.heads.any(func(h: MawHead) -> bool: return h.state == "stuck"): break
 		await sim(12); await shot(a[0], "slam"); g.boss.reset()
+	if w.call("giants"): put(-3, 41, 0.0); g.grow.stonehorn = 38; g.grow.emberclaw = 38; g.throw("stonehorn"); g.throw("emberclaw"); for x: float in [-6.0, -1.0, 2.5]: foe.call("thornling", x, 31.0)
+	if w.call("giants"): await sim(50); g.cam_pitch = 0.02; g.cam_yaw = 0.25; await sim(8); await shot(a[0], "giants"); await sim(45); await shot(a[0], "giants2")
+	if w.call("giant"): g.grow.bramblemaw = 38; g.rescue("bramblemaw", true); put(-3, 41, 0.0, "bramblemaw"); foe.call("thornguard", -3, 33.0); await sim(70); await shot(a[0], "giant")
+	for id: String in Forms.S:
+		for u in 2:
+			if not w.call(id + str(u)): continue
+			g.grow[id] = 38; g.got.assign(range(24)); if id not in g.unlocked: g.rescue(id, true)
+			put(-3, 41, 0.0, id); for x: float in [-5.0, -1.5]: var e4: Thornling = foe.call("thornling", x, 35.0); e4.hp = 60
+			await sim(12); p.invuln = 9; p.energy = 1; p.pow_t = 0; p.ult_t = 0; p.bot = {"move": Vector3.ZERO, "ultra" if u else "power": true}; await sim(1); p.bot = {"move": Vector3.ZERO}; await sim(34 if u == 0 else 48); await shot(a[0], id + str(u)); await sim(26); await shot(a[0], id + str(u) + "b")
+	if w.call("golem"): g.flags.maw = true; put(-46, 52.2, 0.0); await sim(8); await sim(70); await shot(a[0], "golem_vs"); await sim(170); p.invuln = 99; await sim(50); await shot(a[0], "golem"); for i in 700: await sim(1); if g.golem.state in ["smash", "shards"] and g.golem.t > 1.28: break
+	if w.call("golem"): await shot(a[0], "golem_hit"); g.golem.damage(6, Vector3.FORWARD, {"fire": "tidefin", "water": "emberclaw", "stone": "stonehorn"}[g.golem.shell]); await sim(60); await shot(a[0], "golem_down")
+	if w.call("guard"): put(-3, 39, 0.0); foe.call("thornguard", -3, 33.5); await sim(75); await shot(a[0], "guard"); await sim(50); await shot(a[0], "guard2")
+	if w.call("book"): for q in [["fenna", 12], ["stonehorn", 30], ["emberclaw", 9], ["tidefin", 3], ["bramblemaw", 14]]: g.grow[q[0]] = q[1]; if q[0] not in g.unlocked and q[0] != "fenna": g.rescue(q[0], true)
+	if w.call("book"): put(-2, 36, 0.0, "stonehorn"); g.pause(true); await sim(2); await shot(a[0], "pause"); g.hud.show_book(true); await sim(6); await shot(a[0], "book"); g.hud.show_book(false); g.hud.show_credits(true); await sim(2); await shot(a[0], "credits"); g.pause(false)
 	if w.call("cling"): put(-8, -26, 0.0, "clingtail"); p.bot = {"move": Vector3(0, 0, -1)}; await sim(66); g.cam_yaw = -0.5; g.cam_pitch = 0.1; g.mouse_idle = 0; await sim(10); await shot(a[0], "cling")
 	if w.call("fly"): put(4, -4, 0.0, "galecrest"); p.bot = {"move": Vector3(0, 0, -1), "jump": true, "hold": true}; await sim(1); p.bot.jump = false; for i in 4: await sim(16); p.bot.jump = true; await sim(1); p.bot.jump = false
 	if w.call("fly"): g.cam_pitch = -0.05; await sim(12); await shot(a[0], "fly")

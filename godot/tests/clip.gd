@@ -1,15 +1,16 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss. The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
 var k := 0
+var fps := float(OS.get_environment("FPS")) if OS.has_environment("FPS") else 24.0
 func rec(secs: float, b := {}, turn := 0.0) -> void:
-	for i in int(secs * 24):
+	for i in int(secs * fps):
 		var o := b.duplicate(); if not o.has("move"): o.move = Vector3.ZERO
-		p.bot = o; for key in ["attack", "special", "jump"]: b.erase(key)
-		if turn != 0.0: g.cam_yaw += turn / 24.0
+		p.bot = o; for key in ["attack", "special", "jump", "power", "ultra"]: b.erase(key)
+		if turn != 0.0: g.cam_yaw += turn / fps
 		g.mouse_idle = 0; p.invuln = 99; await process_frame; await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%04d.jpg" % [dir, k], 0.93); k += 1
 func way(yaw: float, extra := {}) -> Dictionary:
@@ -26,7 +27,30 @@ func _initialize() -> void:
 	if OS.has_environment("FAST"): root.msaa_3d = Viewport.MSAA_DISABLED; root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA  # drawing without a GPU
 	
 	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]
+	if OS.has_environment("FAST"): g.world.quality(1); root.msaa_3d = Viewport.MSAA_DISABLED
+	var foe := func(kd: String, x: float, z: float, hp := 0) -> Foe: g.spawn_foe(kd, g.world.ground(x, z)); var e: Foe = g.enemies[-1]; e.home = e.position; e.hp = hp if hp > 0 else e.hp; return e
+	var grown := func(id: String) -> void: g.grow[id] = 38; if id not in g.unlocked: g.rescue(id, true)
 	match a[1]:
+		"guard":
+			g.enemies.clear(); await put(-2, 40, 0.0); var tg: Foe = foe.call("thornguard", -2.6, 33.5); await rec(1.3)
+			for i in 6: if is_instance_valid(tg): p.yaw = atan2(-(tg.global_position.x - p.global_position.x), -(tg.global_position.z - p.global_position.z)); await rec(0.45, {"attack": true})
+			await rec(0.6)
+		"giants":
+			grown.call("stonehorn"); grown.call("emberclaw"); await put(-3, 42, 0.0); g.cam_pitch = 0.0; for q in [["thornguard", -3.5, 32.0], ["thornling", -7.0, 32.0], ["thornling", 0.5, 31.0]]: foe.call(q[0], q[1], q[2], 14)
+			await rec(0.4); g.throw("stonehorn"); g.throw("emberclaw"); await rec(5.0)
+		"morph":
+			grown.call("bramblemaw"); await put(-3, 42, 0.0); g.cam_pitch = -0.05; for q in [["boulderling", -4.5, 33.0], ["cinderling", -1.5, 32.5], ["rimeling", -6.5, 34.0]]: foe.call(q[0], q[1], q[2], 30)
+			await rec(0.5); p.set_form("bramblemaw"); await rec(1.5); await rec(1.1, {"special": true}); p.energy = 1; p.pow_t = 0; await rec(2.2, {"ultra": true})
+		"powers":
+			for q in [["galecrest", "ultra", 2.6], ["prismgolem", "ultra", 2.4]]: grown.call(q[0]); await put(-3, 42, 0.0, q[0]); g.cam_pitch = -0.08; foe.call("thornling", -5.0, 35.0, 60); foe.call("thornling", -1.5, 34.5, 60); await rec(0.5); p.energy = 1; p.pow_t = 0; p.ult_t = 0; await rec(q[2], {q[1]: true})
+		"golem":
+			g.flags.maw = true; g.flags.golem_hint = true; await put(-46, 52.4, 0.0); g.golem.wake(); await rec(3.7); g.grow.tidefin = 14; p.set_form("tidefin"); g.lock = g.golem; p.global_position.z += 3
+			for i in 4: await rec(0.55, {"attack": true})
+			await rec(1.0)
+		"book":
+			for q in [["fenna", 0], ["stonehorn", 38], ["emberclaw", 20], ["tidefin", 6], ["bramblemaw", 38], ["prismgolem", 14]]: if q[0] != "fenna": grown.call(q[0]); g.grow[q[0]] = q[1]
+			await put(-2, 38, 0.0); g.pause(true); g.hud.show_book(true); for id: String in ["bramblemaw", "stonehorn", "prismgolem"]: (g.hud.book_btn[id] as Button).grab_focus(); await rec(0.9)
+			g.pause(false)
 		"run":
 			await put(0.6, 50, 0.0); await rec(2.4, way(0.0)); await rec(1.5, way(0.05, {"jump": true, "hold": true})); await rec(0.8, way(0.1))
 		"fight":

@@ -15,6 +15,12 @@ var gaze: Gaze
 var stage := 0
 var _busy := 0.0
 
+static var _none: ShaderMaterial
+## One shared material that draws nothing, for the parts of later shapes.
+static func _hidden() -> ShaderMaterial:
+	if _none == null: _none = ShaderMaterial.new(); _none.shader = Shader.new(); _none.shader.code = "shader_type spatial;render_mode shadows_disabled;void vertex(){VERTEX=vec3(0.0);}void fragment(){discard;}"
+	return _none
+
 static func make(id: String, stage_ := 0) -> CharModel:
 	var m := CharModel.new()
 	m.name = id
@@ -31,6 +37,8 @@ static func make(id: String, stage_ := 0) -> CharModel:
 				sm.shader = load("res://shaders/wing.gdshader")
 			elif "glow" in n and (id in ["emberclaw", "cinderling", "maw_fire", "magmaback"] or (id == "bramblemaw" and "stage2" in n)):
 				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
+			elif "glow" in n and id == "prismgolem":
+				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color(0.70, 0.52, 1.0)); sm.set_shader_parameter("glow", 0.25); m.glow.append(sm)
 			else:
 				sm.shader = load("res://shaders/creature.gdshader")
 				if "clay" in n:
@@ -42,9 +50,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 				m.mats.append(sm)
 			var hidden := ("stage1" in n and stage_ < 1) or ("stage2" in n and stage_ < 2)
 			if hidden:
-				sm = ShaderMaterial.new()
-				sm.shader = Shader.new()
-				sm.shader.code = "shader_type spatial;render_mode shadows_disabled;void vertex(){VERTEX=vec3(0.0);}void fragment(){discard;}"
+				sm = _hidden()
 			mi.set_surface_override_material(i, sm)
 	m.anim = s.find_child("AnimationPlayer", true, false)
 	for a in m.anim.get_animation_list():
@@ -57,6 +63,10 @@ const SWAY := {"fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2
 func _secondary(id: String) -> void:
 	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")
 	if hd >= 0: gaze = Gaze.new(); gaze.bone = hd; sk.add_child(gaze)
+	if id == "prismgolem":  # two lights in the dark of its visor, the colour of its crystals
+		var rest := sk.get_bone_global_rest(hd); var at_ := BoneAttachment3D.new(); at_.bone_name = "head"; sk.add_child(at_)
+		var em := ShaderMaterial.new(); em.shader = load("res://shaders/crystal.gdshader"); em.set_shader_parameter("color", Color.WHITE); em.set_shader_parameter("glow", 2.4); glow.append(em)
+		for x: float in [-0.1, 0.1]: var e := MeshInstance3D.new(); var sp_ := SphereMesh.new(); sp_.radius = 0.05; sp_.height = 0.07; sp_.radial_segments = 12; sp_.rings = 6; sp_.material = em; e.mesh = sp_; at_.add_child(e); e.transform = rest.affine_inverse() * Transform3D(Basis.IDENTITY, Vector3(x, 2.08, signf(rest.origin.z) * 0.81))
 	if not SWAY.has(id): return
 	var sp := SpringBoneSimulator3D.new(); sp.setting_count = SWAY[id].size(); var i := 0
 	for q: Array in SWAY[id]:
@@ -73,7 +83,7 @@ func look(at_: Vector3, dt: float) -> void:
 		if absf(y) < 1.9: want = Vector2(clampf(y, -1.0, 1.0), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.5, 0.6))
 	gaze.turn = gaze.turn.lerp(want, 1 - exp(-6 * dt))
 
-func tint(c: Color) -> void: for g in glow: g.set_shader_parameter("tint", c)
+func tint(c: Color) -> void: for g in glow: g.set_shader_parameter("tint", c); g.set_shader_parameter("color", c)
 
 func has_clip(c: String) -> bool:
 	return anim.has_animation(c)

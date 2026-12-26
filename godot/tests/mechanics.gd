@@ -44,7 +44,7 @@ func growing() -> void:
 	await clear(); await put(-2, 36); g.grow.clear(); for i in 3: g.spawn_bug(p.global_position + Vector3(0, 1, 0)); await tick(5)
 	ok(g.trail() == 3, "Fenna gathers glow"); p.set_form("emberclaw"); await tick(150); ok(g.grow.get("emberclaw", 0) == 3, "a creature eats it when she changes")
 	g.spawn_bug(g.world.ground(-2, 32.5) + Vector3.UP * 1.2); await tick(3); await press({"attack": true}); await tick(90); ok(g.grow.emberclaw == 4, "a creature leaps at glow to eat it (%d)" % g.grow.emberclaw)
-	g.spawn_bug(p.global_position + Vector3.UP); await tick(60); ok(g.stage("emberclaw") == 1 and p.model.stage == 1 and p.model.scale.x > 1.2, "five make it evolve"); g.grow.emberclaw = 13; g.feed("emberclaw", p); ok(p.model.stage == 2, "fourteen reach the third shape"); g.grow.emberclaw = 29; g.feed("emberclaw", p); await tick(5); ok(g.stage("emberclaw") == 3 and p.model.scale.x > 2.2 and p.size() == 2.1, "thirty make it fully grown and twice the size")
+	g.spawn_bug(p.global_position + Vector3.UP); await tick(60); ok(g.stage("emberclaw") == 1 and p.model.stage == 1 and p.model.scale.x > 1.2, "five make it evolve"); g.grow.emberclaw = 13; g.feed("emberclaw", p); ok(p.model.stage == 2, "fourteen reach the third shape"); g.grow.emberclaw = 29; g.feed("emberclaw", p); await tick(5); ok(g.stage("emberclaw") == 3 and p.model.scale.x > 2.2 and p.size() == 2.5, "thirty make it fully grown, two and a half times the size")
 	await clear(); p.set_form("fenna"); var e := still("thornling", -2, 33); g.caught["thornling"] = 1; await tick(4); await hit(e, 7); ok(g.bugs.size() == 2, "a beaten foe drops glow (%d)" % g.bugs.size())
 	g.throw("stonehorn"); await tick(240); ok(g.grow.get("stonehorn", 0) >= 1, "a companion finds glow and eats it"); g.caught.clear()
 
@@ -171,7 +171,7 @@ func bossforms() -> void:
 		g.grow[id] = 5; await clear(); await put(-2, 38, id); ok(p.form == id, "Fenna becomes the %s" % Elements.title(id))
 		for q in [["boulderling", "stone"], ["cinderling", "fire"], ["rimeling", "ice"]]: var e := still(q[0], -2, 35.6); e.set_physics_process(false); await tick(4); var hp := e.hp; await hit(e, 2); ok(not is_instance_valid(e) or e.hp < hp, "%s gets through %s shells" % [id, q[1]]); await clear(); await put(-2, 38, id)
 		var e2 := still("thornling", -2, 33.5); e2.hp = 40; e2.set_physics_process(false); await tick(3); face(e2.global_position); await press({"special": true}); await tick(110); ok(e2.hp < 40, "%s: %s hits (%d damage)" % [id, p.S().spc, 40 - e2.hp])
-		await clear(); await put(-2, 38); g.throw(id); await tick(40); ok(g.out.size() == 1 and g.out[0].id == id, "and can throw it from the pouch"); var e3 := still("thornling", -2, 32); for i in 900: p.invuln = 1; await physics_frame; if not is_instance_valid(e3): break
+		await clear(); await put(-2, 38); g.throw(id); await tick(40); ok(g.out.size() == 1 and g.out[0].id == id, "and can throw it from the pouch"); g.caught["thornling"] = 1; var e3 := still("thornling", -2, 32); for i in 900: p.invuln = 1; await physics_frame; if not is_instance_valid(e3): break
 		ok(not is_instance_valid(e3), "where it fights by itself")
 	g.grow.clear(); await clear()
 
@@ -202,8 +202,10 @@ func touch() -> void:
 	g.page = 0; await tap(t, g.hud.slots[2], 4); ok(p.form == "emberclaw", "tapping a portrait changes form"); await tap(t, g.hud.slots[0], 4); await tap(t, g.hud.slots[3], 40); ok(p.form == "fenna" and g.companion("tidefin") != null, "holding a portrait throws that creature")
 	await tick(30); await tap(t, at(t, "pouch"), 5); ok(g.out.is_empty(), "the Recall button works"); var e2 := still("thornling", -2, 33); await tick(4); await tap(t, at(t, "lock"), 4); ok(g.lock == e2, "the Lock button works")
 	ok(at(t, "catch") == Vector2.INF, "no Catch button until something is dazed"); e2.state = "dazed"; (e2 as Thornling).daze_t = 6; e2.hp = 1; await tap(t, at(t, "catch"), 4); ok(g.state == "aim", "the Catch button appears and works"); g.state = "play"; var pg := g.page; await tap(t, Vector2(1156, 104), 3); ok(g.page != pg, "tapping the middle turns the page")
-	var clash := ""
+	e2.state = "dazed"; g.grow.stonehorn = 38; p.set_form("stonehorn"); await tick(3); ok(at(t, "power") != Vector2.INF and at(t, "ultra") != Vector2.INF and at(t, "catch") != Vector2.INF, "Power and Ultra buttons appear once learned")
+	p.energy = 1; p.bot = {}; await tap(t, at(t, "power"), 3); p.bot = {"move": Vector3.ZERO}; ok(p.energy < 0.8, "the Power button works"); var clash := ""
 	for a in t.buttons():
+		for sl in g.hud.slots: if a[1].distance_to(sl) < a[2] + 30: clash += "%s/portrait " % a[0]
 		for b in t.buttons(): if a[0] < b[0] and a[1].distance_to(b[1]) < a[2] + b[2]: clash += "%s/%s " % [a[0], b[0]]
 	ok(clash == "", "no buttons overlap " + clash)
 	g.touch_ui = false; t.queue_free(); g.hud.touch = null

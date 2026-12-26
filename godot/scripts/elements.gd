@@ -20,7 +20,7 @@ const WHO := {"stone": "Stonehorn", "fire": "Emberclaw", "water": "Tidefin", "le
 const GROW := [5, 14, 30]  # glow eaten to reach stage 1, 2 and 3 (levels 3, 6 and 9)
 const LEVELS := [2, 5, 8, 11, 14, 19, 24, 30, 38]  # glow eaten to reach levels 2 to 10
 const MOTES := [2, 5, 7, 9, 12, 15, 18, 21, 25]  # Fenna grows with the glimmer motes she gathers instead
-const SIZE := [1.0, 1.18, 1.45, 2.1]  # the last stage towers over Fenna
+const SIZE := [1.0, 1.18, 1.5, 2.5]  # the last stage towers over Fenna
 const NAMES := {"stonehorn": ["Pebblehorn", "Stonehorn", "Ridgehorn", "Mountainhorn"], "emberclaw": ["Emberkit", "Emberclaw", "Blazeclaw", "Infernoclaw"], "tidefin": ["Tidepup", "Tidefin", "Wavefin", "Tidelord"],
 	"clingtail": ["Stickling", "Clingtail", "Vinetail", "Cragclinger"], "galecrest": ["Breezling", "Galecrest", "Stormcrest", "Cyclonecrest"], "magmaback": ["Cinderback", "Magmaback", "Furnaceback", "Calderaback"], "lumisprite": ["Glimling", "Lumisprite", "Dawnsprite", "Starsprite"],
 	"bramblemaw": ["Bramblebud", "Bramblemaw", "Thornmaw", "Elder Bramblemaw"], "prismgolem": ["Prism Shard", "Prism Golem", "Prism Titan", "Prism Colossus"]}
