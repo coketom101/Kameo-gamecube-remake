@@ -92,6 +92,7 @@ func remodel() -> void:
 	models[form].queue_free(); models.erase(form); var f := form; form = ""; model = null; set_form(f, false); invuln = maxf(invuln, 1.0); create_tween().tween_method(model.flash, 2.2, 0.0, 0.8)
 
 func intent() -> Dictionary:
+	if game.state == "scene": return {"move": Vector3.ZERO}
 	if not bot.is_empty(): return bot
 	if game.state != "play": return {"move": Vector3.ZERO}
 	var v := Input.get_vector("left", "right", "fwd", "back")

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	p.bot = {"move": Vector3.ZERO}
 	var w := func(n: String) -> bool: return want.is_empty() or n in want
 	if w.call("title"): await sim(90); await shot(a[0], "title")
-	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]
+	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]
 	if w.call("run"): put(0.6, 50, 0.0); await run(0.0, 55); await shot(a[0], "run")
 	g.hud.card.visible = false; g.hud.msg_t = 0
 	if w.call("fight"):

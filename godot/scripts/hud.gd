@@ -55,7 +55,7 @@ func setup(g: Game) -> void:
 	_lab(ban_a, 48, fancy); _lab(ban_b, 24, body); for l in [ban_a, ban_b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban.add_child(l)
 	ban_b.autowrap_mode = TextServer.AUTOWRAP_WORD; ban_b.custom_minimum_size.x = 620; ban_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if game.touch_ui: _safe_area(); touch = TouchPad.new(); play.add_child(touch); touch.setup(game, self)
-	_card_ui(); _evo_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui(); _book_ui(); _credits_ui(); _chat_ui(); _tasks_ui()
+	_scene_ui(); _card_ui(); _evo_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui(); _book_ui(); _credits_ui(); _chat_ui(); _tasks_ui()
 
 func _lab(l: Label, size: int, f: Font, c := Color(1, 0.97, 0.88)) -> void:
 	l.add_theme_font_override("font", f); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.add_theme_color_override("font_outline_color", Color(0.05, 0.10, 0.12, 0.9)); l.add_theme_constant_override("outline_size", int(size * 0.28)); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -253,6 +253,7 @@ func _mid(t: String, f: Callable) -> Button: var b := _btn(t, f); b.size_flags_h
 func _begin(fresh: bool) -> void:
 	if game.state != "title": return
 	title.visible = false; play.visible = true; game.start(fresh)
+	if fresh: var first := msg_full; game.story.opening(func() -> void: msg_box.visible = false; title_card(game.world.title); say(first))
 
 func _btn(t: String, f: Callable) -> Button:
 	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(340, 62); b.add_theme_font_override("font", body); b.add_theme_font_size_override("font_size", 27); b.add_theme_color_override("font_color", Color(1, 0.97, 0.88))
@@ -275,7 +276,7 @@ func _pause_ui() -> void:
 
 func _process(dt: float) -> void:
 	if not get_tree().paused: duo_t = maxf(0, duo_t - dt)
-	pop = maxf(0, pop - dt * 4); _chat_step(dt)
+	pop = maxf(0, pop - dt * 4); _chat_step(dt); _scene_step(dt)
 	(menu.get_node("V/G") as Button).text = "Graphics: " + ["Low", "Medium", "High"][game.quality]
 	if play.visible: disc.queue_redraw()
 	if msg_box.visible:
@@ -423,3 +424,24 @@ func show_tasks(v: bool) -> void:
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 18); task_list.add_child(row); var dot := Label.new(); _lab(dot, 34, fancy, [Color(1, 0.86, 0.5), Color(0.6, 1.0, 0.6), Color(0.55, 0.65, 0.68)][q[2]]); dot.text = ["!", "?", "*"][q[2]]; dot.custom_minimum_size = Vector2(34, 0); dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; row.add_child(dot)
 		var v2 := VBoxContainer.new(); v2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v2.add_theme_constant_override("separation", -2); row.add_child(v2); var a := Label.new(); _lab(a, 27, fancy, Color(1, 0.93, 0.7) if q[2] < 2 else Color(0.65, 0.72, 0.74)); a.text = q[0] + ("   done" if q[2] == 2 else ""); v2.add_child(a); var b := Label.new(); _lab(b, 20, body, Color(0.92, 0.95, 0.95) if q[2] < 2 else Color(0.65, 0.72, 0.74)); b.text = q[1]; b.autowrap_mode = TextServer.AUTOWRAP_WORD; v2.add_child(b)
 	(tasks.get_node("Back") as Button).grab_focus()
+
+# ---- story scenes ----------------------------------------------------------------------------------------------------
+var scene_root := Control.new()
+var scene_bars: Array[ColorRect] = []
+var scene_txt := Label.new()
+var scene_go := Label.new()
+var scene_n := 0.0
+var _scene_tw: Tween
+func _scene_ui() -> void:
+	scene_root.set_anchors_preset(Control.PRESET_FULL_RECT); scene_root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(scene_root); root.move_child(scene_root, white.get_index()); scene_root.visible = false
+	for i in 2: var b := ColorRect.new(); b.color = Color(0.02, 0.03, 0.04); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.set_anchors_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE); scene_root.add_child(b); scene_bars.append(b)
+	_lab(scene_txt, 30, body); scene_txt.autowrap_mode = TextServer.AUTOWRAP_WORD; scene_txt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; scene_txt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; scene_txt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); scene_txt.offset_left = -470; scene_txt.offset_right = 470; scene_txt.offset_top = -98; scene_txt.offset_bottom = -8; scene_root.add_child(scene_txt)
+	_lab(scene_go, 20, body, Color(0.85, 0.88, 0.85)); scene_go.text = "Skip" if game.touch_ui else "Space  Next     Esc  Skip"; scene_go.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); scene_go.offset_left = -330 - inset.y; scene_go.offset_right = -34 - inset.y; scene_go.offset_top = 20; scene_go.offset_bottom = 56; scene_go.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; scene_root.add_child(scene_go)
+func scene_open() -> void:
+	scene_root.visible = true; play.visible = false; if _scene_tw: _scene_tw.kill()
+	_scene_tw = create_tween().set_parallel(); for i in 2: var b := scene_bars[i]; b.offset_top = 0; b.offset_bottom = 0; _scene_tw.tween_property(b, "offset_bottom" if i == 0 else "offset_top", 72.0 if i == 0 else -106.0, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+func scene_line(t: String) -> void: scene_txt.text = t; scene_n = 0; scene_txt.visible_characters = 0
+func scene_typing() -> bool: return scene_n < scene_txt.text.length()
+func scene_all() -> void: scene_n = scene_txt.text.length(); scene_txt.visible_characters = -1
+func scene_close() -> void: scene_root.visible = false; play.visible = true
+func _scene_step(dt: float) -> void: if scene_root.visible and scene_typing(): scene_n += dt * 42; scene_txt.visible_characters = int(scene_n)

@@ -33,6 +33,7 @@ var karst: Karstback
 var dusk: Duskwarden
 var quests := Quests.new(self)
 var bonds := Bonds.new(self)
+var story := Story.new(self)
 var team_t := -1.0  # the left stick is down: a press is a team attack, holding it is a fusion
 var folk: Array[Villager] = []
 var chat := {}  # the conversation in progress
@@ -272,6 +273,7 @@ func _process(dt: float) -> void:
 		elif world is VillageWorld: quests.tick(dt)
 	elif state == "talk": _talking()
 	elif state == "fuse": bonds.scene(dt)
+	elif state == "scene": story.tick(dt)
 	elif state == "aim" or state == "vortex": _catching(dt)
 	elif state == "card" and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): close_card()
 	if foe_boss and foe_boss.state in ["sleep", "asleep"]: foe_boss = null
@@ -311,6 +313,7 @@ func _camera(dt: float) -> void:
 	if state == "talk" and is_instance_valid(chat.get("who")):  # past Fenna's shoulder to whoever is speaking
 		var o: Vector3 = chat.who.global_position; var ways := o - player.global_position; ways.y = 0; ways = ways.normalized() if ways.length() > 0.1 else player.forward(); var side: Vector3 = Vector3(-ways.z, 0, ways.x) * float(chat.side); var tall: float = Villager.WHO[chat.who.id].tall
 		var a2: Vector3 = player.global_position - ways * 1.5 + side * 1.15 + Vector3.UP * 1.75; a2.y = maxf(a2.y, world.height(a2.x, a2.z) + 1.2); var b2 := o + Vector3.UP * tall * 0.58; cam.look_at_from_position(cam.position.lerp(a2, 1 - exp(-5 * dt)), cam.position + (-cam.basis.z).lerp((b2 - cam.position).normalized(), 1 - exp(-7 * dt)) * 5.0); cam.fov = lerpf(cam.fov, 42.0, 1 - exp(-4 * dt)); cam_pos = player.global_position + Vector3.UP * 1.3; world.eye_at(cam.position, dt); return
+	if state == "scene": story.frame(); cam_pos = player.global_position + Vector3.UP * 1.4; world.eye_at(cam.position, dt); return
 	if state == "fuse":  # circles the two lights, then what they have become
 		var c: Vector3 = bonds.show.c; var r: float = (4.6 if not bonds.show.done else 5.2) * (0.6 + 0.4 * Elements.SIZE[bonds.stage(bonds.show.id)]); var yw: float = bonds.show.yaw + 0.9 * smoothstep(0.0, 1.0, bonds.show.t) * (1.0 - smoothstep(2.0, 2.7, bonds.show.t)); var at_ := c + Vector3(sin(yw), 0.30, cos(yw)) * r; at_.y = maxf(at_.y, world.height(at_.x, at_.z) + 0.5); var look: Vector3 = c + Vector3.UP * 0.95 * (0.6 + 0.4 * Elements.SIZE[bonds.stage(bonds.show.id)])
 		var hq := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(look, at_, GladeWorld.SOLID)); if hq: at_ = look + (hq.position - look) * 0.92
@@ -400,7 +403,11 @@ func rescue(id: String, quiet := false) -> void:
 	unlocked.append(id)
 	if quiet: return
 	for i in Forms.PAGES.size(): if id in Forms.PAGES[i]: page = i
-	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + ["Z", "X", "C"][maxi(0, Forms.PAGES[page].find(id))]], s.color); save()
+	sfx("rescue"); shake(0.3); save()
+	if id in Forms.BOSSES: _joined(id)
+	else: story.friend(id, _joined.bind(id))
+func _joined(id: String) -> void:
+	var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + ["Z", "X", "C"][maxi(0, Forms.PAGES[page].find(id))]], s.color); save()
 
 func strike(c: Vector3, r: float, n: int, dir: Vector3, kind: String) -> void:
 	if kind == "bomb" or Elements.OF.has(kind) and Elements.has(kind, ["fire"]): _kindle(c, r)
@@ -524,7 +531,7 @@ func _glow() -> void:
 			elif not flags.has("glow_hint"): flags.glow_hint = true; hud.say("Glow makes creatures grow. It follows you until you become a creature or throw one from the pouch.")
 
 func _taken(b: GlowBug) -> void: if b.fixed >= 0: respawn.append({"bug": b.fixed, "t": 45.0})
-func trail() -> int: return bugs.filter(func(b: GlowBug) -> bool: return is_instance_valid(b) and b.state == "trail").size()
+func trail() -> int: return bugs.filter(func(b: Variant) -> bool: return is_instance_valid(b) and b.state == "trail").size()
 func feed_trail(n: Node3D, id: String) -> void:
 	var i := 0
 	for b in bugs: if is_instance_valid(b) and b.state == "trail": b.eaten_by(n, id, i * 0.45); i += 1
@@ -545,7 +552,10 @@ func evolve(id: String, who: Node3D) -> void:
 	Fx.burst(world, p + Vector3.UP, {"n": 90, "c": Color(0.7, 1.4, 2.4), "c2": Color(0.4, 0.6, 1.0), "v": 8.0, "damp": 6.0, "size": 0.35, "life": 1.0, "light": 4.0})
 	if who == player: player.remodel()
 	elif who is Companion: who.remodel(); who.pop()
+	if _heat <= 0 and state == "play" and (who as CharacterBody3D).is_on_floor() and story.show: story.evolve(id, who, _evolved.bind(id)); return
 	if Elements.NAMES.has(id): hud.evolved(id, stage(id))
+	_evolved(id)
+func _evolved(id: String) -> void:
 	hud.banner(("%s has become %s!" % [Elements.rank(id, stage(id) - 1), Elements.rank(id, stage(id))] if Elements.NAMES.has(id) else "%s has evolved!" % Elements.title(id)), "Level %d. %s" % [level(id), (["", "New power: %s." % Forms.POWER[id][0], "New ultimate: %s." % Forms.POWER[id][1], "Fully grown. It towers over everything."] if Forms.POWER.has(id) else ["", "It hits harder.", "It hits harder still.", "Fully grown."])[stage(id)]], Elements.color(id))
 
 func _wild(dt: float) -> void:
@@ -637,18 +647,24 @@ func close_card() -> void: if state == "card": state = "play"; hud.hide_card(); 
 
 ## Split-screen face-off before the boss fight.
 func versus(b: Node3D) -> void:
+	state = "versus"; foe_boss = b; var turn := b.global_position - player.global_position; player.yaw = atan2(-turn.x, -turn.z); story.boss(b, _face_off.bind(b))
+func _face_off(b: Node3D) -> void:
 	state = "versus"; foe_boss = b; lock = null; player.velocity = Vector3.ZERO; if player.form != "fenna": player.set_form("fenna")
 	var d := b.global_position - player.global_position; player.yaw = atan2(-d.x, -d.z); cam_yaw = player.yaw; sfx("roar", 2); sfx("ultra", 0); shake(0.3); hud.versus(b)
-	get_tree().create_timer(3.6, false).timeout.connect(func() -> void: hud.end_versus(); state = "play"; lock = b as Foe; b.begin())
+	get_tree().create_timer(3.6, false).timeout.connect(_fight.bind(b))
+func _fight(b: Variant) -> void:
+	if not is_instance_valid(b): hud.end_versus(); return
+	if state != "versus" or foe_boss != b: return
+	hud.end_versus(); state = "play"; lock = b as Foe; b.begin()
 
 ## A beaten boss stops fighting and goes into the pouch: Fenna can become it or throw it like any other creature.
 func boss_won(b: Node3D) -> void:
 	flags[b.flag] = true; foe_boss = null; lock = null; _heat = 0; for s in darts: s.n.queue_free()
 	darts.clear(); if b is Bramblemaw: b.finish()
 	_hearts(); player.hp = player.max_hp; grow[b.form] = maxi(int(grow.get(b.form, 0)), Elements.GROW[0]); after(1.2, func() -> void: sfx("victory", 6); player.act("cheer", 1.6); hud.banner("%s is beaten!" % b.title, "Fenna gains a heart.", Color(1, 0.6, 0.8)))
-	after(5.8, func() -> void:
+	after(5.8, func() -> void: story.freed(b, func() -> void:
 		rescue(b.form); Fx.sparkle(world, player.global_position + Vector3.UP, Elements.color(b.form), 70)
-		if (b is Karstback or b is Duskwarden) and is_instance_valid(world.heartstone): world.heartstone.visible = true; sfx("shimmer", 2))
+		if (b is Karstback or b is Duskwarden) and is_instance_valid(world.heartstone): world.heartstone.visible = true; sfx("shimmer", 2)))
 	save()
 
 func _items() -> void:
@@ -667,6 +683,8 @@ func win() -> void:
 	if flags.has(world.won_flag): return
 	var c := Color(0.5, 1, 0.6) if world.region == "glade" else Color(0.5, 0.9, 1.0)
 	flags[world.won_flag] = true; player.act("cheer", 1.6); sfx("victory", 6); Fx.sparkle(world, world.heartstone.position, c, 90); Fx.ring(world, world.heartstone.position, c, 7.0); world.heartstone.queue_free(); world.heartstone = null; sfx("heartstone", 0); shake(0.4); player.hp = player.max_hp
+	save(); story.heartstone(c, _won.bind(c))
+func _won(c: Color) -> void:
 	if world.region == "glade": hud.banner("Forest Heartstone recovered!", "The waygate beside the start of the glade has woken up. It leads to Rootholm, the village round the Great Tree.", c); world.gates_awake(flags); sfx("gate")
 	elif world.region == "canyon": hud.banner("Glowdeep Heartstone recovered!", "A second waygate has woken in the hall. It leads to Moonfall Ruins. Olm in Rootholm will want to see this stone.", c); world.gates_awake(flags); sfx("gate")
 	else: hud.banner("Moonfall Heartstone recovered!", "Take it home to the Great Tree in Rootholm.", c)

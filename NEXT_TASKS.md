@@ -6,7 +6,7 @@ Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable p
 2. Done: Moonfall Ruins (preview 5). Get his view on his phone: frame rate with the torches, how dark the night is, how hard the Duskwarden is.
 3. Done: Rootholm, the hub village, with five people and seven side quests (preview 6). Get his view on his phone: frame rate, whether the quests are clear, how the talking feels.
 4. Done: team attacks for every pair of elements and three fusion forms (preview 7). Get his view on his phone: whether the bond fills at the right pace, whether 45 seconds is long enough, and which pairs he wants next. Clingtail, Magmaback, Lumisprite, Burrowfang, Frostmaw and the four bosses still have no partner.
-5. **Story scenes** with Fenna around the bosses and evolutions.
+5. Done: story scenes (preview 8). Get his view: whether they are too long, and whether he wants voices or more of them.
 6. Port the remaining three creatures (Springhop, Pyrowing, Abysshell). Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).
 7. Replace the synthesised sound effects that are left (`.wav` files) with free ones.
 

@@ -2,6 +2,7 @@ class_name Forms
 extends Object
 ## Movement numbers carried over from the C++ version (src/game/creatures.cpp).
 const PAGES := [["stonehorn", "emberclaw", "tidefin"], ["clingtail", "galecrest", "magmaback"], ["lumisprite", "bramblemaw", "prismgolem"], ["burrowfang", "frostmaw", "karstback"], ["thornroot", "stormtail", "duskwarden"]]  # three at a time, like face buttons
+const BOSSES := ["bramblemaw", "prismgolem", "karstback", "duskwarden"]
 const S := {
 	"fenna": {"title": "Fenna", "walk": 4.0, "run": 7.4, "acc": 40.0, "jump": 10.5, "grav": 28.0, "r": 0.34, "h": 1.6, "glide": true, "climb": true, "cam": 4.9, "eye": 1.35, "stride": 5.6, "color": Color(0.45, 0.8, 1.0), "atk": "Wisp Bolt", "spc": "-", "hint": "Glides and climbs ivy"},
 	"stonehorn": {"title": "Stonehorn", "walk": 3.5, "run": 6.5, "acc": 18.0, "jump": 7.4, "grav": 34.0, "r": 0.72, "h": 1.7, "glide": false, "climb": false, "cam": 6.8, "eye": 1.7, "stride": 5.0, "color": Color(1.0, 0.75, 0.4), "atk": "Horn Swipe", "spc": "Boulder Charge", "hint": "Charges through cracked rock", "scale": 0.92},

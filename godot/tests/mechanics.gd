@@ -211,7 +211,7 @@ func touch() -> void:
 	g.touch_ui = false; t.queue_free(); g.hud.touch = null
 
 func _initialize() -> void:
-	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10)
+	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); await tick(10)
 	for id in Forms.S: if id != "fenna" and not Bonds.is_fused(id): g.rescue(id, true)
 	g.page = 0; var want := OS.get_cmdline_user_args()
 	for n in ["elements", "pouch", "growing", "catching", "locking", "wind", "climbing", "flying", "bombing", "light", "boss", "levels", "powers", "combo", "guard", "golem", "bossforms", "music", "book", "saving", "touch"]:

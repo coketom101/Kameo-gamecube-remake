@@ -36,6 +36,12 @@ func _input(e: InputEvent) -> void:
 	if game.state == "talk":
 		_release_all(); if e is InputEventScreenTouch and e.pressed: game.talk_next()
 		return
+	if game.state == "scene":
+		_release_all()
+		if e is InputEventScreenTouch and e.pressed:
+			if e.position.x > size.x - 210 - hud.inset.y and e.position.y < 80: game.story.skip()
+			else: game.story.press()
+		return
 	if game.state != "play" and game.state != "vortex": _release_all(); return
 	if game.state == "vortex" and e is InputEventScreenTouch and e.pressed and stick_id < 0: stick_id = e.index; origin = e.position; move = Vector2.ZERO; return
 	if e is InputEventScreenTouch:

@@ -4,11 +4,14 @@ var g: Game
 var p: Player
 var fails := 0
 func ok(c: bool, m: String) -> void: print(("PASS " if c else "FAIL ") + m); if not c: fails += 1
-func tick(n := 1) -> void: for i in n: await physics_frame
+func tick(n := 1) -> void:
+	for i in n: await physics_frame
+	while g and g.state == "scene": await physics_frame  # story scenes play out in full
 func go(x: float, z: float, o := {}) -> bool:
 	## Walk to a point; opts: jump (hop whenever stuck), r (radius), t (seconds), hold, forms
 	var stuck := 0; var last := p.global_position
 	for i in int(o.get("t", 14.0) * 60):
+		while g.state == "scene": await physics_frame
 		var d := Vector3(x - p.global_position.x, 0, z - p.global_position.z)
 		if d.length() < o.get("r", 0.6): p.bot = {"move": Vector3.ZERO}; await tick(2); return true
 		stuck = stuck + 1 if p.global_position.distance_to(last) < 0.03 else 0; last = p.global_position

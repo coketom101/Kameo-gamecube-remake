@@ -58,7 +58,7 @@ func _choose() -> void:
 	for b in game.bugs: if is_instance_valid(b) and b.state == "free" and absf(b.position.y - global_position.y) < 3 and b.position.distance_to(global_position) < best: best = b.position.distance_to(global_position); bug = b
 
 func _physics_process(dt: float) -> void:
-	if game.state == "fuse": model.rotation = Vector3(0, yaw, 0); velocity = Vector3(0, minf(velocity.y, 0) - 28 * dt, 0); move_and_slide(); return
+	if game.state in ["fuse", "scene"]: model.rotation = Vector3(0, yaw, 0); velocity = Vector3(0, minf(velocity.y, 0) - 28 * dt, 0); move_and_slide(); return
 	var pl := game.player; cd -= dt; flinch = maxf(0, flinch - dt); _think -= dt; if _think <= 0: _think = 0.25; _choose()
 	if foe and not is_instance_valid(foe): foe = null
 	var g: Array = GEAR[id].duplicate(); var big: float = Elements.SIZE[game.stage(id)]; if g[1] < 5: g[1] *= 0.55 + 0.45 * big

@@ -66,7 +66,7 @@ func _olm() -> Dictionary:
 func _give_stone(n: int) -> void:
 	game.flags.tree = n; var w := game.world as VillageWorld; w.bloom(n); var p: Vector3 = w.stones[n - 1].global_position; var c: Color = VillageWorld.STONES[n - 1]; game.sfx("heartstone", 0); game.sfx("levelup", -4); game.shake(0.3); Fx.sparkle(w, p, c, 90); Fx.ring(w, p, c, 6.0)
 	for i in 4: game.spawn_bug(game.player.global_position + Vector3.UP).state = "trail"
-	if n == 3: set_("q_tree_done"); game._hearts(); game.player.hp = game.player.max_hp; game.hud.banner("The Great Tree is in blossom!", "All three Heartstones are home. Fenna gains a heart.", Color(1, 0.7, 0.85))
+	if n == 3: set_("q_tree_done"); game._hearts(); game.player.hp = game.player.max_hp; game.story.ending(func() -> void: game.hud.banner("The Great Tree is in blossom!", "All three Heartstones are home. Fenna gains a heart.", Color(1, 0.7, 0.85)))
 	else: game.hud.banner("A Heartstone is home", "The Great Tree turns a little greener, and glow gathers round Fenna.", c)
 
 func _tansy() -> Dictionary:

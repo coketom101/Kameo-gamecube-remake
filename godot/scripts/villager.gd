@@ -34,7 +34,7 @@ func _greet() -> void: if not greeted: greeted = true; act("wave", 1.6)
 
 func _physics_process(dt: float) -> void:
 	var pl := game.player.global_position; var far := global_position.distance_to(pl); visible = far < 75; var w: Dictionary = WHO[id]; t -= dt
-	var m := game.quests.mark(id) if state != "talk" else ""; mark.text = m; mark.position.y = w.tall + 0.8 + sin(Time.get_ticks_msec() * 0.004) * 0.08; mark.visible = far < 45; sign_.visible = far < 9 and state != "talk"
+	var m := game.quests.mark(id) if state != "talk" else ""; mark.text = m; mark.position.y = w.tall + 0.8 + sin(Time.get_ticks_msec() * 0.004) * 0.08; mark.visible = far < 45 and game.state != "scene"; sign_.visible = far < 9 and state != "talk" and game.state != "scene"
 	match state:
 		"talk": turn(pl, dt); model.look(pl + Vector3.UP * 1.2, dt)
 		"hide":

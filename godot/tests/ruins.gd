@@ -84,7 +84,7 @@ func saves() -> void:
 	var g3: Game = load("res://main.tscn").instantiate(); g3.save_path = ""; root.add_child(g3); await tick(3); g3.start_at("ruins"); await tick(5); ok(g3.world.region == "ruins" and "karstback" in g3.unlocked and "thornroot" not in g3.unlocked, "the title's Moonfall Ruins button starts there"); g3.queue_free(); await tick(3)
 
 func _initialize() -> void:
-	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
+	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
 	for id in Forms.S: if id not in ["fenna", "duskwarden"] and not Bonds.is_fused(id): g.rescue(id, true)
 	if not want.is_empty() and "gate" not in want: g.flags["won"] = true; g.flags["won2"] = true; await fresh([])
 	for n in ["gate", "roots", "rods", "helpers", "foes", "dusk", "moves", "book", "saves"]:

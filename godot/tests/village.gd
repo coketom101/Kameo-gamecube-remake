@@ -94,7 +94,7 @@ func saves() -> void:
 	var g3: Game = load("res://main.tscn").instantiate(); g3.save_path = ""; root.add_child(g3); await tick(3); g3.start_at("village"); await tick(5); ok(g3.world.region == "village" and "duskwarden" in g3.unlocked and g3.flags.has("won3"), "the title's Rootholm button starts there with every creature"); g3.queue_free(); await tick(3)
 
 func _initialize() -> void:
-	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
+	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
 	for id: String in Forms.S: if id != "fenna" and not Bonds.is_fused(id): g.rescue(id, true)
 	for k: String in ["won", "won2", "won3"]: g.flags[k] = true
 	for n in ["gates", "talk", "garden", "seeds", "forge", "mill", "nib", "bell", "tree", "tasks", "touch", "saves"]:

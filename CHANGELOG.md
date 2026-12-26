@@ -1,5 +1,16 @@
 # Changelog
 
+## Godot preview 8 (2026-12-26): Story scenes
+Short scenes played by the game's own models in the place where Fenna stands. The story, the words and the characters are an original reconstruction.
+- **An opening** over the glade, the first cage and the sleeping boss, ending behind Fenna's back so the game begins without a cut.
+- **Meeting a boss.** Each of the four has two shots and two lines of its own the first time, before the split-screen face-off.
+- **Bosses set free.** A beaten boss comes back without its thorns and meets Fenna before it joins her. The first creature out of a cage gets a moment too.
+- **Heartstones.** Fenna holds the stone up, then the camera goes to the waygate it has woken.
+- **Growing.** A creature's new shape is shown up close, unless there is a fight going on.
+- **An ending** at the Great Tree with everyone Fenna has freed, and a hint of what comes next.
+- Jump, attack or a tap goes to the next shot; Esc or the Skip button ends the scene. What a scene changes in the game is never lost by skipping it.
+- **Fixed:** a face-off that was interrupted could start a fight with a boss from another place.
+
 ## Godot preview 7 (2026-12-26): Two shapes, one heart
 Team attacks and fused creatures. An original reconstruction: the three creatures, the moves and the idea of the bond are our own.
 - **The bond.** Hits fill a pink bar under the hearts, faster when a creature from the pouch lands them. A full bond buys one team attack or one fusion.

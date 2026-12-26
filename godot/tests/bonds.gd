@@ -93,7 +93,7 @@ func olm() -> void:
 	g.save_path = "user://bond_test.json"; g.flags.fused_blazecrest = true; g.save(); g.flags.erase("fused_blazecrest"); g.flags.erase("fusing"); g.load_game(); ok(g.flags.has("fused_blazecrest") and g.bonds.taught(), "the save remembers what she has learned"); DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path)); g.save_path = ""
 
 func _initialize() -> void:
-	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); await all_in(); var want := OS.get_cmdline_user_args()
+	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); await tick(10); await all_in(); var want := OS.get_cmdline_user_args()
 	for n in ["bond", "team", "fusing", "powers", "flying", "charging", "swimming", "touch", "book", "olm"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"
 	print("BONDS %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)

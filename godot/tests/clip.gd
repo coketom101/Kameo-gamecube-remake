@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, and for bonds: fuse blaze storm grove team tempest. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, and for bonds: fuse blaze storm grove team tempest, and story scenes: s_open s_maw s_stone s_grow s_end. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -26,7 +26,7 @@ func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await process_frame; p = g.player
 	if OS.has_environment("FAST"): root.msaa_3d = Viewport.MSAA_DISABLED; root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA  # drawing without a GPU
 	
-	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]
+	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]
 	if OS.has_environment("FAST"): g.world.quality(1); root.msaa_3d = Viewport.MSAA_DISABLED
 	var foe := func(kd: String, x: float, z: float, hp := 0) -> Foe: g.spawn_foe(kd, g.world.ground(x, z)); var e: Foe = g.enemies[-1]; e.home = e.position; e.hp = hp if hp > 0 else e.hp; return e
 	var grown := func(id: String) -> void: g.grow[id] = 38; if id not in g.unlocked: g.rescue(id, true)
@@ -46,6 +46,23 @@ func _initialize() -> void:
 			"forge": g.flags["q_forge"] = true; var f: Vector3 = vw.forge.p; await put(f.x - 3.0, f.z + 4.2, 0.0, "emberclaw", -0.12); p.yaw = atan2(-(f.x - p.position.x), -(f.z - p.position.z)); g.cam_yaw = p.yaw + 0.35; await rec(0.5); await rec(3.6, {"special_hold": true})
 			"mill": g.flags["q_mill"] = true; await put(11.5, -29.5, -0.55, "galecrest", 0.16); await rec(0.6); await rec(2.0, {"special": true, "hold": true}); await rec(2.8, {"hold": true}, -0.05)
 			"parade": g.flags["q_bell_done"] = true; vw.bloom(3, true); await put(0.5, 30, 0.0, "fenna", -0.05); g.throw("stonehorn"); g.throw("emberclaw"); g.throw("stormtail"); await rec(1.0); await rec(4.0, way(0.0))
+		quit(); return
+	if a[1].begins_with("s_"):  # story scenes run by themselves; secs shortens each shot
+		g.story.show = true; for e: Node in g.enemies: if e is Thornling: e.queue_free()
+		g.enemies.assign(g.enemies.filter(func(e: Foe) -> bool: return e is not Thornling)); var tell := func(secs: float) -> void:
+			while g.state == "scene":
+				if g.story.t < 0.06: g.story.shots[g.story.i].secs = minf(g.story.shots[g.story.i].secs, secs)
+				await rec(1.01 / fps)
+		match a[1]:
+			"s_open": g.unlocked.assign(["fenna"]); await put(0, 51, 0.0); g.story.opening(Callable()); await tell.call(2.9); await rec(0.8, way(0.0))
+			"s_maw":
+				await put(12, 25.2, 0.0); if g.state != "scene": g.boss.wake()
+				await tell.call(2.6); await rec(1.8)
+			"s_stone": await put(54, 10, PI / 2); g.win(); await tell.call(3.0)
+			"s_grow": await put(-2, 38, 0.4); p.set_form("emberclaw", false); g.grow["emberclaw"] = Elements.GROW[1]; g.evolve("emberclaw", p); await tell.call(2.4)
+			"s_end":
+				for page: Array in Forms.PAGES: for id: String in page: if id not in g.unlocked: g.unlocked.append(id)
+				g.state = "play"; g.move_to("village"); g.world.quality(1); g.flags["tree"] = 2; (g.world as VillageWorld).bloom(2, true); await put(2.2, 1.0, 0.0); g.quests._give_stone(3); await tell.call(3.4)
 		quit(); return
 	if a[1] in ["fuse", "blaze", "storm", "grove", "team", "tempest"]:
 		for id: String in ["thornroot", "stormtail", "galecrest"]: g.rescue(id, true)
