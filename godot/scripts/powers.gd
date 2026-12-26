@@ -122,11 +122,12 @@ static func ward(g: Game, user: Node3D, id: String, blows: int, secs: float) -> 
 
 ## Things that circle whoever made them and hit what they pass.
 static func orbit(g: Game, user: Node3D, kind: String, n: int, secs: float, dmg: int, src: String, c: Color) -> void:
-	var hub := Node3D.new(); g.world.add_child(hub); hub.global_position = user.global_position; g.sfx("whirl", 0); g.sfx("summon", -4); var r := 2.7
+	var was: Variant = user.get_meta("orbit") if user.has_meta("orbit") else null; if is_instance_valid(was): was.queue_free()  # one ring at a time
+	var hub := Node3D.new(); user.set_meta("orbit", hub); g.world.add_child(hub); hub.global_position = user.global_position; g.sfx("whirl", 0); g.sfx("summon", -4); var r := 2.7
 	for i in n:
 		var h := Node3D.new(); hub.add_child(h); var a := i * TAU / n; h.position = Vector3(cos(a) * r, 0.9 + 0.25 * sin(i * 2.4), sin(a) * r)
 		if kind in ["flame", "spark"]: h.add_child(Fx.particles({"n": 26, "once": false, "life": 0.45, "c": Color(2.6, 1.4, 0.4) if kind == "flame" else Color(1.5, 2.0, 3.0), "c2": Color(1.5, 0.3, 0.05) if kind == "flame" else Color(0.5, 0.8, 1.6), "v": 0.8, "g": Vector3(0, 2, 0), "size": 0.75 if kind == "flame" else 0.45, "r": 0.16}))
-		else: var m := _drop(g, kind); m.scale *= 0.62 if kind != "star" else 0.8; m.rotation = Vector3(0, -a, 0.5 if kind != "rock" else randf() * 3.0); h.add_child(m)
+		else: var m := _drop(g, kind); m.scale *= {"star": 0.8, "rock": 0.5}.get(kind, 0.62); m.rotation = Vector3(0, -a, 0.5 if kind != "rock" else randf() * 3.0); h.add_child(m)
 	var st := {"t": 0.0, "hit": 0.0}; var tw := hub.create_tween()
 	tw.tween_method(func(t: float) -> void:
 		var dt: float = t - st.t; st.t = t; if not is_instance_valid(user) or (user is Player and g.state not in ["play", "vortex"]): hub.visible = false; return

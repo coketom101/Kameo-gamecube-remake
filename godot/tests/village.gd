@@ -77,7 +77,7 @@ func tree() -> void:
 	ok(p.max_hp == h + 2 and g.flags.has("q_tree_done"), "the last one gives a heart"); ok(g.quests.mark("olm") == "!", "and Olm has something to teach"); await say("olm"); ok(g.flags.has("fusing"), "which is how to fuse"); ok(g.quests.mark("olm") == "" and await say("olm") == 1, "and then Olm is content")
 
 func tasks() -> void:
-	await fresh(); g.pause(true); g.hud.show_tasks(true); ok(g.hud.task_list.get_child_count() == 1, "the Tasks page starts empty"); g.pause(false); await tick(2)
+	await fresh(); g.flags.erase("fusing"); g.pause(true); g.hud.show_tasks(true); ok(g.hud.task_list.get_child_count() == 1, "the Tasks page starts empty"); g.pause(false); await tick(2)
 	for id: String in ["tansy", "grumble", "pearl"]: await say(id)
 	g.flags["q_bell_ready"] = true; g.pause(true); g.hud.show_tasks(true); await process_frame; await process_frame; ok(g.hud.task_list.get_child_count() == 3 and g.quests.log_().any(func(q: Array) -> bool: return q[2] == 1), "it lists three tasks, one of them ready to report"); g.pause(false); ok(not g.hud.tasks.visible, "it closes with the menu"); await clear()
 

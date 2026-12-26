@@ -93,7 +93,7 @@ func podium(px: Vector2i, column := false) -> Dictionary:
 func on_podium(d: Dictionary, id: String, st: int, clip := "idle") -> void:
 	if d.m: d.m.queue_free()
 	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
-	var o := frame(id); var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if Mix.is_mix(id): far *= 1.12
+	var o := frame(id); var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if Mix.is_mix(id): far *= 1.45 if Mix.extra(id).any(func(q: String) -> bool: return q in Mix.WINGED) else 1.15
 	if Mix.base(id) in ["stonehorn", "bramblemaw", "magmaback", "karstback", "frostmaw", "burrowfang", "forgefang", "bastionback", "briardrake"]: far *= 1.15
 	(d.cam as Camera3D).look_at_from_position(Vector3(0, h * 0.75 + 0.15, -far), Vector3(0, h * 0.5, 0)); (d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1.0, h) * 0.5
@@ -339,6 +339,7 @@ func _book_ui() -> void:
 	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 206; book.add_child(back)
 	var mb := _btn("Mix", func() -> void: _mix_mode(not mixing)); book_l.mix = mb; mb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); mb.offset_left = 218; mb.offset_top = -86; mb.offset_bottom = -24; mb.offset_right = 396; book.add_child(mb)
 	var fb := _btn("Fuse now", _mix_fuse); book_l.fuse = fb; fb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); fb.offset_left = 408; fb.offset_top = -86; fb.offset_bottom = -24; fb.offset_right = 624; fb.visible = false; book.add_child(fb)
+	for q: Array in [[back, 150], [mb, 178], [fb, 216]]: q[0].custom_minimum_size.x = 0; q[0].size.x = q[1]
 	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -650; pic.offset_right = -290; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
 	for q in [["name", 36, fancy, -280, 50, 260], ["lv", 23, body, -280, 170, 260], ["grow", 18, body, -280, 236, 260], ["moves", 21, body, -640, 396, 610]]:
 		var l := Label.new(); _lab(l, q[1], q[2]); l.set_anchors_preset(Control.PRESET_TOP_RIGHT); l.offset_left = q[3]; l.offset_right = q[3] + q[5]; l.offset_top = q[4]; l.autowrap_mode = TextServer.AUTOWRAP_WORD; book.add_child(l); book_l[q[0]] = l
@@ -374,8 +375,8 @@ func _mix_show() -> void:
 		if mix_l.is_empty(): off_podium(book_l.pod)
 		else: on_podium(book_l.pod, mix_l[0], game.stage(mix_l[0]))
 		book_l.name.text = "Mix"; book_l.lv.text = ""; book_l.grow.text = "%s leads. Now choose who joins." % Forms.S[mix_l[0]].title if not mix_l.is_empty() else "%d fusions to find" % Mix.count(); book_l.moves.text = "Choose two creatures, or three.\nThe first one leads and keeps its body.\nThe others lend it their horns, wings, colours and powers."; return
-	on_podium(book_l.pod, id, b.stage(id)); var s := Forms.s(id); book_l.name.text = s.title; book_l.name.add_theme_color_override("font_color", Color(s.color).lightened(0.35)); book_l.lv.text = "Level %d   %s" % [b.level(id), ", ".join(PackedStringArray(Elements.all(id).map(func(e: String) -> String: return e.capitalize())))]
-	book_l.grow.text = "The bond is full." if b.full() else ("Fused now." if not b.fused.is_empty() else "The bond is %d%% full." % int(b.fill * 100))
+	on_podium(book_l.pod, id, b.stage(id)); var s := Forms.s(id); book_l.name.text = s.title; book_l.name.add_theme_color_override("font_color", Color(s.color).lightened(0.35)); book_l.lv.text = "Level %d" % b.level(id)
+	book_l.grow.text = ", ".join(PackedStringArray(Elements.all(id).map(func(e: String) -> String: return e.capitalize()))) + "\n" + ("The bond is full." if b.full() else ("Fused now." if not b.fused.is_empty() else "The bond is %d%% full." % int(b.fill * 100)))
 	book_l.moves.text = "%s.\nPowers      %s\nUltimate   %s" % [s.hint, ", ".join(PackedStringArray(Forms.moves(id).map(func(m: Dictionary) -> String: return m.n))), Forms.ultimate(id)]
 func _mix_fuse() -> void:
 	var l := mix_l.duplicate(); show_book(false); if game.state == "pause" or menu.visible: game.pause(false)

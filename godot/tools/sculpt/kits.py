@@ -20,7 +20,7 @@ from quad import absolute, bez  # noqa: E402
 sin, cos, pi, tau = math.sin, math.cos, math.pi, math.tau
 CREAM, HORN, HORN_D = (0.94, 0.88, 0.72), (0.86, 0.76, 0.56), (0.52, 0.42, 0.32)
 STONE, STONE_L, STONE_D = (0.46, 0.42, 0.40), (0.66, 0.60, 0.54), (0.28, 0.25, 0.27)
-FIRE, FIRE_L = (1.0, 0.45, 0.08), (1.0, 0.76, 0.25)
+FIRE, FIRE_L = (1.0, 0.34, 0.05), (1.0, 0.58, 0.14)
 FIN, FIN_L, FIN_D = (0.16, 0.56, 0.86), (0.52, 0.90, 0.98), (0.10, 0.28, 0.56)
 LEAF, LEAF_L, LEAF_D = (0.30, 0.60, 0.18), (0.64, 0.84, 0.28), (0.15, 0.36, 0.14)
 SKY, SKY_L, SKY_D = (0.42, 0.68, 0.94), (0.92, 0.96, 1.0), (0.18, 0.34, 0.66)
@@ -32,7 +32,7 @@ SAND, SAND_L = (0.52, 0.34, 0.20), (0.90, 0.72, 0.46)
 ICE, ICE_L = (0.55, 0.86, 1.0), (0.84, 0.97, 1.0)
 AQUA = (0.40, 0.92, 0.96)
 BARK, BUD = (0.40, 0.27, 0.17), (1.0, 0.64, 0.80)
-CLOUD, CLOUD_D, BOLT, BOLT_B = (0.64, 0.70, 0.90), (0.32, 0.36, 0.60), (1.0, 0.88, 0.28), (0.58, 0.90, 1.0)
+CLOUD, CLOUD_L, BOLT, BOLT_B = (0.36, 0.40, 0.64), (0.54, 0.60, 0.82), (1.0, 0.88, 0.28), (0.58, 0.90, 1.0)
 NIGHT, NIGHT_L, MOON = (0.13, 0.13, 0.27), (0.38, 0.40, 0.66), (0.74, 0.84, 1.0)
 
 
@@ -91,7 +91,14 @@ class Kit:
     def fork(self, col, pts, w):
         for i, (a, b) in enumerate(zip(pts, pts[1:])):
             k = 1 - i / len(pts) * 0.6
-            self.lathe(col, [a, b], [w * k, w * k * 0.75], sides=5)
+            self.lathe(col, [a, b], [w * 1.7 * k, w * 1.7 * k * (0.8 if i < len(pts) - 2 else 0.05)], sides=5)
+
+    def puff(self, x, y, z, r, seed=0):
+        """A small heap of cloud: one ball and a ring of lesser ones."""
+        self.ball(CLOUD, r, x, y, z, (1, 0.8, 1), segs=8, rings=6)
+        for i in range(5):
+            a, u = i * tau / 5 + seed * 1.7, 0.35 + 0.5 * ((i * 7 + seed * 3) % 5) / 5
+            self.ball(CLOUD_L if (i + seed) % 3 else CLOUD, r * (0.52 + 0.14 * ((i + seed) % 3)), x + sin(a) * r * 0.72, y + r * (u - 0.25), z + cos(a) * r * 0.72, segs=7, rings=5)
 
 
 def skull(a, tilt=0.0, lift=0.0):
@@ -192,8 +199,8 @@ def prismgolem_head(k):
 
 
 def burrowfang_head(k):
-    for i, (y, z, w, t) in enumerate(((0.03, -0.06, 0.20, 0.05), (-0.01, -0.26, 0.22, 0.35), (-0.12, -0.46, 0.26, 0.70))):
-        k.m.box(STONE_L if i % 2 else STONE, (w, 0.045, 0.14), T(0, y, z) @ RX(-t))
+    for i, (y, z, w, t) in enumerate(((-0.01, 0.04, 0.17, -0.05), (-0.02, -0.12, 0.19, 0.15), (-0.06, -0.27, 0.20, 0.42))):
+        k.m.box(STONE_L if i % 2 else STONE, (w, 0.04, 0.10), T(0, y, z) @ RX(-t))
     for i in range(11):
         a = (i - 5) * 0.27
         k.horn(SAND, (sin(a) * 0.42, cos(a) * 0.42 - 0.48, 0.12), (sin(a) * 0.58, cos(a) * 0.62 - 0.46, 0.22), (sin(a) * 0.72, cos(a) * 0.80 - 0.46, 0.60), 0.050, 6, tip=SAND_L, tip_at=0.5)
@@ -209,12 +216,12 @@ def frostmaw_head(k):
 
 
 def karstback_head(k):
-    k.ball(STONE, 0.30, 0, -0.10, -0.10, (1.25, 0.42, 1.15), RX(-0.25))
+    k.ball(STONE, 0.28, 0, -0.06, 0.02, (1.2, 0.40, 1.1), RX(-0.15))
     for i in range(7):
         a, o = i * 2.4, 0.07 * i ** 0.7
         k.gem(AQUA if i % 3 else VIO, 0.085 - 0.004 * i, 0.60 - 0.05 * i, T(sin(a) * o, -0.05, -0.08 + cos(a) * o) @ RZ(-sin(a) * o * 2.6) @ RX(cos(a) * o * 2.6))
     for sx in SIDES:
-        k.ball(STONE_L, 0.18, sx * 0.34, -0.16, -0.12, (1, 0.55, 1.1), RZ(-sx * 0.8))
+        k.ball(STONE_L, 0.18, sx * 0.32, -0.12, 0.06, (0.9, 0.5, 1.0), RZ(-sx * 0.8))
 
 
 def thornroot_head(k):
@@ -240,7 +247,7 @@ def stormtail_head(k):
         k.fork(BOLT if i % 2 == 0 else BOLT_B, [(s * 0.38, c * 0.38 - 0.46, 0.0), (s * (0.40 + L * 0.35) + 0.07, c * (0.42 + L * 0.35) - 0.46, 0.05), (s * (0.40 + L * 0.42) - 0.05, c * (0.42 + L * 0.48) - 0.46, 0.07), (s * (0.44 + L), c * (0.44 + L) - 0.46, 0.14)], 0.052)
     for i in range(8):
         a = (i - 3.5) * 0.34
-        k.ball(CLOUD if i % 2 else CLOUD_D, 0.13, sin(a) * 0.44, cos(a) * 0.44 - 0.50, 0.10, segs=8, rings=6)
+        k.puff(sin(a) * 0.44, cos(a) * 0.44 - 0.50, 0.10, 0.12, i)
 
 
 def duskwarden_head(k):
@@ -399,7 +406,7 @@ def karstback_back(k):
             a = i * tau / n + r * 0.3
             d = (sin(lat) * sin(a), cos(lat), sin(lat) * cos(a))
             k.m.box((STONE, STONE_L, STONE_D)[(i + r) % 3], (size * 0.5, 0.07, size * 0.5), T(d[0] * 0.70, -0.42 + d[1] * 0.58, 0.42 + d[2] * 1.0) @ RY(a) @ RX(lat))
-    k.ball(STONE_D, 1.0, 0, -0.42, 0.42, (0.68, 0.55, 0.97), segs=16, rings=10)
+    k.ball(STONE_D, 1.0, 0, -0.32, 0.42, (0.66, 0.42, 0.93), segs=16, rings=10)
     for i in range(9):
         a, o = i * 2.4, 0.09 * i ** 0.75
         k.gem(AQUA if i % 3 else VIO, 0.115 - 0.004 * i, 0.72 - 0.05 * i, T(sin(a) * o, 0.10 - o * 0.3, 0.40 + cos(a) * o) @ RZ(-sin(a) * o * 1.8) @ RX(cos(a) * o * 1.6))
@@ -424,7 +431,7 @@ def stormtail_back(k):
     for i in range(18):
         z = -0.44 + (i // 3) * 0.34
         a = (i % 3 - 1) * 0.60
-        k.ball((CLOUD, CLOUD_D, CLOUD)[(i + i // 3) % 3], 0.215 - 0.03 * (i % 2), *ribs(a, z, 0.02), (1, 0.75, 1), segs=9, rings=6)
+        k.puff(*ribs(a, z, 0.0), 0.19 - 0.03 * (i % 2), i)
     for i in range(6):
         z = -0.38 + i * 0.31
         sx = -1 if i % 2 else 1
@@ -545,7 +552,7 @@ def thornroot_tail(k):
 def stormtail_tail(k):
     for i in range(9):
         a = i * 2.4
-        k.ball(CLOUD if i % 2 else CLOUD_D, 0.17 - 0.008 * i, sin(a) * 0.13, 0.03 + cos(a) * 0.11, 0.02 + 0.06 * i, segs=9, rings=6)
+        k.puff(sin(a) * 0.12, 0.02 + cos(a) * 0.10, 0.02 + 0.06 * i, 0.14 - 0.008 * i, i)
     for i in range(3):
         a = i * tau / 3 + 0.4
         s, c = sin(a), cos(a)

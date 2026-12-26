@@ -68,7 +68,7 @@ func _initialize() -> void:
 	if w.call("fly"): g.cam_pitch = -0.05; await sim(12); await shot(a[0], "fly")
 	if w.call("bomb"): put(-2, 38, 0.2, "magmaback"); await sim(20); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(70); await shot(a[0], "bomb"); p.bot = {"move": Vector3.ZERO}; p.yaw = 0; await sim(28); await shot(a[0], "blast")
 	if w.call("gloom"): put(-54, -39.5, 0.0); await sim(30); await shot(a[0], "gloom"); g.throw("lumisprite"); await sim(90); await shot(a[0], "gloom_lit")
-	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("f_")): await fusions(a[0], w, foe)
+	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("f_") or n.get_slice("_", 0) in ["m", "mfuse", "mbook"]): await fusions(a[0], w, foe)
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("r_")): await ruins(a[0], w, foe)
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("c_")): await canyon(a[0], w, foe)
 	if want.is_empty() or want.any(func(s: String) -> bool: return s.begins_with("v_")):  # Rootholm
@@ -146,6 +146,26 @@ func fusions(dir: String, w: Callable, foe: Callable) -> void:
 			elif k == "special": p.bot = {"move": Vector3.ZERO, "special": true, "special_hold": true}; await sim(1); p.bot.special = false; g.cam_yaw = 0.6; await sim(28)
 			else: p.bot = {"move": Vector3.ZERO, k: true}; await sim(1); p.bot = {"move": Vector3.ZERO}; await sim({"attack": 11, "power": 36, "ultra": 60}[k])
 			await shot(dir, "f_%s_%s" % [id, k]); g.bonds.reset()
+	# mixed fusions by name: m_<ids joined by a plus>_<look, run, fly, attack, ultra or the number of a power>, mfuse_<ids>, and the Mix page: mbook_<ids>
+	for n: String in OS.get_cmdline_user_args().slice(1):
+		var q := n.split("_"); if q[0] not in ["m", "mfuse", "mbook"]: continue
+		var who := Array(q[1].split("+")); var id := Mix.of(who) if who.size() > 1 else q[1]; for c in g.out.duplicate(): g.recall(c)
+		g.flags.q_bell_done = true; put(-3, 41, 0.0); for e in g.enemies.duplicate(): if e.global_position.distance_to(p.global_position) < 25: g.enemies.erase(e); e.queue_free()
+		if q[0] == "mfuse":
+			for i in who.size(): g.throw(who[i], i)
+			await sim(50); g.bonds.fill = 1.0; g.bonds.fuse(); await sim(40); await shot(dir, n + "0"); await sim(28); await shot(dir, n + "1"); await sim(50); await shot(dir, n + "2"); await sim(60); continue
+		if q[0] == "mbook": g.bonds.fill = 1.0; g.pause(true); g.hud.show_book(true); g.hud._mix_mode(true); g.hud.mix_l = []; for x: String in who: g.hud._mix_pick(x)
+		if q[0] == "mbook": await sim(8); await shot(dir, n); g.hud.show_book(false); g.pause(false); continue
+		var k := q[2]; put(-3, 41, 0.0, id); if who.size() > 1: g.bonds.fused = {"id": id, "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 0.8
+		p.energy = 1; p.pow_t = 0; p.ult_t = 0; p.ward_t = 0; if k not in ["look", "run", "fly"]: crowd.call(35.5 if k != "attack" else 37.5)
+		await sim(14); p.invuln = 9; g.hud.ban.modulate.a = 0
+		if k == "look": g.cam_yaw = PI - 0.6; g.cam_pitch = -0.08; g.mouse_idle = 0; await sim(30)
+		elif k == "run": g.cam_yaw = 0.8; await run(0.0, 40)
+		elif k == "fly":
+			for i in 4: p.bot = {"move": Vector3(0, 0, -1), "jump": true, "hold": true}; await sim(1); p.bot.jump = false; g.cam_yaw = 0.9; await sim(16)
+		elif k.is_valid_int(): Powers.cast(g, Forms.moves(id)[int(k)], p, p.forward(), 2); await sim(int(OS.get_environment("LATE")) if OS.has_environment("LATE") else 34)
+		else: p.bot = {"move": Vector3.ZERO, k: true}; await sim(1); p.bot = {"move": Vector3.ZERO}; await sim({"attack": 11, "ultra": 120}[k])
+		await shot(dir, n); g.bonds.reset()
 	for q: Array in [["meteor", "stonehorn", "emberclaw"], ["tempest", "tidefin", "stormtail"], ["bloom", "thornroot", "galecrest"], ["wildfire", "emberclaw", "thornroot"]]:
 		if not w.call("f_team_" + q[0]): continue
 		put(-3, 41, 0.0); g.throw(q[1], 0); g.throw(q[2], 1); crowd.call(33.5); await sim(50); g.bonds.fill = 1.0; await sim(3); g.bonds.team(); await sim(26); await shot(dir, "f_team_%s0" % q[0]); await sim(62); await shot(dir, "f_team_%s1" % q[0]); await sim(60)

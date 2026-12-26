@@ -1,5 +1,15 @@
 # Changelog
 
+## Godot preview 9 (2026-12-26): Any two, any three
+Almost every creature can now fuse with any other. The creatures, names and moves are an original reconstruction.
+- **Any two or three creatures fuse**, bosses included: 1,464 combinations. The one who leads gives the body, so the same three make three different creatures. Partners add horns, wings, tails, back pieces, colours, glowing veins, elements and what they can do in the world (fly, dive, burrow, light up the dark).
+- **Five more fusions with a model of their own:** Forgefang (Magmaback and Burrowfang), Auroramane (Frostmaw and Lumisprite), Briardrake (Clingtail and Bramblemaw), Bastionback (Karstback and Prism Golem) and Stormwarden (Duskwarden and Stormtail). That makes eight, and every creature and boss is in one.
+- **Three powers and an ultimate for everyone.** 32 new powers open at levels 5 and 8: shields, rings, rays, leaps and healing. N, or Swap on a phone, chooses which one the Power button uses.
+- **Bonus powers.** A fusion has its parents' powers and one of its own that joins their elements. Two last 45 seconds, three last 40.
+- **The Mix page** in the creature book shows any combination in 3D before it is made, and keeps the one Fenna likes best.
+- **Add.** A third creature can join a fusion that is already standing.
+- New key: N for the next power. There is no gamepad button for it yet.
+
 ## Godot preview 8 (2026-12-26): Story scenes
 Short scenes played by the game's own models in the place where Fenna stands. The story, the words and the characters are an original reconstruction.
 - **An opening** over the glade, the first cage and the sleeping boss, ending behind Fenna's back so the game begins without a cut.

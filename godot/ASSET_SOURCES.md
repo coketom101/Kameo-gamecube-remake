@@ -40,6 +40,7 @@ replaced with the game's palette.
 | Files | Made by |
 |---|---|
 | `assets/models/*.glb` and their `_a`, `_n`, `_m` textures | `tools/sculpt/build.py` (sculpted, rigged, animated and texture-baked by script) |
+| `assets/kits/*.glb` | `tools/sculpt/kits.py` (horns, wings, tails and back pieces for fusions) |
 | `assets/props/*.glb` | `tools/sculpt/props.py`, `tools/sculpt/ruins_props.py`, `tools/sculpt/village_props.py` |
 | `assets/world/*` | `tools/worldgen.py` (glade), `tools/canyongen.py` (canyon and cave), `tools/ruinsgen.py` (ruins), `tools/villagegen.py` (village) |
 | other `assets/textures/*.png` | `tools/textures.py` |

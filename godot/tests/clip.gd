@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, and for bonds: fuse blaze storm grove team tempest, and story scenes: s_open s_maw s_stone s_grow s_end. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, for any fusion: x_book x_tri x_fly x_powers x_king x_new1 x_new2 x_many, and for bonds: fuse blaze storm grove team tempest, and story scenes: s_open s_maw s_stone s_grow s_end. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -82,6 +82,33 @@ func _initialize() -> void:
 			"team": await put(-3, 42, 0.0); g.throw("stonehorn", 0); g.throw("emberclaw", 1); crowd.call(33.0, 24); await rec(1.0); g.bonds.fill = 1.0; await rec(0.2); g.bonds.team(); await rec(3.0)
 			"tempest": await put(-3, 42, 0.0); g.throw("tidefin", 0); g.throw("stormtail", 1); crowd.call(33.0, 24); await rec(1.0); g.bonds.fill = 1.0; await rec(0.2); g.bonds.team(); await rec(3.4)
 		if a[1] == "storm": p.energy = 1; p.pow_t = 0; await rec(3.4, {"ultra": true})
+		quit(); return
+	if a[1].begins_with("x_"):  # any two or three creatures as one
+		g.unlocked.assign(["fenna"] + Mix.PART.keys())
+		for id: String in g.unlocked: g.grow[id] = 38
+		g.flags.merge({"fusing": true, "bond_hint": true, "q_bell_done": true}); for id: String in Bonds.FUSE: g.flags["told_" + id] = true
+		g.hud.ban.modulate.a = 0; g.hud.msg_t = 0
+		for e: Node in g.enemies: if e is Thornling: e.queue_free()
+		g.enemies.assign(g.enemies.filter(func(e: Foe) -> bool: return e is not Thornling))
+		var crowd := func(z: float, hp: int) -> void: for x: float in [-6.0, -3.0, 0.0]: var e: Foe = foe.call("thornling", x, z, hp); e.t = 2.0
+		var be := func(id: String, z: float, pitch := -0.14) -> void: await put(-3, z, 0.0, id, pitch); g.bonds.fused = {"id": id, "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 0.9; g.hud.ban.modulate.a = 0; g.hud.msg_t = 0; p.energy = 1; p.pow_t = 0; p.ult_t = 0; p.ward_t = 0
+		var show := func(id: String, secs: float) -> void: await be.call(id, 41.0, -0.08); g.cam_yaw = PI - 0.75; await rec(secs, {}, 0.5)
+		match a[1]:
+			"x_book":
+				await put(-3, 42, 0.0); g.bonds.fill = 1.0; g.pause(true); g.hud.show_book(true); g.hud._mix_mode(true); g.hud.mix_l = []; await rec(0.5)
+				for id: String in ["karstback", "emberclaw", "galecrest"]: g.hud._mix_pick(id); await rec(1.0)
+				await rec(0.6); g.hud._mix_fuse(); await rec(4.0)
+			"x_tri": await put(-3, 42, 0.0); g.throw("tidefin", 0); g.throw("thornroot", 1); g.throw("stormtail", 2); await rec(1.4); g.bonds.fill = 1.0; g.bonds.fuse(); await rec(4.0)
+			"x_fly":
+				await be.call(Mix.of(["galecrest", "tidefin"]), 47.0); crowd.call(33.0, 20); for i in 3: await rec(0.35, way(0.0, {"jump": true, "hold": true}))
+				await rec(1.2, way(0.0, {"hold": true})); await rec(2.6, {"ultra": true, "hold": true})
+			"x_powers":
+				var id := Mix.of(["stonehorn", "frostmaw", "emberclaw"]); await be.call(id, 42.0)
+				for i in Forms.moves(id).size(): crowd.call(35.0, 30); p.energy = 1; p.pow_t = 0; await rec(0.3); Powers.cast(g, Forms.moves(id)[i], p, p.forward(), 2); await rec(1.5)
+			"x_king": await be.call(Mix.of(["bramblemaw", "stormtail", "prismgolem"]), 43.0); crowd.call(34.0, 40); await rec(0.5); await rec(0.6, {"attack": true}); await rec(3.2, {"ultra": true})
+			"x_new1": for id: String in ["forgefang", "briardrake"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.4, {"ultra": true})
+			"x_new2": for id: String in ["auroramane", "bastionback", "stormwarden"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.0, {"ultra": true})
+			"x_many": for l: Array in [["clingtail", "magmaback"], ["emberclaw", "lumisprite"], ["burrowfang", "stormtail"], ["duskwarden", "thornroot"], ["tidefin", "prismgolem"], ["stonehorn", "galecrest"], ["frostmaw", "emberclaw", "thornroot"], ["lumisprite", "duskwarden", "frostmaw"], ["magmaback", "galecrest", "tidefin"], ["karstback", "clingtail", "stormtail"]]: await show.call(Mix.of(l), 0.8)
 		quit(); return
 	if a[1] in ["night", "grow", "spark", "still", "volt", "dusk", "shade"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("ruins"); g.world.quality(1); g.flags.merge({"still_hint": true, "volt_hint": true, "dusk_hint": true}); g.hud.msg_t = 0

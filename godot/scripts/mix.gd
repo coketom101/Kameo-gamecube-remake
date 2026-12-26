@@ -48,7 +48,7 @@ static func s(id: String) -> Dictionary:
 	d.color = col; for q: String in ex: var o: Dictionary = Forms.S[q]; d.glide = d.glide or o.glide; if o.glide: d.grav = minf(d.grav, 24.0); d.walk = maxf(d.walk, lerpf(d.walk, o.walk, 0.4)); d.run = maxf(d.run, lerpf(d.run, o.run, 0.4)); d.jump = maxf(d.jump, lerpf(d.jump, o.jump, 0.4))
 	d.run += 0.4 * ex.size(); d.scale = float(d.get("scale", 1.0)) * (1.0 + 0.05 * ex.size()); d.cam += 0.5 * ex.size()
 	var g := []; for k: String in GIFTS: if (d.glide if k == "glide" else Forms.can(id, k)) and not (k == "glide" and Forms.can(id, "flap")): g.append(GIFTS[k])
-	d.hint = "%s leads, with %s" % [Forms.S[b].title, " and ".join(PackedStringArray(ex.map(func(q: String) -> String: return Forms.S[q].title)))] + ("" if g.is_empty() else ". It " + ", ".join(PackedStringArray(g)))
+	d.hint = "%s leads, with %s" % [Forms.S[b].title, " and ".join(PackedStringArray(ex.map(func(q: String) -> String: return Forms.S[q].title)))] + ("" if g.is_empty() else ". It " + (g[0] if g.size() == 1 else ", ".join(PackedStringArray(g.slice(0, -1))) + " and " + g[-1]))
 	_s[id] = d; return d
 static func title(id: String) -> String:
 	var b := base(id); var ex := extra(id)
@@ -92,7 +92,10 @@ static func fit(b: String, sk: Skeleton3D, meshes: Array) -> Dictionary:
 		out.wing = {"bone": at, "x": hw * 0.40, "k": maxf(hw * 1.7, (y1 - y0) * 0.62), "p": Vector3(0, lerpf(y0, y1, 0.82), zb)}
 	else:
 		var top := _pct(spine.filter(func(q: Vector3) -> bool: return q.z > lerpf(z0, z1, 0.4)).map(func(q: Vector3) -> float: return q.y), 0.86); var L := (z1 - z0) / 1.75
-		out.back = {"bone": at, "t": Transform3D(Basis(Vector3(hw * 2.0, 0, 0), Vector3(0, hw * 1.9, 0), Vector3(0, 0, L)), Vector3(0, top, lerpf(z0, z1, 0.76)))}
+		# the back slopes: lay the piece along the line from the shoulders to the rump
+		var hi := func(u: float, v: float) -> Vector3: var l := spine.filter(func(q: Vector3) -> bool: return q.z > lerpf(z0, z1, u) and q.z < lerpf(z0, z1, v)); return Vector3(0, _pct(l.map(func(q: Vector3) -> float: return q.y), 0.86), lerpf(z0, z1, (u + v) * 0.5)) if l.size() > 6 else Vector3(0, top, lerpf(z0, z1, (u + v) * 0.5))
+		var fr: Vector3 = hi.call(0.60, 0.92); var re: Vector3 = hi.call(0.04, 0.30); var al := (fr - re).normalized()
+		out.back = {"bone": at, "t": Transform3D(Basis(Vector3(hw * 2.0, 0, 0), al.cross(Vector3.RIGHT).normalized() * hw * 1.9, al * L), fr - Vector3(0, hw * 0.14, 0))}
 		out.wing = {"bone": at, "x": hw * 0.45, "k": maxf(hw * 1.7, (z1 - z0) * 0.55), "p": Vector3(0, top - hw * 0.10, lerpf(z0, z1, 0.74))}
 	var tails := by.keys().filter(func(q: String) -> bool: return q.begins_with("tail")); tails.sort()
 	if not tails.is_empty():
@@ -100,7 +103,9 @@ static func fit(b: String, sk: Skeleton3D, meshes: Array) -> Dictionary:
 		for q: Vector3 in l: tip += q / l.size()
 		var j := sk.get_bone_global_rest(sk.find_bone(last)).origin; if j.distance_to(tip) < 0.05: j = root_
 		var d := (tip - j).normalized(); tip.x = 0; out.tail = {"bone": last, "t": Transform3D(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.95 else Vector3.BACK).scaled_local(Vector3.ONE * hw * 1.7), tip - d * hw * 0.10)}
-	elif not tall: out.tail = {"bone": "hips", "t": Transform3D(Basis.from_scale(Vector3.ONE * hw * 1.4), Vector3(0, lerpf(y0, y1, 0.62), _pct(zs, 0.015)))}
+	elif not tall:
+		var ty := lerpf(y0, y1, 0.42); var rump := body.filter(func(q: Vector3) -> bool: return absf(q.x) < hw * 0.35 and absf(q.y - ty) < (y1 - y0) * 0.12).map(func(q: Vector3) -> float: return q.z)
+		out.tail = {"bone": "hips", "t": Transform3D(Basis.from_scale(Vector3.ONE * hw * 1.4), Vector3(0, ty, _pct(rump, 0.10) + hw * 0.08))}
 	for k: String in NUDGE.get(b, {}): out[k].t.origin += NUDGE[b][k]
 	out.h = maxf(y1, c.y + r); _fit[b] = out; return out
 

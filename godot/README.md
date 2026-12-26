@@ -28,6 +28,7 @@ Models are scripts. `python3 tools/sculpt/build.py fenna` (needs the `bpy`, `sci
 builds a signed-distance clay sculpt, reduces it to a game mesh, and bakes colour, normal and gloss textures from the
 sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py`, `tools/canyongen.py`, `tools/ruinsgen.py` and `tools/villagegen.py` for the land.
 What the villagers say and ask for is in `scripts/quests.gd`. The bond, the team attacks and the fusions are in `scripts/bonds.gd`, the story scenes in `scripts/story.gd`.
+A fusion without a sculpt of its own is put together by `scripts/mix.gd` from the leader's model and the pieces in `assets/kits`, which `python3 tools/sculpt/kits.py` makes.
 
 Balance lives in `scripts/elements.gd` (levels, shapes, shells) and `scripts/forms.gd` (movement, move names); what each power
 does is in `scripts/powers.gd`. `tools/audio.py` prepares the music and the free sound effects.
