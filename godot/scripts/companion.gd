@@ -10,6 +10,10 @@ const GEAR := {  # damage, reach, seconds between blows, run speed
 	"thornroot": [3, 2.3, 1.1, 8.6], "stormtail": [2, 2.0, 0.8, 10.2], "duskwarden": [5, 3.0, 1.5, 7.4], "stillstone": [4, 2.0, 1.5, 6.0], "voltick": [2, 1.8, 1.0, 6.8],
 	"blazecrest": [5, 2.4, 0.75, 11.0], "grovehorn": [7, 2.9, 1.3, 7.8], "stormfin": [3, 10.0, 0.7, 10.0],
 	"forgefang": [7, 2.7, 1.2, 8.2], "auroramane": [5, 2.4, 0.8, 11.0], "briardrake": [6, 2.8, 1.0, 9.6], "bastionback": [8, 3.0, 1.5, 6.6], "stormwarden": [6, 3.2, 1.1, 9.4]}
+static func gear(id_: String) -> Array:
+	if not Mix.is_mix(id_): return GEAR[id_]
+	var g: Array = GEAR[Mix.base(id_)].duplicate(); var ex := Mix.extra(id_); g[0] += 1 + ex.size(); for q: String in ex: g[3] = maxf(g[3], lerpf(g[3], GEAR[q][3], 0.5))
+	return g
 var game: Game
 var id := ""
 var model: CharModel
@@ -22,6 +26,7 @@ var flinch := 0.0
 var _think := 0.0
 var _scale := 1.0
 var blows := 0
+var powers_used := 0  # it goes through its powers in turn
 var pow_t := 3.0  # until its Power is ready
 var ult_t := 8.0
 var _shape: CapsuleShape3D
@@ -40,7 +45,7 @@ func pop() -> void:
 
 func remodel() -> void:
 	if model: model.queue_free()
-	var st := game.stage(id); model = CharModel.make(Elements.model(id), st); _scale = (Forms.S[id].get("scale", 1.0) if Forms.S.has(id) else 1.0) * Elements.SIZE[st]; model.scale = Vector3.ONE * _scale; add_child(model); model.rotation.y = yaw
+	var st := game.stage(id); model = CharModel.make(Elements.model(id), st); _scale = (Forms.s(id).get("scale", 1.0) if Forms.has(id) else 1.0) * Elements.SIZE[st]; model.scale = Vector3.ONE * _scale; add_child(model); model.rotation.y = yaw
 	_shape.radius = 0.4 * (1.0 + 0.6 * (Elements.SIZE[st] - 1.0)); _shape.height = 1.1 * Elements.SIZE[st]; _col.position.y = _shape.height * 0.5 + 0.03
 
 func hurt(_n: int, from := Vector3.INF) -> void:  # companions are only knocked about
@@ -48,9 +53,9 @@ func hurt(_n: int, from := Vector3.INF) -> void:  # companions are only knocked 
 	flinch = 0.8; model.once("hurt", 0.4); game.sfx("hit", -12); var d := global_position - from; d.y = 0; velocity = d.normalized() * 6 + Vector3.UP * 4
 
 func _choose() -> void:
-	foe = null; bug = null; var ranged := id in ["tidefin", "lumisprite", "stormfin"]; var best := 15.0
+	foe = null; bug = null; var ranged: bool = gear(id)[1] > 5; var best := 15.0
 	for e in game.enemies:
-		if not is_instance_valid(e) or not e.touchable() or (e is Thornling and e.charged() and not Elements.has(id, ["stone", "storm"]) and GEAR[id][1] < 5) or e.state in ["dead", "held", "asleep"] or (e.state == "dazed" and not game.caught.has(e.kind)) or (e.shelled() and not Elements.gets(id, e.need())): continue
+		if not is_instance_valid(e) or not e.touchable() or (e is Thornling and e.charged() and not Elements.has(id, ["stone", "storm"]) and gear(id)[1] < 5) or e.state in ["dead", "held", "asleep"] or (e.state == "dazed" and not game.caught.has(e.kind)) or (e.shelled() and not Elements.gets(id, e.need())): continue
 		if not ranged and e.centre().y - global_position.y > 2.6 * Elements.SIZE[game.stage(id)] + 0.6: continue
 		var d := e.centre().distance_to(game.player.global_position) * 0.6 + e.centre().distance_to(global_position) * 0.4 - (6.0 if e == game.lock else 0.0) - (3.0 if e.shelled() else 0.0)
 		if e.centre().distance_to(game.player.global_position) < 15 and d < best: best = d; foe = e
@@ -62,7 +67,7 @@ func _physics_process(dt: float) -> void:
 	if game.state in ["fuse", "scene"]: model.rotation = Vector3(0, yaw, 0); velocity = Vector3(0, minf(velocity.y, 0) - 28 * dt, 0); move_and_slide(); return
 	var pl := game.player; cd -= dt; flinch = maxf(0, flinch - dt); _think -= dt; if _think <= 0: _think = 0.25; _choose()
 	if foe and not is_instance_valid(foe): foe = null
-	var g: Array = GEAR[id].duplicate(); var big: float = Elements.SIZE[game.stage(id)]; if g[1] < 5: g[1] *= 0.55 + 0.45 * big
+	var g := gear(id).duplicate(); var big: float = Elements.SIZE[game.stage(id)]; if g[1] < 5: g[1] *= 0.55 + 0.45 * big
 	pow_t -= dt; ult_t -= dt; var i := game.out.find(self); var busy := game.state != "play"
 	var side := Basis(Vector3.UP, pl.yaw) * Vector3([-1.5, 1.5, 0.0][clampi(i, 0, 2)] * (0.4 + 0.6 * big), 0, (1.5 if i < 2 else 2.6) * big); var goal := pl.global_position + side; var near := 0.7 * big; var top: float = g[3]
 	if foe and not busy: goal = foe.centre(); near = g[1] * (0.8 if g[1] < 5 else 0.75) + foe.rad - 0.5
@@ -74,7 +79,7 @@ func _physics_process(dt: float) -> void:
 	var d := goal - global_position; d.y = 0; var l := d.length()
 	var want := d / l * minf(top, l * 4) if l > near and flinch < 0.5 else Vector3.ZERO
 	var wet := game.world.wet(global_position) and global_position.y < -0.3
-	if wet and Elements.has(id, ["stone"]): game.hud.say("%s sinks like a rock, so it goes back in the pouch." % Elements.title(id)); game.recall(self); return
+	if wet and Elements.has(id, ["stone"]) and not Forms.can(id, "swim"): game.hud.say("%s sinks like a rock, so it goes back in the pouch." % Elements.title(id)); game.recall(self); return
 	var hv := Vector3(velocity.x, 0, velocity.z).move_toward(want, 34 * dt); velocity = Vector3(hv.x, (-0.5 - global_position.y) * 6 if wet else velocity.y - 28 * dt, hv.z)
 	if is_on_wall() and want.length() > 1 and is_on_floor(): velocity.y = 9.0
 	move_and_slide()
@@ -84,7 +89,7 @@ func _physics_process(dt: float) -> void:
 		d = foe.centre() - global_position; yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1 - exp(-12 * dt))
 		if cd <= 0 and Vector2(d.x, d.z).length() < g[1] + foe.rad and (g[1] > 5 or absf(d.y) < 2.6 * big + 0.6) and flinch <= 0: _strike(g)
 	elif hv.length() > 0.4: yaw = lerp_angle(yaw, atan2(-hv.x, -hv.z), 1 - exp(-10 * dt))
-	model.rotation = Vector3(0, yaw, 0); var sp := Vector2(velocity.x, velocity.z).length(); var stride: float = Forms.S[id].stride if Forms.S.has(id) else 3.4
+	model.rotation = Vector3(0, yaw, 0); var sp := Vector2(velocity.x, velocity.z).length(); var stride: float = Forms.s(id).stride if Forms.has(id) else 3.4
 	if wet: model.loop("swim" if model.has_clip("swim") else "walk", 1.0)
 	elif sp > stride * 0.6: model.loop("run", sp / stride)
 	elif sp > 0.35: model.loop("walk", sp / (stride * 0.42))
@@ -95,11 +100,11 @@ var _step := 0.0
 
 func _strike(g: Array) -> void:
 	cd = g[2]; var lv := game.level(id); var n: int = g[0] + lv / 3; var f := Vector3(-sin(yaw), 0, -cos(yaw)); blows += 1
-	if Forms.S.has(id):  # its powers, as soon as it has grown into them
-		if lv >= 6 and ult_t <= 0: ult_t = 16.0; pow_t = maxf(pow_t, 4.0); cd = 1.4; model.once("roar", 1.0); Powers.use(game, id, self, f, true, lv / 3); game.label(global_position + Vector3.UP * 2.4, Forms.POWER[id][1], Elements.color(id)); return
-		if lv >= 3 and pow_t <= 0: pow_t = 7.0; cd = 1.1; model.once("special", 0.7); Powers.use(game, id, self, f, false, lv / 3); game.label(global_position + Vector3.UP * 2.2, Forms.POWER[id][0], Elements.color(id)); return
+	if Forms.has(id):  # its powers, as soon as it has grown into them
+		if lv >= 6 and ult_t <= 0: ult_t = 16.0; pow_t = maxf(pow_t, 4.0); cd = 1.4; model.once("roar", 1.0); Powers.ultimate(game, id, self, f, lv / 3); game.label(global_position + Vector3.UP * 2.4, Forms.ultimate(id), Elements.color(id)); return
+		if lv >= 3 and pow_t <= 0: pow_t = 7.0; cd = 1.1; model.once("special", 0.7); var ms := Forms.moves(id).filter(func(m: Dictionary) -> bool: return lv >= m.lv); var m1: Dictionary = ms[powers_used % ms.size()]; powers_used += 1; Powers.cast(game, m1, self, f, lv / 3); game.label(global_position + Vector3.UP * 2.2, m1.n, Elements.color(id)); return
 	model.once("attack2" if blows % 2 == 0 and model.has_clip("attack2") else "attack", 0.5)
-	if g[1] > 5: game.sfx("spit" if id in ["tidefin", "stormfin"] else "bolt", -12); game.shoot(global_position + Vector3.UP * 0.75 + f * 0.6, f, id, foe.centre(), n); return
+	if g[1] > 5: game.sfx("spit" if Mix.base(id) in ["tidefin", "stormfin"] else "bolt", -12); game.shoot(global_position + Vector3.UP * 0.75 + f * 0.6, f, id, foe.centre(), n); return
 	velocity += f * 4 + Vector3.UP * 2.5; game.sfx("swing2", -12); var tgt := foe
 	get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(tgt) and tgt.state != "dead" and is_instance_valid(self): Fx.burst(game.world, tgt.centre(), {"n": 14, "c": Elements.color(id) * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); tgt.damage(n, f, id); game.bonds.gain(0.045); if game.stage(id) > 2: game.shake(0.15); game.sfx("thud", -8))
@@ -113,7 +118,7 @@ func _job() -> Variant:
 			var k := (game.out.find(self) + i) % 2; var q: Dictionary = w.plates[k]; if Vector2(pl.x - q.p.x, pl.z - q.p.z).length() < 1.35: continue
 			var taken := false; for c in game.out: if c != self and is_instance_valid(c) and Vector2(c.global_position.x - q.p.x, c.global_position.z - q.p.z).length() < 1.3: taken = true
 			if not taken: return q.p
-	if id in ["thornroot", "grovehorn"] and game.at_bed(pl + (w.bed.p - pl).limit_length(3.0) if not w.bed.is_empty() else pl):
+	if Forms.can(id, "seeds") and game.at_bed(pl + (w.bed.p - pl).limit_length(3.0) if not w.bed.is_empty() else pl):
 		var bd: Vector3 = w.bed.p - global_position; bd.y = 0; if bd.length() < 2.6: model.once("roar", 1.0); game.grown(); return null
 		return w.bed.p - bd.normalized() * 1.8
 	if Forms.can(id, "rods") and not w.rods.is_empty() and not game.flags.has("storm") and absf(pl.z + 7.0) < 13 and absf(pl.x) < 14:

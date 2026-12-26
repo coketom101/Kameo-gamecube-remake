@@ -63,12 +63,22 @@ func _lab(l: Label, size: int, f: Font, c := Color(1, 0.97, 0.88)) -> void:
 
 func _portrait_scene() -> void:
 	# creature heads are rendered once each into small textures
-	for id: String in FRAME:
-		var v := SubViewport.new(); v.size = Vector2i(192, 192); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(v)
+	for id: String in FRAME: _shoot(id)
+## The small picture of a creature. Mixed fusions get theirs when they are first needed, and only the last few are kept.
+var _mixed := []
+func portrait(id: String) -> Texture2D:
+	if not portraits.has(id):
+		_shoot(id); _mixed.append(id); if _mixed.size() > 8: var old: String = _mixed.pop_front(); _shots[old].queue_free(); _shots.erase(old); portraits.erase(old)
+	return portraits[id]
+var _shots := {}
+static func frame(id: String) -> Array: return FRAME["bramble" if id == "thornling" else Mix.base(id)]
+func _shoot(id: String) -> void:
+		var v := SubViewport.new(); _shots[id] = v; v.size = Vector2i(192, 192); v.own_world_3d = true; v.transparent_bg = true; v.msaa_3d = Viewport.MSAA_4X; v.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(v)
 		var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color(0, 0, 0, 0); e.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.environment.ambient_light_color = Color(0.7, 0.85, 1); e.environment.ambient_light_energy = 0.9; v.add_child(e)
 		var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-35, 150, 0); s.light_energy = 1.6; v.add_child(s)
-		var m := CharModel.make(id); v.add_child(m); m.anim.seek(0.0, true); m.anim.pause()
-		var c := Camera3D.new(); c.fov = 24; v.add_child(c); var o: Array = FRAME[id]
+		var m := CharModel.make(id); v.add_child(m); if Mix.is_mix(id): m.rotation.y = 0.35
+		m.anim.seek(0.0, true); m.anim.pause()
+		var c := Camera3D.new(); c.fov = 24; v.add_child(c); var o := frame(id).duplicate(); if Mix.is_mix(id): o[2] *= 1.3; o[0] *= 1.05
 		c.look_at_from_position(Vector3(o[2] * 0.45, o[0] + 0.08, o[1] - o[2]), Vector3(0, o[0], o[1])); portraits["thornling" if id == "bramble" else id] = v.get_texture()
 
 ## A small live scene with one creature in it, drawn only while something shows it. Its light column is optional.
@@ -83,7 +93,8 @@ func podium(px: Vector2i, column := false) -> Dictionary:
 func on_podium(d: Dictionary, id: String, st: int, clip := "idle") -> void:
 	if d.m: d.m.queue_free()
 	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
-	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback", "karstback", "frostmaw", "burrowfang", "forgefang", "bastionback", "briardrake"]: far *= 1.15
+	var o := frame(id); var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if Mix.is_mix(id): far *= 1.12
+	if Mix.base(id) in ["stonehorn", "bramblemaw", "magmaback", "karstback", "frostmaw", "burrowfang", "forgefang", "bastionback", "briardrake"]: far *= 1.15
 	(d.cam as Camera3D).look_at_from_position(Vector3(0, h * 0.75 + 0.15, -far), Vector3(0, h * 0.5, 0)); (d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1.0, h) * 0.5
 func off_podium(d: Dictionary) -> void:
@@ -107,7 +118,7 @@ func _text(p: Vector2, t: String, size: int, c := Color(1, 0.97, 0.88), al := HO
 
 func _draw_hud() -> void:
 	disc.draw_set_transform(Vector2(inset.x, 0)); var pl := game.player; var W := disc.size.x - inset.x - inset.y; var s := pl.S(); var gold := Color(0.95, 0.78, 0.40)
-	_round(Vector2(84, 80), 52, portraits[pl.form], gold)
+	_round(Vector2(84, 80), 52, portrait(pl.form), gold)
 	# energy ring round the portrait
 	disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76, 48, Color(0.03, 0.08, 0.10, 0.75), 9, true); disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76 * maxf(pl.energy, 0.01), 48, Color(s.color).lightened(0.1), 6, true)
 	for i in pl.max_hp / 2: _heart(Vector2(172 + i * 36, 56), 14.5, clampf((pl.hp - i * 2) / 2.0, 0, 1))
@@ -122,7 +133,7 @@ func _draw_hud() -> void:
 		var id: String = ids[i]; if id == "": continue
 		var have: bool = id in game.unlocked or game.caught.has(id); var on: bool = pl.form == id or game.companion(id) != null
 		slots[i] = c + at[i] + Vector2(inset.x, 0)
-		_round(c + at[i], 31 if on else 26, portraits[id], Color(1, 0.93, 0.6) if on else (Elements.color(id).darkened(0.1) if have else Color(0.25, 0.28, 0.3)), Color(0.10, 0.22, 0.26, 0.85), not have)
+		_round(c + at[i], 31 if on else 26, portrait(id), Color(1, 0.93, 0.6) if on else (Elements.color(id).darkened(0.1) if have else Color(0.25, 0.28, 0.3)), Color(0.10, 0.22, 0.26, 0.85), not have)
 		if have: _glyph(c + at[i] + Vector2(-21, 20), 10, Elements.of(id))
 		if game.touch_ui: continue
 		disc.draw_circle(c + at[i] + Vector2(22, 21), 11, Color(0.05, 0.10, 0.12, 0.95), true, -1, true); _text(c + at[i] + Vector2(12, 28), key[i], 17, Color(1, 0.95, 0.8), HORIZONTAL_ALIGNMENT_CENTER, 20)
@@ -132,8 +143,9 @@ func _draw_hud() -> void:
 		else: _text(c + Vector2(-10, 7), "T", 18, s2, HORIZONTAL_ALIGNMENT_CENTER, 20)
 	if held: _text(c + Vector2(-150, 122), "Throw from the pouch", 20, Color(1, 0.93, 0.6), HORIZONTAL_ALIGNMENT_CENTER, 300)
 	if game.touch_ui: return
-	var y := 246.0; var pw: Array = Forms.POWER[pl.form]; var lv := game.level(pl.form); var rows := [["Left click   " + s.atk, Color(0.85, 1, 0.85)]]; if s.spc != "-": rows.append(["Right click   " + s.spc, Color(1, 0.85, 0.75)])
-	rows.append(["V   " + pw[0], Color(0.8, 0.9, 1)] if lv >= 3 else ["%s   level 3" % pw[0], Color(0.6, 0.65, 0.7)]); rows.append(["B   " + pw[1], Color(1, 0.92, 0.55)] if lv >= 6 else ["%s   level 6" % pw[1], Color(0.6, 0.65, 0.7)])
+	var y := 246.0; var pw := pl.chosen(); var lv := game.level(pl.form); var rows := [["Left click   " + s.atk, Color(0.85, 1, 0.85)]]; if s.spc != "-": rows.append(["Right click   " + s.spc, Color(1, 0.85, 0.75)])
+	var many := pl.powers().size(); var ul := Forms.ultimate(pl.form); rows.append(["V   " + str(pw.n), Color(0.8, 0.9, 1)] if not pw.is_empty() else ["%s   level 3" % Forms.moves(pl.form)[0].n, Color(0.6, 0.65, 0.7)]); if many > 1: rows.append(["N   Swap power (%d of %d)" % [int(pl.picked.get(pl.form, 0)) % many + 1, many], Color(0.7, 0.8, 0.95)])
+	rows.append(["B   " + ul, Color(1, 0.92, 0.55)] if lv >= 6 else ["%s   level 6" % ul, Color(0.6, 0.65, 0.7)])
 	for i in rows.size(): _text(Vector2(W - 380, y + i * 26), rows[i][0], 18, rows[i][1], HORIZONTAL_ALIGNMENT_RIGHT, 350)
 
 ## The bond: two linked rings and a bar that turns gold when it is full.
@@ -142,20 +154,21 @@ func _bond() -> void:
 	var t := Time.get_ticks_msec() * 0.001; var on := b.full() or not b.fused.is_empty(); var c := Color(1.0, 0.55, 0.82) if not on else Color(1.0, 0.82, 0.38).lerp(Color(1, 0.6, 0.85), 0.5 + 0.5 * sin(t * 5)); var p := Vector2(168, 156)
 	for i in 2: disc.draw_arc(p + Vector2(i * 9 - 4.5, 0), 7.5, 0, TAU, 24, Color(0.04, 0.08, 0.10, 0.9), 6, true); disc.draw_arc(p + Vector2(i * 9 - 4.5, 0), 7.5, 0, TAU, 24, c.lightened(0.15 * i), 3, true)
 	var r := Rect2(188, 150, 150, 12); disc.draw_rect(r.grow(3), Color(0.03, 0.08, 0.10, 0.8)); disc.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(b.fill, 0, 1), r.size.y)), c); disc.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(b.fill, 0, 1), 4)), Color(1, 1, 1, 0.3))
-	if not b.fused.is_empty(): _text(Vector2(350, 163), "%d" % ceili(b.fill * Bonds.LASTS), 20, Color(1, 0.9, 0.6))
+	if not b.fused.is_empty(): _text(Vector2(350, 163), "%d" % ceili(b.fill * b.lasts()), 20, Color(1, 0.9, 0.6))
 	elif b.full() and not game.touch_ui: _text(Vector2(350, 163), "G  Team" + ("    H  Fuse" if b.offer() == "Fuse" else ""), 20, Color(1, 0.9, 0.6))
 
 ## Two partners slide in from the sides with the name of what they do together.
 var duo_t := 0.0
 var duo_l := {}
-func duo(a: String, b: String, nm: String, secs := 1.5) -> void: duo_l = {"a": a, "b": b, "n": nm, "s": secs}; duo_t = secs; msg_t = minf(msg_t, 0.2)  # a hint must not cover the names
+func duo(a: String, b: String, nm: String, secs := 1.5, c := "") -> void: duo_l = {"a": a, "b": b, "c": c, "n": nm, "s": secs}; duo_t = secs; msg_t = minf(msg_t, 0.2)  # a hint must not cover the names
 func _duo() -> void:
 	if duo_t <= 0: return
 	var k: float = duo_l.s - duo_t; var i := clampf(k / 0.22, 0, 1); i = 1 - pow(1 - i, 3); var o := clampf(duo_t / 0.25, 0, 1); var S := disc.size; var y := S.y * 0.80; var ca := Elements.color(duo_l.a); var cb := Elements.color(duo_l.b); disc.draw_set_transform(Vector2.ZERO)
 	var h := 62.0 * i * o; disc.draw_colored_polygon(PackedVector2Array([Vector2(0, y - h), Vector2(S.x, y - h - 24), Vector2(S.x, y + h - 24), Vector2(0, y + h)]), Color(0.03, 0.07, 0.10, 0.62 * o))
 	for q: Array in [[0.0, 0.5, ca], [0.5, 1.0, cb]]: for s: float in [-1.0, 1.0]: disc.draw_line(Vector2(S.x * q[0], y + s * h - 24 * q[0]), Vector2(S.x * q[1], y + s * h - 24 * q[1]), Color(Color(q[2]), o), 5, true)
 	var w := fancy.get_string_size(duo_l.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 66).x; var gap := w * 0.5 + 92; var mid := S.x * 0.5
-	for q: Array in [[duo_l.a, -1.0, ca], [duo_l.b, 1.0, cb]]: _round(Vector2(mid + q[1] * lerpf(S.x * 0.6, gap, i), y - 12 - q[1] * 4), 54 * maxf(o, 0.05), portraits[q[0]], q[2])
+	for q: Array in [[duo_l.a, -1.0, ca], [duo_l.b, 1.0, cb]]: _round(Vector2(mid + q[1] * lerpf(S.x * 0.6, gap, i), y - 12 - q[1] * 4), 54 * maxf(o, 0.05), portrait(q[0]), q[2])
+	if duo_l.c != "": _round(Vector2(mid + lerpf(S.x * 0.7, gap + 118, i), y - 24), 48 * maxf(o, 0.05), portrait(duo_l.c), Elements.color(duo_l.c))
 	var at := Vector2(mid - w * 0.5, y + 10); disc.draw_string_outline(fancy, at, duo_l.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 66, 16, Color(0.05, 0.08, 0.1, 0.95 * i * o)); disc.draw_string(fancy, at, duo_l.n, HORIZONTAL_ALIGNMENT_LEFT, -1, 66, Color(ca.lerp(cb, 0.5).lightened(0.55), i * o))
 
 ## Creatures that are out, how far each has grown, and the glow still to be eaten.
@@ -164,7 +177,7 @@ func _pouch_row() -> void:
 	for c in game.out:
 		if not is_instance_valid(c): continue
 		var k := progress(c.id); var st := game.stage(c.id)
-		_round(Vector2(x, y), 27, portraits[c.id], Elements.color(c.id)); disc.draw_arc(Vector2(x, y), 34, -PI / 2, -PI / 2 + TAU * maxf(k, 0.01), 40, Color(0.6, 0.9, 1.0), 4, true)
+		_round(Vector2(x, y), 27, portrait(c.id), Elements.color(c.id)); disc.draw_arc(Vector2(x, y), 34, -PI / 2, -PI / 2 + TAU * maxf(k, 0.01), 40, Color(0.6, 0.9, 1.0), 4, true)
 		for i in st: disc.draw_circle(Vector2(x - 7 * (st - 1) + i * 14, y + 34), 5, Color(0.7, 0.95, 1), true, -1, true)
 		_text(Vector2(x - 40, y - 34), "Lv %d" % game.level(c.id), 16, Color(0.85, 0.97, 1), HORIZONTAL_ALIGNMENT_CENTER, 80); x += 78
 	var g := game.trail()
@@ -322,8 +335,10 @@ func _sheet(into: Control, t: String) -> void:
 func _book_ui() -> void:
 	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 6; g.position = Vector2(56, 104); g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 12); book.add_child(g)
 	for id: String in Forms.S:
-		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(88, 104); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 76); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
-	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 396; book.add_child(back)
+		var b := _btn("", func() -> void: if mixing: _mix_pick(id) else: _book_pick(id)); b.custom_minimum_size = Vector2(88, 104); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 76); b.focus_entered.connect(func() -> void: if not mixing: _book_pick(id)); g.add_child(b); book_btn[id] = b
+	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 206; book.add_child(back)
+	var mb := _btn("Mix", func() -> void: _mix_mode(not mixing)); book_l.mix = mb; mb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); mb.offset_left = 218; mb.offset_top = -86; mb.offset_bottom = -24; mb.offset_right = 396; book.add_child(mb)
+	var fb := _btn("Fuse now", _mix_fuse); book_l.fuse = fb; fb.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); fb.offset_left = 408; fb.offset_top = -86; fb.offset_bottom = -24; fb.offset_right = 624; fb.visible = false; book.add_child(fb)
 	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -650; pic.offset_right = -290; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
 	for q in [["name", 36, fancy, -280, 50, 260], ["lv", 23, body, -280, 170, 260], ["grow", 18, body, -280, 236, 260], ["moves", 21, body, -640, 396, 610]]:
 		var l := Label.new(); _lab(l, q[1], q[2]); l.set_anchors_preset(Control.PRESET_TOP_RIGHT); l.offset_left = q[3]; l.offset_right = q[3] + q[5]; l.offset_top = q[4]; l.autowrap_mode = TextServer.AUTOWRAP_WORD; book.add_child(l); book_l[q[0]] = l
@@ -331,21 +346,50 @@ func _book_ui() -> void:
 	for q in [["fill", Color(0.6, 0.9, 1.0)], ["background", Color(0.02, 0.05, 0.08)]]: var st := StyleBoxFlat.new(); st.bg_color = q[1]; st.set_corner_radius_all(7); bar.add_theme_stylebox_override(q[0], st)
 func show_book(v: bool) -> void:
 	if book.visible == v: return
-	book.visible = v
+	book.visible = v; mixing = false; book_l.fuse.visible = false; book_l.mix.text = "Mix"; book_l.mix.visible = game.bonds.taught() and game.bonds._mine().size() > 1; for id: String in book_btn: book_btn[id].modulate = Color.WHITE
 	if v:
 		for id: String in book_btn: (book_btn[id] as Button).disabled = not _known(id); (book_btn[id] as Button).add_theme_color_override("icon_disabled_color", Color(0.03, 0.07, 0.1))
-		(book_btn[game.player.form] as Button).grab_focus(); _book_pick(game.player.form)
+		(book_btn[Mix.base(game.player.form)] as Button).grab_focus(); _book_pick(Mix.base(game.player.form))
 	else: off_podium(book_l.pod); if menu.visible: (menu.get_node("V").get_child(1) as Button).grab_focus()
+## Mix: choose two creatures or three. The first one leads and keeps its body. The choice is remembered for the Fuse button.
+var mixing := false
+var mix_l: Array = []
+func _mix_mode(on: bool) -> void:
+	mixing = on; book_l.mix.text = "Mix" if not on else "Done"; book_l.fuse.visible = on; var mine := game.bonds._mine(); mix_l = Array(str(game.flags.get("mix", "")).split("+", false)).filter(func(q: String) -> bool: return q in mine) if on else []
+	for id: String in book_btn: (book_btn[id] as Button).disabled = id not in mine if on else not _known(id)
+	if on: _mix_show()
+	else:
+		for id: String in book_btn: book_btn[id].modulate = Color.WHITE
+		var was := Mix.base(game.player.form); book_id = ""; _book_pick(was)
+func _mix_pick(id: String) -> void:
+	if id in mix_l: mix_l.erase(id)
+	elif mix_l.size() < Mix.MOST: mix_l.append(id)
+	else: mix_l[-1] = id
+	game.sfx("menumove"); _mix_show()
+func _mix_show() -> void:
+	for id: String in book_btn: book_btn[id].modulate = Color(1.35, 1.2, 0.7) if id in mix_l else Color(0.72, 0.78, 0.82)
+	var id := Mix.of(mix_l); var b := game.bonds; book_l.bar.value = b.fill; (book_l.pic as TextureRect).modulate = Color.WHITE; (book_l.fuse as Button).disabled = id == "" or not b.full()
+	if mix_l.size() > 1: game.flags.mix = "+".join(PackedStringArray(mix_l))
+	if id == "":
+		if mix_l.is_empty(): off_podium(book_l.pod)
+		else: on_podium(book_l.pod, mix_l[0], game.stage(mix_l[0]))
+		book_l.name.text = "Mix"; book_l.lv.text = ""; book_l.grow.text = "%s leads. Now choose who joins." % Forms.S[mix_l[0]].title if not mix_l.is_empty() else "%d fusions to find" % Mix.count(); book_l.moves.text = "Choose two creatures, or three.\nThe first one leads and keeps its body.\nThe others lend it their horns, wings, colours and powers."; return
+	on_podium(book_l.pod, id, b.stage(id)); var s := Forms.s(id); book_l.name.text = s.title; book_l.name.add_theme_color_override("font_color", Color(s.color).lightened(0.35)); book_l.lv.text = "Level %d   %s" % [b.level(id), ", ".join(PackedStringArray(Elements.all(id).map(func(e: String) -> String: return e.capitalize())))]
+	book_l.grow.text = "The bond is full." if b.full() else ("Fused now." if not b.fused.is_empty() else "The bond is %d%% full." % int(b.fill * 100))
+	book_l.moves.text = "%s.\nPowers      %s\nUltimate   %s" % [s.hint, ", ".join(PackedStringArray(Forms.moves(id).map(func(m: Dictionary) -> String: return m.n))), Forms.ultimate(id)]
+func _mix_fuse() -> void:
+	var l := mix_l.duplicate(); show_book(false); if game.state == "pause" or menu.visible: game.pause(false)
+	game.bonds.fuse(l)
 func _known(id: String) -> bool: return id == "fenna" or id in game.unlocked or game.flags.has("fused_" + id)
 func _book_pick(id: String) -> void:
 	if not book.visible or (id == book_id and book_l.pod.m): return
 	book_id = id; var known: bool = _known(id); var st := game.stage(id); on_podium(book_l.pod, id, st); (book_l.pic as TextureRect).modulate = Color.WHITE if known else Color(0.02, 0.05, 0.08)
 	if not known: book_l.name.text = "?"; book_l.lv.text = "Still out there" if not Bonds.is_fused(id) else "Not fused yet"; book_l.grow.text = "%s and %s could become one." % Bonds.FUSE[id].map(func(q: String) -> String: return Elements.title(q) if q in game.unlocked else "someone else") if Bonds.is_fused(id) else "Beat the boss that holds this shape." if Forms.S[id].get("boss", false) else "Free it from its bramble cage."; book_l.moves.text = ""; book_l.bar.value = 0; return
-	var s: Dictionary = Forms.S[id]; var lv := game.level(id); book_l.name.text = Elements.rank(id, st); book_l.name.add_theme_color_override("font_color", Color(s.color).lightened(0.35)); book_l.lv.text = "Level %d   %s" % [lv, " and ".join(PackedStringArray(Elements.all(id).map(func(e: String) -> String: return e.capitalize())))]; book_l.bar.value = progress(id)
+	var s := Forms.s(id); var lv := game.level(id); book_l.name.text = Elements.rank(id, st); book_l.name.add_theme_color_override("font_color", Color(s.color).lightened(0.35)); book_l.lv.text = "Level %d   %s" % [lv, " and ".join(PackedStringArray(Elements.all(id).map(func(e: String) -> String: return e.capitalize())))]; book_l.bar.value = progress(id)
 	var steps: Array = Elements.MOTES if id == "fenna" else Elements.LEVELS; var n: int = game.got.size() if id == "fenna" else int(game.grow.get(id, 0)); var what := "glimmer motes" if id == "fenna" else "glow"
 	book_l.grow.text = ("%d more %s to level %d" % [steps[lv - 1] - n, what, lv + 1] if lv <= steps.size() else "Fully grown") + ("\nNext shape: %s" % Elements.rank(id, st + 1) if st < 3 and id != "fenna" else "")
 	if Bonds.is_fused(id): book_l.grow.text = "%s and %s fused.\nIt grows as they do." % Bonds.FUSE[id].map(func(q: String) -> String: return Elements.title(q))
-	var pw: Array = Forms.POWER[id]; book_l.moves.text = "Attack      %s\nSpecial     %s\nPower       %s%s\nUltimate   %s%s\n%s" % [s.atk, s.spc if s.spc != "-" else "Glide and climb" if id == "fenna" else "Climbs cliffs", pw[0], "" if lv >= 3 else "   (level 3)", pw[1], "" if lv >= 6 else "   (level 6)", s.hint]
+	book_l.moves.text = "Attack      %s\nSpecial     %s\nPowers     %s\nUltimate   %s%s\n%s" % [s.atk, s.spc if s.spc != "-" else "Glide and climb" if id == "fenna" else "Climbs cliffs", ", ".join(PackedStringArray(Forms.moves(id).map(func(m: Dictionary) -> String: return m.n if lv >= m.lv else "%s (level %d)" % [m.n, m.lv]))), Forms.ultimate(id), "" if lv >= 6 else "   (level 6)", s.hint]
 
 func _credits_ui() -> void:
 	_sheet(cred, "Credits"); var l := Label.new(); _lab(l, 18, body); l.position = Vector2(60, 92); l.text = CREDITS; cred.add_child(l)

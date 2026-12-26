@@ -38,13 +38,19 @@ const NAMES := {"stonehorn": ["Pebblehorn", "Stonehorn", "Ridgehorn", "Mountainh
 	"blazecrest": ["Blazecrest", "Suncrest", "Solarcrest", "Dawncrest"], "grovehorn": ["Grovehorn", "Wildhorn", "Eldenhorn", "Worldhorn"], "stormfin": ["Stormfin", "Galefin", "Tempestfin", "Maelstromfin"],
 	"forgefang": ["Forgefang", "Smelterfang", "Volcanofang", "Worldforge"], "auroramane": ["Auroramane", "Frostlight", "Polarmane", "Skyfire Wolf"], "briardrake": ["Briardrake", "Bloomdrake", "Wilddrake", "Eden Drake"], "bastionback": ["Bastionback", "Rampartback", "Citadelback", "Kingdomback"], "stormwarden": ["Stormwarden", "Galewarden", "Thunderwarden", "Warden of Midnight"]}
 
-static func of(id: String) -> String: return OF.get(id, "light")
-static func all(id: String) -> Array: return BOTH.get(id, [of(id)])
+static func of(id: String) -> String: return OF.get(Mix.base(id), "light")
+static var _all := {}
+static func all(id: String) -> Array:
+	if not _all.has(id):
+		var l := []; for q: String in id.split("+"): for e: String in BOTH.get(q, [OF.get(q, "light")]): if e not in l: l.append(e)
+		_all[id] = l
+	return _all[id]
+static func known(id: String) -> bool: return OF.has(Mix.base(id))
 ## Whether any element it carries is one of these; the two bosses carry them all.
 static func gets(id: String, need: Array) -> bool: return all(id).any(func(e: String) -> bool: return through(e, need))
 static func has(id: String, els: Array) -> bool: return all(id).any(func(e: String) -> bool: return e in els)
 static func color(id: String) -> Color: return COL[of(id)]
-static func title(id: String) -> String: return Forms.S[id].title if Forms.S.has(id) else FOES[id].title
+static func title(id: String) -> String: return Forms.s(id).title if Forms.has(id) else FOES[id].title
 static func model(id: String) -> String: return FOES[id].model if FOES.has(id) else id
 static func stage(n: int) -> int: return GROW.filter(func(g: int) -> bool: return n >= g).size()
 static func level(n: int, steps: Array = LEVELS) -> int: return 1 + steps.filter(func(g: int) -> bool: return n >= g).size()

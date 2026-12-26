@@ -18,13 +18,14 @@ func setup(g: Game, h: Hud) -> void:
 	game = g; hud = h; set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE; draw.connect(_paint)
 
 func buttons() -> Array:
-	var r := size.x - hud.inset.y; var b := size.y; var f := game.player.form if game.player else "fenna"
+	var r := size.x - hud.inset.y; var b := size.y; var f := game.player.kind if game.player else "fenna"; var full_ := game.player.form if game.player else "fenna"
 	var a := [["jump", Vector2(r - 100, b - 104), 62.0, "Jump", Color(0.45, 0.85, 0.55)], ["attack", Vector2(r - 236, b - 82), 50.0, {"fenna": "Bolt", "stonehorn": "Horn", "emberclaw": "Claw", "tidefin": "Bubble", "clingtail": "Tongue", "galecrest": "Dart", "magmaback": "Fist", "lumisprite": "Glint", "bramblemaw": "Bite", "prismgolem": "Fists", "burrowfang": "Claws", "frostmaw": "Bite", "karstback": "Slam", "thornroot": "Antler", "stormtail": "Shock", "duskwarden": "Glaive", "blazecrest": "Talons", "grovehorn": "Slam", "stormfin": "Spit", "forgefang": "Claws", "auroramane": "Fangs", "briardrake": "Snap", "bastionback": "Ram", "stormwarden": "Glaive"}[f], Color(1, 0.82, 0.4)], ["dodge", Vector2(r - 84, b - 236), 40.0, "Dodge", Color(0.6, 0.8, 1)]]
 	a.append(["pouch", Vector2(r - 350, b - 92), 42.0, "Recall" if game.out.size() > 0 else "Pouch", Color(0.85, 0.6, 1)]); a.append(["lock", Vector2(r - 70, b - 340), 32.0, "Lock", Color(1, 0.9, 0.45)])
 	if game.who_near(): a.append(["catch", Vector2(r - 340, b - 206), 54.0, "Talk", Color(0.75, 1, 0.75)])
 	if game.can_catch(): a.append(["catch", Vector2(r - 340, b - 206), 54.0, "Catch!", Color(1, 0.93, 0.5)])
 	if f not in ["fenna", "clingtail"]: a.append(["special", Vector2(r - 212, b - 206), 50.0, {"stonehorn": "Charge", "emberclaw": "Flame", "tidefin": "Dive", "galecrest": "Soar", "magmaback": "Bomb", "lumisprite": "Flare", "bramblemaw": "Breath", "prismgolem": "Row", "burrowfang": "Rise" if game.player.burrow > 0 else "Burrow", "frostmaw": "Frost", "karstback": "Roll", "thornroot": "Grow", "stormtail": "Spark", "duskwarden": "Step", "blazecrest": "Breath", "grovehorn": "Charge", "stormfin": "Surge", "forgefang": "Rise" if game.player.burrow > 0 else "Burrow", "auroramane": "Breath", "briardrake": "Breath", "bastionback": "Charge", "stormwarden": "Step"}[f], Color(1, 0.5, 0.4)])
-	var lv := game.level(f); if lv >= 3: a.append(["power", Vector2(r - 440, b - 176), 38.0, "Power", Color(0.55, 0.8, 1)])
+	var lv := game.level(full_); if lv >= 3: a.append(["power", Vector2(r - 440, b - 176), 38.0, "Power", Color(0.55, 0.8, 1)])
+	if game.player and game.player.powers().size() > 1: a.append(["swap", Vector2(r - 440, b - 250), 27.0, "Swap", Color(0.7, 0.85, 1)])
 	if lv >= 6: a.append(["ultra", Vector2(r - 160, b - 318), 40.0, "Ultra", Color(1, 0.85, 0.35) if game.player.energy >= 0.95 else Color(0.5, 0.5, 0.5)])
 	if game.bonds.full() and (not game.out.is_empty() or not game.pouch().is_empty()): a.append(["team", Vector2(r - 456, b - 74), 42.0, "Team!", Color(1, 0.6, 0.85)])
 	var of := game.bonds.offer(); if of != "": a.append(["fuse", Vector2(r - 545, b - 146), 44.0, of, Color(1, 0.78, 0.35)])
@@ -78,6 +79,7 @@ func _process(dt: float) -> void:
 func _paint() -> void:
 	var c := origin if stick_id >= 0 else Vector2(150 + hud.inset.x, size.y - 140); var a := 1.0 if stick_id >= 0 else 0.55
 	draw_circle(c, 78, Color(0.05, 0.12, 0.15, 0.30 * a), true, -1, true); draw_arc(c, 78, 0, TAU, 48, Color(1, 0.95, 0.8, 0.45 * a), 3, true); draw_circle(c + move * 62, 34, Color(1, 0.95, 0.8, 0.55 * a), true, -1, true)
+	if game.player and game.player.powers().size() > 1: var nm: String = game.player.chosen().n; var nw := hud.body.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x; var np := Vector2(size.x - hud.inset.y - 440 - nw / 2, size.y - 286); draw_string_outline(hud.body, np, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0.04, 0.08, 0.1, 0.9)); draw_string(hud.body, np, nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.8, 0.92, 1))
 	for b in buttons():
 		var on: bool = b[0] in held.values(); var k: Color = b[4]
 		draw_circle(b[1], b[2], Color(0.05, 0.12, 0.15, 0.42) if not on else Color(k, 0.65), true, -1, true); draw_arc(b[1], b[2], 0, TAU, 48, Color(k, 0.9), 4, true)

@@ -26,6 +26,7 @@ func mark(id: String) -> String:
 		"pearl": return "!" if not has("q_bell") else ("?" if has("q_bell_ready") and not has("q_bell_done") else "")
 	return ""
 
+func made() -> int: return game.flags.keys().filter(func(k: String) -> bool: return k.begins_with("fused_")).size()
 ## The list on the Tasks page: [title, what to do, state] with state 0 open, 1 ready to report, 2 done.
 func log_() -> Array:
 	var l := []; var row := func(q: String, t: String, todo: String, ready: String) -> void:
@@ -33,7 +34,7 @@ func log_() -> Array:
 		elif has(q): l.append([t, ready if has(q + "_ready") else todo, 1 if has(q + "_ready") else 0])
 	if has("q_tree_done"): l.append(["The Great Tree", GIFTS.q_tree, 2])
 	elif has("q_tree"): l.append(["The Great Tree", "Show Olm the Heartstone you carry." if carried() > placed() else ["Bring Olm the Heartstone of Whisperwood Glade.", "Find the Heartstone of Sunfall Canyon, through the west gate.", "Find the Heartstone of Moonfall Ruins, through the east gate.", ""][clampi(placed(), 0, 3)], 1 if carried() > placed() else 0])
-	if has("fusing"): var n := Bonds.FUSE.keys().filter(func(k: String) -> bool: return has("fused_" + k)).size(); l.append(["Two shapes, one heart", "Every fusion found." if n == Bonds.FUSE.size() else "Fill the bond and fuse two creatures. %d of %d found." % [n, Bonds.FUSE.size()], 2 if n == Bonds.FUSE.size() else 0])
+	if has("fusing"): var n := Bonds.FUSE.keys().filter(func(k: String) -> bool: return has("fused_" + k)).size(); l.append(["Two shapes, one heart", "Every great fusion found, and %d fusions made in all." % made() if n == Bonds.FUSE.size() else "Fill the bond and fuse two creatures or three. %d of %d great fusions found, %d made in all." % [n, Bonds.FUSE.size(), made()], 2 if n == Bonds.FUSE.size() else 0])
 	row.call("q_garden", "Thorns in the pumpkins", "Beat the three Thornlings in Tansy's garden, in the south west.", "Tell Tansy that the garden is safe.")
 	row.call("q_seeds", "The stubborn seeds", "Use Thornroot's Grow by the seed bed at the back of Tansy's garden.", "Show Tansy what has come up.")
 	row.call("q_forge", "The cold forge", "Light Grumble's forge with fire. Emberclaw's Flame would do it.", "Tell Grumble that the forge is burning.")

@@ -124,8 +124,8 @@ func wake() -> void: state = "chase"; stars.emitting = false; hp = maxi(hp, 3)
 func damage(n: int, dir: Vector3, src: String) -> void:
 	if buried or state in ["dead", "held"] or (state == "hurt" and t > 0.2 and src == "charge") or (state == "dazed" and daze_t > 5.4 and not game.caught.has(kind)): return
 	if charged() and not Elements.has(src, ["stone", "storm"]):  # whoever touches it now gets the charge
-		var who: Node3D = game.player if game.player.form == src and src not in Forms.SHOOTS else game.companion(src)
-		if who and who.global_position.distance_to(global_position) < 4.0 + 2.0 * float(who == game.player and game.player.size() > 2) and (who == game.player or Companion.GEAR[src][1] < 5):
+		var who: Node3D = game.player if game.player.form == src and Mix.base(src) not in Forms.SHOOTS else game.companion(src)
+		if who and who.global_position.distance_to(global_position) < 4.0 + 2.0 * float(who == game.player and game.player.size() > 2) and (who == game.player or Companion.gear(src)[1] < 5):
 			Fx.zap(game.world, centre(), who.global_position + Vector3.UP * 0.8, 0.09); game.sfx("blast", -4); bob = 3.0; who.hurt(1, global_position); if not game.flags.has("volt_hint"): game.flags.volt_hint = true; game.hud.say("The Voltick is charged! Wait until it stops shining, use bolts, or hit it with stone.")
 			return
 	if blocking() and dir.length() > 0.5 and dir.dot(Vector3(-sin(yaw), 0, -cos(yaw))) < -0.35:  # the shield takes it

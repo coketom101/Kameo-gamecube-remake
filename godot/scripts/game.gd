@@ -3,7 +3,7 @@ extends Node3D
 ## Rules, camera, saving and flow. One region is loaded at a time; the waygates lead from one to the other.
 
 const KEYS := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE], "attack": [KEY_J], "special": [KEY_K], "dodge": [KEY_SHIFT],
-	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pouch": [KEY_Q], "team": [KEY_G], "fuse": [KEY_H], "page": [KEY_T], "lock": [KEY_TAB, KEY_R], "catch": [KEY_E], "power": [KEY_V], "ultra": [KEY_B], "book": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_F9]}
+	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pouch": [KEY_Q], "team": [KEY_G], "swap": [KEY_N], "fuse": [KEY_H], "page": [KEY_T], "lock": [KEY_TAB, KEY_R], "catch": [KEY_E], "power": [KEY_V], "ultra": [KEY_B], "book": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_F9]}
 const PAD := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "special": JOY_BUTTON_B, "dodge": JOY_BUTTON_RIGHT_SHOULDER, "form0": JOY_BUTTON_DPAD_DOWN, "form1": JOY_BUTTON_DPAD_LEFT, "form2": JOY_BUTTON_DPAD_UP, "form3": JOY_BUTTON_DPAD_RIGHT, "pouch": JOY_BUTTON_LEFT_SHOULDER, "page": JOY_BUTTON_BACK, "lock": JOY_BUTTON_RIGHT_STICK, "catch": JOY_BUTTON_Y, "team": JOY_BUTTON_LEFT_STICK, "pause": JOY_BUTTON_START, "start": JOY_BUTTON_A}
 var save_path := "user://glade.json"
 var world: GladeWorld
@@ -380,7 +380,7 @@ func _bolts(dt: float) -> void:
 		var to: Vector3 = p + b.v * dt; var dead: bool = b.t <= 0
 		if e and e.centre().distance_to(to) < e.rad + 0.5:
 			dead = true; var h0: int = e.hp; e.damage(b.d, b.v.normalized(), b.k); _felt(e, h0)
-			if b.k == "stormfin": Powers.chain(self, to, b.v.normalized(), 2, maxi(1, b.d / 2))
+			if Mix.base(b.k) == "stormfin": Powers.chain(self, to, b.v.normalized(), 2, maxi(1, b.d / 2))
 		else:
 			var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, to, GladeWorld.SOLID))
 			if h:
@@ -411,7 +411,7 @@ func _joined(id: String) -> void:
 	var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + ["Z", "X", "C"][maxi(0, Forms.PAGES[page].find(id))]], s.color); save()
 
 func strike(c: Vector3, r: float, n: int, dir: Vector3, kind: String) -> void:
-	if kind == "bomb" or Elements.OF.has(kind) and Elements.has(kind, ["fire"]): _kindle(c, r)
+	if kind == "bomb" or Elements.known(kind) and Elements.has(kind, ["fire"]): _kindle(c, r)
 	for e in enemies.duplicate():
 		if is_instance_valid(e) and e.state != "dead" and e.centre().distance_to(c) < r + e.rad: var h0: int = e.hp; e.damage(n, dir, kind); _felt(e, h0)
 	if kind != "": hit_cages(c, r + 0.0, n)
@@ -429,7 +429,7 @@ func _kindle(c: Vector3, r: float) -> void:
 func burn(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
 	_kindle(c, r)
 	for e in enemies.duplicate():
-		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.5: e.burn = 0.3; bonds.gain(0.012); e.damage(1 + maxi(stage("emberclaw"), bonds.stage("blazecrest") + 1 if player.form == "blazecrest" else 0), dir, "fire")
+		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.5: e.burn = 0.3; bonds.gain(0.012); e.damage(1 + maxi(stage("emberclaw"), stage(player.form) + 1 if Bonds.is_fused(player.form) else 0), dir, "fire")
 	if is_instance_valid(world.ice) and Vector2(world.ice.position.x - c.x, (world.ice.position.z - c.z) * 0.45).length() < r:
 		sfx_loop("melt", 0.3)
 		if world.melt_ice(dt): flags.ice = true; sfx("melt"); hud.say("The ice wall is gone. A shrine lies behind the ridge."); save()
@@ -538,7 +538,7 @@ func feed_trail(n: Node3D, id: String) -> void:
 	for b in bugs: if is_instance_valid(b) and b.state == "trail": b.eaten_by(n, id, i * 0.45); i += 1
 
 func feed(id: String, who: Node3D) -> void:
-	if Bonds.is_fused(id): var two: Array = Bonds.FUSE[id]; feed(two[0] if int(grow.get(two[0], 0)) <= int(grow.get(two[1], 0)) else two[1], who); return  # the half that needs it more
+	if Bonds.is_fused(id): var ps := Mix.parts(id); ps.sort_custom(func(a: String, b: String) -> bool: return int(grow.get(a, 0)) < int(grow.get(b, 0))); feed(ps[0], who); return  # the one that needs it most
 	var was := stage(id); var lv := level(id); grow[id] = mini(int(grow.get(id, 0)) + 1, Elements.LEVELS[-1]); sfx("collect"); player.energy = 1.0
 	if stage(id) > was: evolve(id, who)
 	elif level(id) > lv: level_up(id, who)
@@ -546,6 +546,9 @@ func feed(id: String, who: Node3D) -> void:
 func level_up(id: String, who: Node3D) -> void:
 	sfx("levelup", 0); var p := who.global_position; Fx.ring(world, p + Vector3.UP * 0.2, Elements.color(id), 2.0); Fx.sparkle(world, p + Vector3.UP, Elements.color(id), 40)
 	label(p + Vector3.UP * (1.5 * Elements.SIZE[stage(id)] + 0.6), "Level %d" % level(id), Elements.color(id)); save()
+	if level(id) in [5, 8] and Forms.MORE.has(id): new_power(id)
+## Powers of levels 5 and 8 come without a new shape, so they get a word of their own.
+func new_power(id: String) -> void: hud.say("%s learned %s! %s goes through its powers." % [Elements.rank(id, stage(id)), Forms.MORE[id][0 if level(id) == 5 else 1], "Swap" if touch_ui else "N"])
 
 func evolve(id: String, who: Node3D) -> void:
 	sfx("evolve", 0); sfx("levelup", -4); shake(0.25); var p := who.global_position; save()
@@ -679,6 +682,7 @@ func _fenna_check(lv: int) -> void: if level("fenna") > lv: fenna_up()
 func fenna_up() -> void:
 	sfx("levelup", 0); label(player.global_position + Vector3.UP * 2.0, "Level %d" % level("fenna"), Color(1, 0.9, 0.5)); Fx.ring(world, player.global_position + Vector3.UP * 0.2, Color(1, 0.9, 0.5), 2.2)
 	if level("fenna") in [3, 6]: hud.banner("Fenna learned %s!" % Forms.POWER.fenna[0 if level("fenna") == 3 else 1], "Glimmer motes make her own magic grow.", Color(1, 0.88, 0.45))
+	elif level("fenna") in [5, 8]: new_power("fenna")
 
 func win() -> void:
 	if flags.has(world.won_flag): return

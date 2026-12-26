@@ -30,8 +30,12 @@ const S := {
 	"stormwarden": {"title": "Stormwarden", "walk": 4.0, "run": 9.0, "acc": 34.0, "jump": 10.5, "grav": 18.0, "r": 0.50, "h": 2.2, "glide": true, "climb": false, "cam": 7.8, "eye": 2.0, "stride": 6.4, "color": Color(0.70, 0.78, 1.0), "atk": "Thunder Glaive", "spc": "Storm Step", "hint": "Steps through foes as lightning, rides the rods, and hangs on the air", "scale": 1.0},
 }
 ## What some of them can do in the world; a fused creature keeps the gifts of both its halves.
-const CAN := {"burrow": ["burrowfang", "forgefang"], "frost": ["frostmaw", "auroramane"], "light": ["lumisprite", "auroramane"], "cling": ["clingtail", "briardrake"], "flap": ["galecrest", "blazecrest", "auroramane"], "rods": ["stormtail", "stormfin", "stormwarden"], "armor": ["karstback", "bastionback"], "charge": ["stonehorn", "karstback", "grovehorn", "bastionback"]}
-static func can(id: String, what: String) -> bool: return id in CAN[what]
+const CAN := {"burrow": ["burrowfang", "forgefang"], "frost": ["frostmaw", "auroramane"], "light": ["lumisprite", "auroramane"], "cling": ["clingtail", "briardrake"], "flap": ["galecrest", "blazecrest", "auroramane"], "rods": ["stormtail", "stormfin", "stormwarden"], "armor": ["karstback", "bastionback"], "charge": ["stonehorn", "karstback", "grovehorn", "bastionback"],
+	"swim": ["tidefin", "stormfin"], "seeds": ["thornroot", "grovehorn"]}
+const PASSED_ON := ["light", "cling", "flap", "rods", "armor", "swim", "seeds"]  # what a creature gives a fusion it does not lead
+static func can(id: String, what: String) -> bool:
+	if "+" not in id: return id in CAN[what]
+	return Mix.base(id) in CAN[what] or (what in PASSED_ON and Mix.extra(id).any(func(q: String) -> bool: return q in CAN[what]))
 const HEAVY := ["stonehorn", "magmaback", "prismgolem", "bramblemaw", "karstback", "grovehorn", "forgefang", "bastionback"]
 const SHOOTS := ["fenna", "tidefin", "lumisprite", "stormfin"]
 ## Power: from level 3. Ultimate: from level 6, and it takes the whole energy ring.
@@ -43,3 +47,24 @@ const POWER := {
 	"blazecrest": ["Comet Dive", "Rising Sun"], "grovehorn": ["Living Wall", "Great Grove"], "stormfin": ["Charged Wave", "Maelstrom"],
 	"forgefang": ["Molten Rows", "Caldera"], "auroramane": ["Frostlight Rows", "Northern Lights"], "briardrake": ["Garden Quake", "Wild Spring"], "bastionback": ["Crystal Rampart", "Falling Citadel"], "stormwarden": ["Thunder Crescents", "Midnight Storm"],
 }
+## Two more powers each, at levels 5 and 8. Fusions take over those of everyone in them.
+const MORE := {
+	"fenna": ["Wisp Ring", "Moonbeam"], "stonehorn": ["Stone Skin", "Boulder Ring"], "emberclaw": ["Flame Wheel", "Fire Pillars"], "tidefin": ["Bubble Shield", "Water Jet"], "clingtail": ["Pounce", "Thorn Ring"],
+	"galecrest": ["Feather Storm", "Sky Dive"], "magmaback": ["Lava Shield", "Meteor"], "lumisprite": ["Sun Ray", "Star Ring"], "bramblemaw": ["Three Rays", "Devour"], "prismgolem": ["Prism Ray", "Crystal Shell"],
+	"burrowfang": ["Boulder Toss", "Quake Leap"], "frostmaw": ["Ice Armour", "Ice Ring"], "karstback": ["Crystal Ring", "Geode Beam"],
+	"thornroot": ["Healing Grove", "Root Cage"], "stormtail": ["Static Ring", "Thunder Leap"], "duskwarden": ["Moon Shield", "Night Ray"]}
+const AT := [3, 5, 8]  # the levels those three come at
+static func has(id: String) -> bool: return S.has(id) or Mix.is_mix(id)
+static func s(id: String) -> Dictionary: return S[id] if S.has(id) else Mix.s(id)
+static var _moves := {}
+## Everything the Power button can do as this creature: n (name), lv, src (whose power it is) and k (0 to 2, or 3 for the bonus power of a fusion).
+static func moves(id: String) -> Array:
+	if _moves.has(id): return _moves[id]
+	var l := []; var ps := Mix.parts(id); var b := Mix.base(id)
+	if ps.size() == 1: for k in 3: l.append({"n": POWER[id][0] if k == 0 else MORE[id][k - 1], "lv": AT[k], "src": id, "k": k})
+	else:
+		if Bonds.FUSE.has(b): l.append({"n": POWER[b][0], "lv": 3, "src": b, "k": 0})
+		for i in ps.size(): for k in (3 if i == 0 else 2): l.append({"n": POWER[ps[i]][0] if k == 0 else MORE[ps[i]][k - 1], "lv": 3, "src": ps[i], "k": k})
+		for i in range(1, ps.size()): l.append({"n": Bonds.move(ps[0], ps[i]), "lv": 3, "src": ps[0], "with": ps[i], "k": 3})
+	_moves[id] = l; return l
+static func ultimate(id: String) -> String: return POWER[id][1] if POWER.has(id) else "%s of %s" % ["Trinity" if Mix.parts(id).size() > 2 else "Union", {"stone": "Stone", "fire": "Fire", "water": "Tides", "leaf": "Thorns", "light": "Light", "storm": "Storms", "prism": "Colours"}[Elements.of(Mix.extra(id)[-1])]]

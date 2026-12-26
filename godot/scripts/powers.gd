@@ -56,6 +56,119 @@ static func use(g: Game, id: String, user: Node3D, f: Vector3, ultra: bool, n: i
 		["prismgolem", false]: g.sfx("crystal", 2); for k in 8: g.shoot(p + Vector3.UP * 1.1 + f.rotated(Vector3.UP, k * TAU / 8) * 1.2, f.rotated(Vector3.UP, k * TAU / 8), id, Vector3.INF, 3 + n, Color.from_hsv(k / 8.0, 0.55, 1.0))
 		["prismgolem", true]: rain(g, at, 7.0, 14, 5 + n, id, "crystal")
 
+## One of the powers in Forms.moves.
+static func cast(g: Game, m: Dictionary, user: Node3D, f: Vector3, n: int) -> void:
+	if m.k == 0: use(g, m.src, user, f, false, n)
+	elif m.k == 3: _bonus(g, m, user, f, n)
+	else: more(g, m.src, user, f, m.k, n)
+
+## The bonus power of a fusion: the team attack of two that are in it, at full strength and without the bond.
+static func _bonus(g: Game, m: Dictionary, user: Node3D, f: Vector3, n: int) -> void:
+	var p := user.global_position; var foe := near(g, p, 15.0); var at := foe.global_position if foe else p + f * 5.0; if absf(g.world.height(at.x, at.z) - at.y) < 2.5: at.y = g.world.height(at.x, at.z)
+	var a: String = m.src; var b: String = m.with; if Elements.of(a) > Elements.of(b): var s := a; a = b; b = s
+	var ca := Elements.color(a); var cb := Elements.color(b); g.sfx("gather", 2); for i in 3: Fx.ring(g.world, p + Vector3.UP * (0.2 + 0.4 * i), ca if i % 2 == 0 else cb, 3.4 - i * 0.6)
+	g.after(0.15, func() -> void: g.bonds._strike(m.n, a, b, at, 3 + n, ca, cb))
+
+## A fusion's ultimate is everyone's, one after the other, and all at once at the end.
+static func ultimate(g: Game, id: String, user: Node3D, f: Vector3, n: int) -> void:
+	var b := Mix.base(id); use(g, b, user, f, true, n + (1 if b != id else 0)); var ex := Mix.extra(id)
+	for i in ex.size(): g.after(0.7 * (i + 1), func() -> void: if is_instance_valid(user): use(g, ex[i], user, f, true, n))
+	if not ex.is_empty(): g.after(0.7 * (ex.size() + 1), func() -> void: if is_instance_valid(user): for q: String in Mix.parts(id): wave(g, user.global_position, 7.0, 3 + n, q, Mix.PART[q][3], 6.0))
+
+## The powers of levels 5 (k = 1) and 8 (k = 2).
+static func more(g: Game, id: String, user: Node3D, f: Vector3, k: int, n: int) -> void:
+	var p := user.global_position; var c := Elements.color(id); var foe := near(g, p, 15.0); var at := foe.global_position if foe else p + f * 5.0; if absf(g.world.height(at.x, at.z) - at.y) < 2.5: at.y = g.world.height(at.x, at.z)
+	var d := (foe.centre() - (p + Vector3.UP)).normalized() if foe else f
+	match [id, k]:
+		["fenna", 1]: orbit(g, user, "star", 6, 6.0, 2 + n, id, c)
+		["fenna", 2]: beam(g, user, d, 13.0, 3 + n, id, Color(0.75, 0.90, 1.3))
+		["stonehorn", 1]: ward(g, user, id, 4, 12.0); wave(g, p, 4.0, 3 + n, id, c, 5.0)
+		["stonehorn", 2]: orbit(g, user, "rock", 5, 7.0, 4 + n, id, c)
+		["emberclaw", 1]: orbit(g, user, "flame", 6, 6.0, 3 + n, id, c)
+		["emberclaw", 2]: for i in 6: row(g, at, f.rotated(Vector3.UP, i * TAU / 6), 4, 4 + n, id, "flame")
+		["tidefin", 1]: ward(g, user, id, 4, 12.0); heal(g, p, 1); wave(g, p, 4.5, 2 + n, id, c, 8.0)
+		["tidefin", 2]: g.sfx("splash", 2); beam(g, user, d, 13.0, 3 + n, id, Color(0.25, 0.75, 1.3))
+		["clingtail", 1]: hop(g, user, at, 4 + n, id, c, 4.0); g.after(0.62, func() -> void: if is_instance_valid(user): snare(g, user.global_position, 4.5, 1 + n))
+		["clingtail", 2]: orbit(g, user, "thorn", 7, 7.0, 3 + n, id, c)
+		["galecrest", 1]: g.sfx("whirl", 0); for i in 3: g.after(i * 0.18, func() -> void: if is_instance_valid(user): fan(g, user, f, 7, 0.20, 2 + n, id))
+		["galecrest", 2]: hop(g, user, at, 6 + n, id, Color(0.85, 0.97, 1.0), 6.0); g.after(0.62, func() -> void: if is_instance_valid(user): g.gust(user.global_position, 6.5))
+		["magmaback", 1]: ward(g, user, id, 4, 12.0); wave(g, p, 4.5, 4 + n, "bomb", Color(1.0, 0.42, 0.12), 5.0, true)
+		["magmaback", 2]: rain(g, at, 1.0, 3, 6 + n, "bomb", "magma"); g.after(0.55, func() -> void: g.sfx("blast", 3); g.shake(0.7); wave(g, at, 7.0, 6 + n, "bomb", Color(1.0, 0.42, 0.12), 7.0, true))
+		["lumisprite", 1]: beam(g, user, d, 13.0, 3 + n, id, Color(1.4, 1.15, 0.5))
+		["lumisprite", 2]: heal(g, p, 2); orbit(g, user, "star", 8, 7.0, 3 + n, id, c)
+		["bramblemaw", 1]: for i in 3: beam(g, user, d.rotated(Vector3.UP, (i - 1) * 0.30), 11.0, 2 + n, id, Color(Elements.COL[["stone", "fire", "water"][i]]) * 1.2)
+		["bramblemaw", 2]: whirl(g, p + f * 2.5, Vector3.ZERO, 4.2, 1.6, 2 + n, id, c, false); g.after(1.5, func() -> void: if is_instance_valid(user): g.sfx("roar", 2); g.shake(0.4); g.strike(p + f * 2.5 + Vector3.UP * 0.8, 3.4, 9 + n * 2, f, id); Fx.burst(g.world, p + f * 2.5 + Vector3.UP, {"n": 60, "c": c * 1.6, "v": 10.0, "size": 0.4, "life": 0.5, "light": 6.0}); heal(g, p, 2))
+		["prismgolem", 1]: beam(g, user, d, 14.0, 4 + n, id, Color(1.1, 0.7, 1.3))
+		["prismgolem", 2]: ward(g, user, id, 5, 14.0); for i in 8: row(g, p, f.rotated(Vector3.UP, i * TAU / 8), 2, 4 + n, id, "crystal")
+		["burrowfang", 1]: rain(g, at, 0.8, 3, 5 + n, id, "rock")
+		["burrowfang", 2]: hop(g, user, at, 6 + n, id, c, 5.5); g.after(0.62, func() -> void: if is_instance_valid(user): for i in 6: row(g, user.global_position, f.rotated(Vector3.UP, i * TAU / 6), 3, 3 + n, id, "sand"))
+		["frostmaw", 1]: ward(g, user, id, 4, 12.0); for i in 6: row(g, p, f.rotated(Vector3.UP, i * TAU / 6), 2, 3 + n, id, "ice")
+		["frostmaw", 2]: orbit(g, user, "ice", 7, 7.0, 3 + n, id, c)
+		["karstback", 1]: orbit(g, user, "crystal", 6, 7.0, 5 + n, id, c)
+		["karstback", 2]: beam(g, user, d, 14.0, 5 + n, id, Color(0.45, 1.1, 1.3))
+		["thornroot", 1]: snare(g, p, 5.0, 1 + n); for i in 4: g.after(i * 1.2, func() -> void: if is_instance_valid(user): heal(g, user.global_position, 1); Fx.ring(g.world, user.global_position + Vector3.UP * 0.2, Color(1.0, 0.62, 0.80), 4.0))
+		["thornroot", 2]: snare(g, at, 8.0, 3 + n); for i in 8: row(g, at + f.rotated(Vector3.UP, i * TAU / 8) * 5.0, f.rotated(Vector3.UP, i * TAU / 8 + PI), 3, 4 + n, id, "thorn")
+		["stormtail", 1]: orbit(g, user, "spark", 6, 6.0, 3 + n, id, c)
+		["stormtail", 2]: hop(g, user, at, 4 + n, id, c, 4.5); g.after(0.65, func() -> void: if is_instance_valid(user): thunder(g, user.global_position, 4.5, 6, 4 + n))
+		["duskwarden", 1]: ward(g, user, id, 5, 14.0); orbit(g, user, "star", 4, 6.0, 3 + n, id, Color(0.66, 0.62, 1.0))
+		["duskwarden", 2]: beam(g, user, d, 14.0, 4 + n, id, Color(0.60, 0.52, 1.4))
+
+static func bubble() -> MeshInstance3D:
+	var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 1.0; s.height = 2.0; m.mesh = s; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/bubble.gdshader"); m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
+## A shield round Fenna, whoever makes it.
+static func ward(g: Game, user: Node3D, id: String, blows: int, secs: float) -> void:
+	var c: Color = Mix.PART[id][3] if Mix.PART.has(id) else Elements.color(id); g.player.shield(c, blows, secs); g.sfx("shimmer", 0); g.sfx("gather", -4)
+	for q: Node3D in [user, g.player]: Fx.ring(g.world, q.global_position + Vector3.UP * 0.3, c, 2.8); Fx.sparkle(g.world, q.global_position + Vector3.UP, c, 40)
+
+## Things that circle whoever made them and hit what they pass.
+static func orbit(g: Game, user: Node3D, kind: String, n: int, secs: float, dmg: int, src: String, c: Color) -> void:
+	var hub := Node3D.new(); g.world.add_child(hub); hub.global_position = user.global_position; g.sfx("whirl", 0); g.sfx("summon", -4); var r := 2.7
+	for i in n:
+		var h := Node3D.new(); hub.add_child(h); var a := i * TAU / n; h.position = Vector3(cos(a) * r, 0.9 + 0.25 * sin(i * 2.4), sin(a) * r)
+		if kind in ["flame", "spark"]: h.add_child(Fx.particles({"n": 26, "once": false, "life": 0.45, "c": Color(2.6, 1.4, 0.4) if kind == "flame" else Color(1.5, 2.0, 3.0), "c2": Color(1.5, 0.3, 0.05) if kind == "flame" else Color(0.5, 0.8, 1.6), "v": 0.8, "g": Vector3(0, 2, 0), "size": 0.75 if kind == "flame" else 0.45, "r": 0.16}))
+		else: var m := _drop(g, kind); m.scale *= 0.62 if kind != "star" else 0.8; m.rotation = Vector3(0, -a, 0.5 if kind != "rock" else randf() * 3.0); h.add_child(m)
+	var st := {"t": 0.0, "hit": 0.0}; var tw := hub.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var dt: float = t - st.t; st.t = t; if not is_instance_valid(user) or (user is Player and g.state not in ["play", "vortex"]): hub.visible = false; return
+		hub.visible = true; hub.global_position = user.global_position; hub.rotation.y = -t * 4.4; hub.scale = Vector3.ONE * clampf(minf(t * 3.0, (secs - t) * 2.5), 0.05, 1.0); st.hit -= dt
+		if st.hit > 0: return
+		var any := false
+		for e in g.enemies.duplicate():
+			if not is_instance_valid(e) or e.state in ["dead", "held", "asleep"]: continue
+			var q: Vector3 = e.centre() - hub.global_position; if absf(q.y) > 3.0 + e.rad or Vector2(q.x, q.z).length() > r + 0.8 + e.rad: continue
+			any = true; q.y = 0; Fx.burst(g.world, e.centre(), {"n": 12, "c": c * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); if kind == "spark": Fx.zap(g.world, hub.global_position + Vector3.UP, e.centre(), 0.07)
+			e.damage(dmg, q.normalized(), src)
+		if any: st.hit = 0.55; g.sfx("hit", -8), 0.0, secs, secs)
+	tw.tween_callback(hub.queue_free)
+
+## A ray that burns for a moment along a line and then thins out.
+static func beam(g: Game, user: Node3D, f: Vector3, l: float, dmg: int, src: String, c: Color) -> void:
+	var a := user.global_position + Vector3.UP * 1.1 + f * 0.7; var h := g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + f * l, GladeWorld.SOLID)); if h: l = maxf(1.5, a.distance_to(h.position))
+	g.sfx("ultra", -4); g.sfx("shimmer", 0); g.shake(0.3); var n := Node3D.new(); g.world.add_child(n); n.global_position = a; var side := f.cross(Vector3.UP if absf(f.y) < 0.95 else Vector3.RIGHT).normalized(); n.basis = Basis(side, f, side.cross(f))
+	for i in 3:
+		var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.height = l; cy.top_radius = [0.10, 0.22, 0.42][i]; cy.bottom_radius = cy.top_radius * 0.8; cy.radial_segments = 14; cy.cap_top = false; cy.cap_bottom = false; var mt := Fx.mat(true); mt.vertex_color_use_as_albedo = false; mt.albedo_texture = null; mt.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; mt.albedo_color = [Color(1.6, 1.6, 1.6, 1.0), Color(c * 1.3, 0.55), Color(c, 0.22)][i]; cy.material = mt; m.mesh = cy; m.position.y = l * 0.5; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
+	var lt := OmniLight3D.new(); lt.light_color = Color(c.r, c.g, c.b).clamp(); lt.light_energy = 4.0; lt.omni_range = 9.0; lt.position.y = minf(l * 0.6, 4.0); n.add_child(lt)
+	n.scale = Vector3(0.1, 1, 0.1); var tw := n.create_tween(); tw.tween_property(n, "scale", Vector3(1.2, 1, 1.2), 0.08); tw.tween_property(n, "scale", Vector3(0.9, 1, 0.9), 0.5); tw.tween_property(n, "scale", Vector3(0.02, 1, 0.02), 0.18); tw.tween_callback(n.queue_free)
+	Fx.burst(g.world, a + f * l, {"n": 50, "c": c * 1.6, "c2": c, "v": 8.0, "size": 0.45, "life": 0.6, "light": 6.0}); Fx.ring(g.world, a - Vector3.UP * 0.8, c, 2.2)
+	for k in 3: g.after(k * 0.2, func() -> void: _along(g, a, f, l, dmg, src))
+static func _along(g: Game, a: Vector3, f: Vector3, l: float, dmg: int, src: String) -> void:
+	for e in g.enemies.duplicate():
+		if not is_instance_valid(e) or e.state in ["dead", "held", "asleep"]: continue
+		var q: Vector3 = e.centre(); var t := clampf((q - a).dot(f), 0.0, l); if q.distance_to(a + f * t) < e.rad + 0.75: Fx.burst(g.world, q, {"n": 14, "c": Elements.color(src) * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); e.damage(dmg, f, src)
+	var c := 0.0
+	while c < l: g.hit_cages(a + f * c, 1.0, dmg); c += 1.5
+
+## A great leap that comes down on a foe.
+static func hop(g: Game, user: Node3D, to: Vector3, dmg: int, src: String, c: Color, r: float) -> void:
+	var d := to - user.global_position; d.y = 0; d = d.limit_length(9.0); g.sfx("jump", 0); Fx.dust(g.world, user.global_position, 14, 1.4); var up := 9.5
+	if user is Player: user.velocity.y = up; user.air_t = 1.0; user.leap = d / 0.62; user.invuln = maxf(user.invuln, 0.8)
+	elif user is CharacterBody3D: user.velocity = d / 0.62 + Vector3.UP * up
+	g.after(0.36, func() -> void: if is_instance_valid(user): user.velocity.y = -20.0)
+	g.after(0.56, func() -> void:
+		if not is_instance_valid(user): return
+		if user is Player: user.leap = Vector3.ZERO
+		g.sfx("quake", 0); g.shake(0.45); wave(g, user.global_position, r, dmg, src, c, 6.0))
+
 static func near(g: Game, p: Vector3, r: float) -> Foe:
 	if g.lock and is_instance_valid(g.lock): return g.lock
 	var best: Foe = null; var bd := r

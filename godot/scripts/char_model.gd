@@ -32,7 +32,15 @@ static func _ghostly() -> Shader:
 	return _ghost
 func fade(v: float) -> void: for m in mats: m.set_shader_parameter("fade", v)
 
+## Wings a fusion borrowed beat faster while it is in the air.
+var wings: Array = []
+var _beat := 0.0
+func _flap(dt: float) -> void:
+	var c := String(anim.current_animation); var up := c in ["glide", "jump", "fall"]; _beat += dt * (9.0 if up else (5.0 if c == "run" else 1.8)); var a := sin(_beat) * (0.42 if up else 0.12) + (0.10 if up else -0.18)
+	for w: Array in wings: (w[0] as Node3D).transform = w[1] * Transform3D(Basis(Vector3(0, 0, 1), a * w[2]), Vector3.ZERO)
+
 static func make(id: String, stage_ := 0) -> CharModel:
+	if Mix.is_mix(id): var x := make(Mix.base(id), stage_); x.name = id; Mix.dress(x, id); return x
 	var m := CharModel.new()
 	m.name = id
 	m.stage = stage_
@@ -103,7 +111,7 @@ func has_clip(c: String) -> bool:
 
 func loop(c: String, speed := 1.0) -> void:
 	if _busy > 0.0: return
-	if not anim.has_animation(c): c = "idle"
+	if not anim.has_animation(c): c = "walk" if c in ["climb", "swim"] and anim.has_animation("walk") else ("jump" if c in ["glide", "fall"] and anim.has_animation("jump") else "idle")
 	if anim.current_animation != c: anim.play(c, 0.15)
 	anim.speed_scale = speed
 
@@ -116,6 +124,7 @@ func once(c: String, dur: float) -> void:
 
 func _process(dt: float) -> void:
 	_busy = maxf(0.0, _busy - dt)
+	if not wings.is_empty(): _flap(dt)
 
 func flash(v: float) -> void:
 	for m in mats: m.set_shader_parameter("flash", v)
