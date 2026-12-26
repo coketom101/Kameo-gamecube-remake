@@ -2,11 +2,12 @@ class_name CharModel
 extends Node3D
 ## Loads a sculpted character, gives it game materials and plays its clips.
 
-const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge", "stun", "dead"]
+const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge", "stun", "dead", "talk", "work", "sad", "fidget"]
 const LOOK := {
 	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
 	"tidefin": {"rim": 0.5}, "clingtail": {"rim": 0.4}, "galecrest": {"rim": 0.4}, "lumisprite": {"rim": 0.6, "rimc": Color(1.0, 0.9, 0.7)}, "magmaback": {"rim": 0.35, "rimc": Color(1.0, 0.65, 0.4)}, "bramble": {"rim": 0.35}, "cinderling": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "rimeling": {"rim": 0.6},
 	"boulderling": {"rim": 0.28}, "bramblemaw": {"rim": 0.34}, "prismgolem": {"rim": 0.32}, "thornguard": {"rim": 0.30, "rimc": Color(1.0, 0.85, 0.6)}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6}, "burrowfang": {"rim": 0.36, "rimc": Color(1.0, 0.85, 0.6)}, "frostmaw": {"rim": 0.55}, "karstback": {"rim": 0.34}, "dustscale": {"rim": 0.34, "rimc": Color(1.0, 0.8, 0.55)}, "gloomflit": {"rim": 0.6, "rimc": Color(0.8, 0.6, 1.0)},
+	"olm": {"rim": 0.36, "emit": 0.9}, "tansy": {"rim": 0.38}, "grumble": {"rim": 0.36}, "nib": {"rim": 0.42}, "pearl": {"rim": 0.40},
 	"thornroot": {"rim": 0.38, "emit": 0.35}, "stormtail": {"rim": 0.45, "rimc": Color(0.7, 0.85, 1.0), "emit": 1.4}, "duskwarden": {"rim": 0.55, "rimc": Color(0.6, 0.7, 1.0), "emit": 1.1}, "stillstone": {"rim": 0.30, "emit": 1.3}, "voltick": {"rim": 0.45, "emit": 1.3},
 }
 var anim: AnimationPlayer

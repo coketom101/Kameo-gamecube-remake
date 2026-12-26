@@ -61,7 +61,7 @@ func _physics_process(dt: float) -> void:
 	if foe and not is_instance_valid(foe): foe = null
 	var g: Array = GEAR[id].duplicate(); var big: float = Elements.SIZE[game.stage(id)]; if g[1] < 5: g[1] *= 0.55 + 0.45 * big
 	pow_t -= dt; ult_t -= dt; var i := game.out.find(self); var busy := game.state != "play"
-	var side := Basis(Vector3.UP, pl.yaw) * Vector3((-1.5 if i == 0 else 1.5) * (0.4 + 0.6 * big), 0, 1.5 * big); var goal := pl.global_position + side; var near := 0.7 * big; var top: float = g[3]
+	var side := Basis(Vector3.UP, pl.yaw) * Vector3([-1.5, 1.5, 0.0][clampi(i, 0, 2)] * (0.4 + 0.6 * big), 0, (1.5 if i < 2 else 2.6) * big); var goal := pl.global_position + side; var near := 0.7 * big; var top: float = g[3]
 	if foe and not busy: goal = foe.centre(); near = g[1] * (0.8 if g[1] < 5 else 0.75) + foe.rad - 0.5
 	elif bug and is_instance_valid(bug) and bug.state == "free" and not busy: goal = bug.global_position; near = 0.4
 	else:

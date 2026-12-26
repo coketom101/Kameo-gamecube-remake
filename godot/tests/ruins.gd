@@ -15,8 +15,7 @@ func gate() -> void:
 	g.flags["won"] = true; g.move_to("canyon"); await clear(); g.flags.erase("won2"); g.world.gates_awake(g.flags); var q: Dictionary = g.world.gates.filter(func(o: Dictionary) -> bool: return o.to == "ruins")[0]
 	enter(q); await tick(20); ok(g.world.region == "canyon", "the second waygate sleeps until Karstback's Heartstone is found"); g.flags["won2"] = true; g.world.gates_awake(g.flags); enter(q)
 	ok(await wait(func() -> bool: return g.world.region == "ruins" and g.state == "play", 400), "then it leads to the ruins"); rw = g.world as RuinsWorld; await tick(40); ok(p.is_on_floor() and g.dusk != null and g.karst == null, "Fenna stands in the ruins, where the Duskwarden waits"); ok(rw.mood(p.global_position) == "ruins", "which have their own music")
-	enter(g.world.gates[0]); ok(await wait(func() -> bool: return g.world.region == "canyon" and g.state == "play", 400), "and the gate leads back"); await tick(40); var c: Dictionary = g.world.gates.filter(func(o: Dictionary) -> bool: return o.to == "ruins")[0]
-	ok(p.is_on_floor() and p.global_position.distance_to(c.p) < 6, "to the same waygate in the hall (%.1f m from it)" % p.global_position.distance_to(c.p)); await fresh([])
+	enter(g.world.gates[0]); ok(await wait(func() -> bool: return g.world.region == "village" and g.state == "play", 400), "and the gate leads home to the village"); await tick(20); await fresh([])
 
 func roots() -> void:
 	await fresh(["grown"]); await put(0, 11.6); p.bot = {"move": Vector3(0, 0, -1)}; await tick(120); ok(p.global_position.z > 9.2, "bars close the way into the city (z %.1f)" % p.global_position.z)

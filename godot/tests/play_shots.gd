@@ -70,6 +70,18 @@ func _initialize() -> void:
 	if w.call("gloom"): put(-54, -39.5, 0.0); await sim(30); await shot(a[0], "gloom"); g.throw("lumisprite"); await sim(90); await shot(a[0], "gloom_lit")
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("r_")): await ruins(a[0], w, foe)
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("c_")): await canyon(a[0], w, foe)
+	if want.is_empty() or want.any(func(s: String) -> bool: return s.begins_with("v_")):  # Rootholm
+		g.move_to("village"); for id: String in ["thornroot", "stormtail"]: if id not in g.unlocked: g.rescue(id, true)
+		if OS.has_environment("FAST"): g.world.quality(0)
+		g.hud.black.color.a = 0; g.hud.ban.modulate.a = 0; g.flags.tree = int(OS.get_environment("TREE")) if OS.has_environment("TREE") else 0; (g.world as VillageWorld).bloom(g.flags.tree, true)
+		for q: Array in [["v_road", 0, 44, 0.0, -0.05], ["v_square", 1, 21, 0.0, 0.08], ["v_tree", 3, 9, 0.2, 0.05], ["v_smithy", 17, -9, -0.75, -0.08], ["v_pond", 16.5, 16, -1.9, -0.18], ["v_mill", 13, -24, -0.3, 0.05], ["v_tansy", -20, 11, 2.2, -0.14], ["v_nibhome", -14, -13, 0.6, -0.05], ["v_pearl", 9, 26, -2.3, -0.08], ["v_west", -30, 1, -1.2, -0.05], ["v_gate", -44, -2, 1.57, -0.08], ["v_hill", 14, -34, 2.9, -0.2]]:
+			if w.call(q[0]): put(q[1], q[2], q[3], "fenna", q[4]); await sim(24); g.cam_yaw = q[3]; g.cam_pitch = q[4]; await sim(12); g.hud.msg_t = 0; await shot(a[0], q[0])
+		for id: String in Villager.WHO:
+			if not w.call("v_talk_" + id): continue
+			var v := g.villager(id); put(v.position.x + 1.6, v.position.z + 1.6, 0.8); await sim(20); g.act_on(); await sim(95); await shot(a[0], "v_talk_" + id); for i in 12: g.talk_next()
+			await sim(5)
+		if w.call("v_tasks"): for f: String in ["q_garden", "q_forge", "q_nib", "q_bell", "q_bell_ready", "q_seeds", "q_mill", "q_mill_done", "q_tree"]: g.flags[f] = true
+		if w.call("v_tasks"): g.pause(true); g.hud.show_tasks(true); await process_frame; await process_frame; await shot(a[0], "v_tasks"); g.pause(false)
 	quit()
 
 ## The second region.

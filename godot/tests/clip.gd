@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -33,6 +33,20 @@ func _initialize() -> void:
 	if a[1] in ["canyon", "dust", "dig", "plates", "frost", "floe", "karst", "roll"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("canyon"); g.world.quality(1); g.flags.merge({"hint_stakestrue": true, "hint_sungatefalse": true, "hint_sungatetrue": true, "hint_vent0true": true, "hint_karst_seenfalse": true})
 		for id: String in ["burrowfang", "frostmaw", "magmaback", "clingtail"]: g.rescue(id, true)
+	if a[1] in ["stroll", "olm", "forge", "mill", "parade"]:
+		g.move_to("village"); g.world.quality(1); g.flags["won"] = true; g.flags["won2"] = true; g.flags["won3"] = true; g.flags.merge({"glow_hint": true, "hint_q_forge_readytrue": true, "hint_mill_ontrue": true}); var vw := g.world as VillageWorld
+		for id: String in ["thornroot", "stormtail", "magmaback", "galecrest"]: g.rescue(id, true)
+		g.hud.msg_t = 0; g.hud.ban.modulate.a = 0
+		match a[1]:
+			"stroll": await put(0.6, 47, 0.0, "fenna", -0.02); await rec(6.5, way(0.0, {"hold": true}))
+			"olm":
+				g.flags["q_tree"] = true; g.flags["tree"] = 2; vw.bloom(2, true); var o := g.villager("olm").position; await put(o.x - 1.2, o.z + 2.4, 0.4); await rec(0.4); g.act_on(); await rec(2.6); g.talk_next(); await rec(1.8)
+				for i in 9: if g.state == "talk": g.talk_next()
+				p.global_position = g.world.ground(0.5, 19) + Vector3.UP * 0.1; p.yaw = PI; g.cam_yaw = 0.0; g.cam_pitch = 0.20; p.reset_physics_interpolation(); g.cam_pos = p.global_position; await rec(4.5, {}, 0.06)
+			"forge": g.flags["q_forge"] = true; var f: Vector3 = vw.forge.p; await put(f.x - 3.0, f.z + 4.2, 0.0, "emberclaw", -0.12); p.yaw = atan2(-(f.x - p.position.x), -(f.z - p.position.z)); g.cam_yaw = p.yaw + 0.35; await rec(0.5); await rec(3.6, {"special_hold": true})
+			"mill": g.flags["q_mill"] = true; await put(11.5, -29.5, -0.55, "galecrest", 0.16); await rec(0.6); await rec(2.0, {"special": true, "hold": true}); await rec(2.8, {"hold": true}, -0.05)
+			"parade": g.flags["q_bell_done"] = true; vw.bloom(3, true); await put(0.5, 30, 0.0, "fenna", -0.05); g.throw("stonehorn"); g.throw("emberclaw"); g.throw("stormtail"); await rec(1.0); await rec(4.0, way(0.0))
+		quit(); return
 	if a[1] in ["night", "grow", "spark", "still", "volt", "dusk", "shade"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("ruins"); g.world.quality(1); g.flags.merge({"still_hint": true, "volt_hint": true, "dusk_hint": true}); g.hud.msg_t = 0
 		for id: String in ["thornroot", "stormtail", "magmaback", "galecrest"]: g.rescue(id, true)

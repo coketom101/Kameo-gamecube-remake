@@ -31,6 +31,9 @@ var boss: Bramblemaw
 var golem: PrismGolem
 var karst: Karstback
 var dusk: Duskwarden
+var quests := Quests.new(self)
+var folk: Array[Villager] = []
+var chat := {}  # the conversation in progress
 var gate_cd := 0.0  # a waygate rests for a moment after someone has come through
 var foe_boss: Node3D  # whichever boss is awake
 var darts: Array = []
@@ -43,7 +46,7 @@ var page := 0
 var _told := {}
 var quality := 2
 var touch_ui := false
-const TUNES := {"title": -9.0, "glade": -12.0, "quiet": -11.0, "canyon": -11.0, "deep": -10.0, "ruins": -10.0, "battle": -10.0, "boss": -7.0}
+const TUNES := {"title": -9.0, "glade": -12.0, "quiet": -11.0, "canyon": -11.0, "deep": -10.0, "ruins": -10.0, "village": -11.0, "battle": -10.0, "boss": -7.0}
 var tunes := {}
 var tune := ""
 var _heat := 0.0
@@ -79,7 +82,9 @@ func _people() -> void:
 		boss = Bramblemaw.new(); add_child(boss); boss.process_mode = Node.PROCESS_MODE_PAUSABLE; boss.setup(self, world.ground(GladeWorld.BOSS[0], GladeWorld.BOSS[1]))
 		golem = PrismGolem.new(); add_child(golem); golem.process_mode = Node.PROCESS_MODE_PAUSABLE; golem.setup(self, world.ground(GladeWorld.GOLEM[0], GladeWorld.GOLEM[1]))
 	elif world.region == "ruins": dusk = Duskwarden.new(); add_child(dusk); dusk.process_mode = Node.PROCESS_MODE_PAUSABLE; dusk.setup(self, world.ground(RuinsWorld.ARENA[0], RuinsWorld.ARENA[1]))
-	else: karst = Karstback.new(); add_child(karst); karst.process_mode = Node.PROCESS_MODE_PAUSABLE; karst.setup(self, world.ground(CanyonWorld.ARENA[0], CanyonWorld.ARENA[1]))
+	elif world.region == "village":
+		for id: String in Villager.WHO: var v := Villager.new(); add_child(v); v.process_mode = Node.PROCESS_MODE_PAUSABLE; v.setup(self, id); folk.append(v)
+	elif world.region == "canyon": karst = Karstback.new(); add_child(karst); karst.process_mode = Node.PROCESS_MODE_PAUSABLE; karst.setup(self, world.ground(CanyonWorld.ARENA[0], CanyonWorld.ARENA[1]))
 
 ## Through a waygate: the old region goes, the new one comes, and what was done there before is done again.
 func travel(id: String) -> void:
@@ -92,7 +97,8 @@ func move_to(id: String) -> void:
 	for b in bolts: b.n.queue_free()
 	for q in darts: q.n.queue_free()
 	for b: Node in [boss, golem, karst, dusk, bomb]: if b and is_instance_valid(b): remove_child(b); b.queue_free()  # at once, or a boss wakes for a last frame
-	var follow := trail(); enemies.clear(); bugs.clear(); bolts.clear(); darts.clear(); respawn.clear(); boss = null; golem = null; karst = null; dusk = null; bomb = null; foe_boss = null; lock = null
+	for v in folk: v.queue_free()
+	folk.clear(); var follow := trail(); enemies.clear(); bugs.clear(); bolts.clear(); darts.clear(); respawn.clear(); boss = null; golem = null; karst = null; dusk = null; bomb = null; foe_boss = null; lock = null
 	var was := world.region; _enter(id); _people(); restore(); world.quality(quality); gate_cd = 3.0
 	var from: Array = world.gates.filter(func(q: Dictionary) -> bool: return q.to == was); var gt: Dictionary = from[0] if not from.is_empty() else world.gates[0]; var to: Vector3 = gt.out; player.global_position = gt.p + to * 3.4 + Vector3.UP * 0.5; player.velocity = Vector3.ZERO; player.safe = player.global_position; player.yaw = atan2(-to.x, -to.z); cam_yaw = player.yaw; cam_pos = player.global_position; player.reset_physics_interpolation(); for i in follow: spawn_bug(player.global_position).state = "trail"
 
@@ -112,6 +118,7 @@ func restore() -> void:
 		if flags.has("grown"): rw.grow(true)
 		if flags.has("storm"): rw.storm_open(true); for r: Dictionary in rw.rods: r.t = 999.0; r.fx.emitting = true
 		if flags.has("dusk"): dusk.finish(); rw.heartstone.visible = true; rw.kindle_all()
+	elif world.region == "village": quests.restore()
 	else:
 		var cw := world as CanyonWorld
 		if flags.has("stakes") and cw.palisade: cw.palisade.queue_free(); cw.palisade = null
@@ -124,7 +131,7 @@ func restore() -> void:
 ## Hearts earned so far: four to start with, one for each boss, the moonseed and each region's full set of motes.
 func _hearts() -> void:
 	player.max_hp = 8
-	for k in ["maw", "golem", "gloom", "karst", "dusk", "all0", "all100", "all200"]: if flags.has(k): player.max_hp += 2
+	for k in ["maw", "golem", "gloom", "karst", "dusk", "all0", "all100", "all200", "all300", "q_mill_done", "q_tree_done"]: if flags.has(k): player.max_hp += 2
 func motes_here() -> int: return got.filter(func(i: int) -> bool: return i >= world.mote_base and i < world.mote_base + 100).size()
 
 ## Which music fits: a boss, a fight close by, the high quiet plateau or the open glade. The tunes fade into each other.
@@ -179,6 +186,7 @@ func _blast() -> void:
 	if is_instance_valid(world.cracked) and Vector2(world.cracked.position.x - p.x, world.cracked.position.z - p.z).length() < 6.0 and absf(world.cracked.position.y - p.y) < 5: wall_broken()
 
 func gust(p: Vector3, r: float) -> void:
+	if world is VillageWorld: quests.wind(p)
 	for e in enemies: if is_instance_valid(e) and e is Thornling and not e.buried and e.state != "dead" and e.global_position.distance_to(p) < r: var d := e.global_position - p; d.y = 0; e.velocity = d.normalized() * 11 + Vector3.UP * 7
 func flare(p: Vector3) -> void:
 	sfx("transform"); Fx.burst(world, p, {"n": 70, "c": Color(2.4, 2.1, 1.3), "v": 9.0, "damp": 6.0, "size": 0.5, "life": 0.7, "light": 9.0}); Fx.ring(world, p, Color(1, 0.95, 0.7), 7.0)
@@ -212,15 +220,16 @@ func _notification(w: int) -> void:
 func start_canyon() -> void: start_at("canyon")
 func start_at(id_: String) -> void:
 	save_path = "user://%s.json" % id_ if save_path != "" else ""; if has_save(): start(false); return
-	var late := id_ == "ruins"; for k in ["maw", "golem", "won"] + (["stakes", "sungate", "vent0", "vent1", "karst", "won2"] if late else []): flags[k] = true
-	for i in (4 if late else 3): for id: String in Forms.PAGES[i]: if id not in unlocked: unlocked.append(id); grow[id] = 11 if late else 8
-	got.assign(range(9 if late else 5)); caught = {"thornling": 1, "boulderling": 1}; move_to(id_); player.hp = player.max_hp; start(true); save()
+	var all := id_ == "village"; var late := id_ == "ruins" or all; for k in ["maw", "golem", "won"] + (["stakes", "sungate", "vent0", "vent1", "karst", "won2"] if late else []) + (["grown", "storm", "dusk", "won3"] if all else []): flags[k] = true
+	for i in (Forms.PAGES.size() if all else (4 if late else 3)): for id: String in Forms.PAGES[i]: if id not in unlocked: unlocked.append(id); grow[id] = 11 if late else 8
+	got.assign(range(14 if all else (9 if late else 5))); caught = {"thornling": 1, "boulderling": 1}; move_to(id_); player.hp = player.max_hp; start(true); save()
 
 func start(fresh: bool) -> void:
 	if not fresh: load_game()
 	state = "play"; if DisplayServer.get_name() != "headless" and not touch_ui: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if fresh and world.region == "canyon": sfx("menuselect"); hud.title_card(world.title); hud.say("Beyond the glade lies the canyon. A creature that digs is caged somewhere to the east."); return
 	if fresh and world.region == "ruins": sfx("menuselect"); hud.title_card(world.title); hud.say("The old city at night. A creature that makes things grow is caged in the garden to the west."); return
+	if fresh and world.region == "village": sfx("menuselect"); hud.title_card(world.title); hud.say("Rootholm, the village round the Great Tree. Olm is waiting under its branches."); return
 	sfx("menuselect"); hud.title_card(world.title)
 	hud.say("Thorn cages are holding the glade's creatures. Break them open with Wisp Bolts (%s)." % ("the Bolt button" if touch_ui else "left click") + "" if fresh else "Welcome back, Fenna.")
 
@@ -247,9 +256,11 @@ func _process(dt: float) -> void:
 			if not Input.is_action_pressed("pouch"): pouch_t = -1.0
 		if Input.is_action_just_pressed("page"): turn_page()
 		if Input.is_action_just_pressed("lock"): toggle_lock()
-		if Input.is_action_just_pressed("catch"): try_catch()
+		if Input.is_action_just_pressed("catch"): act_on()
 		_items(); _hint(); _wild(dt); _gates(dt); if world is CanyonWorld: _canyon(dt)
 		elif world is RuinsWorld: _ruins(dt)
+		elif world is VillageWorld: quests.tick(dt)
+	elif state == "talk": _talking()
 	elif state == "aim" or state == "vortex": _catching(dt)
 	elif state == "card" and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): close_card()
 	if foe_boss and foe_boss.state in ["sleep", "asleep"]: foe_boss = null
@@ -286,6 +297,9 @@ func _camera(dt: float) -> void:
 	# drift behind the runner when the player is not steering the camera
 	if mouse_idle > 1.6 and player.speed_now > 2.5: cam_yaw = lerp_angle(cam_yaw, player.yaw, 1 - exp(-0.9 * dt)); cam_pitch = lerpf(cam_pitch, -0.22, 1 - exp(-0.7 * dt))
 	var big: float = Elements.SIZE[stage(player.form)]; cam_dist = lerpf(cam_dist, s.cam * (0.4 + 0.6 * big) + (2.6 if foe_boss else 0.0) + (0.9 if player.charge_t > 0 else 0.0), 1 - exp(-4 * dt))
+	if state == "talk" and is_instance_valid(chat.get("who")):  # past Fenna's shoulder to whoever is speaking
+		var o: Vector3 = chat.who.global_position; var ways := o - player.global_position; ways.y = 0; ways = ways.normalized() if ways.length() > 0.1 else player.forward(); var side: Vector3 = Vector3(-ways.z, 0, ways.x) * float(chat.side); var tall: float = Villager.WHO[chat.who.id].tall
+		var a2: Vector3 = player.global_position - ways * 1.5 + side * 1.15 + Vector3.UP * 1.75; a2.y = maxf(a2.y, world.height(a2.x, a2.z) + 1.2); var b2 := o + Vector3.UP * tall * 0.58; cam.look_at_from_position(cam.position.lerp(a2, 1 - exp(-5 * dt)), cam.position + (-cam.basis.z).lerp((b2 - cam.position).normalized(), 1 - exp(-7 * dt)) * 5.0); cam.fov = lerpf(cam.fov, 42.0, 1 - exp(-4 * dt)); cam_pos = player.global_position + Vector3.UP * 1.3; world.eye_at(cam.position, dt); return
 	if state == "aim" and is_instance_valid(cap.get("foe")):  # over Fenna's shoulder while the lantern takes hold
 		var f := player.forward(); var a := player.global_position - f * 2.3 + Vector3(-f.z, 0, f.x) * 0.95 + Vector3.UP * 1.75; cam_pos = cam_pos.lerp(player.global_position + Vector3.UP * 1.35, 1 - exp(-8 * dt)); cam.look_at_from_position(cam.position.lerp(a, 1 - exp(-7 * dt)), cap.foe.global_position + Vector3.UP * 0.8); cam.fov = lerpf(cam.fov, 48.0, 1 - exp(-6 * dt)); return
 	if lock and is_instance_valid(lock) and state == "play":
@@ -330,6 +344,7 @@ func nearest_cage(p: Vector3, r: float, f: Vector3) -> Vector3:
 	return Vector3.INF
 
 func shoot(p: Vector3, f: Vector3, kind: String, tgt: Vector3, n_ := 1, tone := Color(0, 0, 0, 0)) -> void:
+	if kind == "fenna" and flags.has("q_forge_done"): n_ += 1  # the tempered lantern
 	var c: Color = tone if tone.a > 0 else Color(1.0, 0.85, 0.4) if kind == "fenna" else Color(0.4, 0.9, 1.0); var n := Node3D.new(); add_child(n); n.global_position = p
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.9, 0.9); var mt := Fx.mat(true); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mt.albedo_color = Color(c.r * 2, c.g * 2, c.b * 2); q.material = mt; m.mesh = q; n.add_child(m)
 	var tr := Fx.particles({"n": 26, "once": false, "life": 0.4, "c": Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), "c2": c, "v": 0.6, "g": Vector3.ZERO, "size": 0.28, "r": 0.05}); n.add_child(tr)
@@ -380,7 +395,9 @@ func hit_cages(c: Vector3, r: float, n: int) -> void:
 		if Vector2(b.position.x - c.x, b.position.z - c.z).length() < r + 1.7 and absf(b.position.y - c.y) < 3 and not b.has_meta("cd"): b.set_meta("cd", 1); get_tree().create_timer(0.3).timeout.connect(func() -> void: if is_instance_valid(b): b.remove_meta("cd")); hit_cage(b, n)
 
 func _kindle(c: Vector3, r: float) -> void:
-	if world.kindle(c, r): sfx("flame", 2); var n: int = (world as RuinsWorld).lit(); if foe_boss == dusk and dusk and dusk.shade: label(c + Vector3.UP * 2.0, "%d of 3" % mini(n, 3), Color(1, 0.7, 0.3))
+	if not world.kindle(c, r): return
+	if world is VillageWorld: quests.forge_lit(); return
+	sfx("flame", 2); var n: int = (world as RuinsWorld).lit(); if foe_boss == dusk and dusk and dusk.shade: label(c + Vector3.UP * 2.0, "%d of 3" % mini(n, 3), Color(1, 0.7, 0.3))
 func burn(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
 	_kindle(c, r)
 	for e in enemies.duplicate():
@@ -395,7 +412,9 @@ func wall_broken() -> void:
 
 func enemy_down(e: Thornling, dropped := true) -> void:
 	enemies.erase(e); if lock == e: lock = null
-	respawn.append({"k": e.kind, "p": e.home, "t": 80.0}); player.energy = 1.0; if player.hp < player.max_hp: player.hp += 1
+	if e.has_meta("guest"): e.remove_meta("guest"); quests.guest_down()
+	else: respawn.append({"k": e.kind, "p": e.home, "t": 80.0})
+	player.energy = 1.0; if player.hp < player.max_hp: player.hp += 1
 	if dropped: drop_glow(e.global_position + Vector3.UP * 0.8, {"thornling": 2, "gloomflit": 2, "thornguard": 6, "stillstone": 5}.get(e.kind, 3))
 
 # ---- pouch, elements, growing and catching -------------------------------------------------------------------------
@@ -408,6 +427,7 @@ func companion(id: String) -> Companion:
 	return null
 
 ## One button throws the two best creatures for whatever is near, or calls everyone back.
+func most_out() -> int: return 3 if flags.has("q_bell_done") else 2
 func pouch_auto() -> void:
 	if not out.is_empty():
 		for c in out.duplicate(): recall(c)
@@ -421,7 +441,7 @@ func pouch_auto() -> void:
 			if is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(player.global_position) < 18 and Elements.through(Elements.of(i), e.need()): score[i] += 1.0 if e.need().is_empty() else (2.0 if Elements.of(i) == "prism" else 3.0)
 	have.sort_custom(func(a: String, b: String) -> bool: return score[a] > score[b])
 	throw(have[0], 0); var rest := have.slice(1).filter(func(i: String) -> bool: return Elements.of(have[0]) != "prism" or Elements.of(i) != "prism")  # one giant, one helper
-	if not rest.is_empty(): throw(rest[0], 1)
+	for i in mini(rest.size(), most_out() - 1): throw(rest[i], i + 1)
 
 ## Slot 0 throws the wild creatures in turn, the others throw the creature in that slot.
 func throw_slot(i: int) -> void:
@@ -439,10 +459,10 @@ func throw(id: String, side := -1) -> void:
 	var c := companion(id); if c: recall(c); return
 	if id == player.form: sfx("menumove"); hud.say("You are %s right now. Turn back into Fenna to throw it." % Elements.title(id)); return
 	if player.swimming and Elements.of(id) == "stone": hud.say("%s cannot swim." % Elements.title(id)); return
-	while out.size() >= 2: recall(out[0])
+	while out.size() >= most_out(): recall(out[0])
 	if side < 0: side = out.size()
 	if player.form == "fenna": player.act("throw", 0.62)
-	var a := player.global_position + Vector3.UP * 1.2 + player.forward() * 0.5; var b := player.global_position + Basis(Vector3.UP, player.yaw) * Vector3(-1.7 if side == 0 else 1.7, 0.2, -1.6)
+	var a := player.global_position + Vector3.UP * 1.2 + player.forward() * 0.5; var b := player.global_position + Basis(Vector3.UP, player.yaw) * Vector3([-1.7, 1.7, 0.0][clampi(side, 0, 2)], 0.2, -1.6 if side < 2 else -2.6)
 	var q := PhysicsRayQueryParameters3D.create(a, b + Vector3.UP * 0.5, GladeWorld.SOLID | GladeWorld.BLOCK); var h := get_world_3d().direct_space_state.intersect_ray(q); if h: b = player.global_position + Vector3.UP * 0.3
 	b.y = maxf(b.y, world.height(b.x, b.z) + 0.1); var k := Companion.new(); out.append(k); k.id = id; k.visible = false; k.process_mode = Node.PROCESS_MODE_DISABLED; add_child(k); k.setup(self, id, b); k.cd = 1.1
 	var col := Elements.color(id); var s := Fx.particles({"n": 40, "once": false, "life": 0.45, "c": col * 2.2, "c2": col, "v": 0.6, "g": Vector3.ZERO, "size": 0.45, "r": 0.12}); add_child(s); s.global_position = a; sfx("bolt")
@@ -531,6 +551,41 @@ func can_catch() -> Foe:
 	for e in enemies: if is_instance_valid(e) and e.catchable() and e.global_position.distance_to(player.global_position) < bd: bd = e.global_position.distance_to(player.global_position); best = e
 	return best
 
+## The villager Fenna could talk to, or null.
+func who_near() -> Villager:
+	var best: Villager = null; var bd := 3.0
+	if can_catch() or player.climbing or player.swimming or player.charge_t > 0 or player.burrow > 0: return null
+	for v in folk: var d := v.global_position.distance_to(player.global_position); if d < bd: bd = d; best = v
+	return best
+func villager(id: String) -> Villager:
+	for v in folk: if v.id == id: return v
+	return null
+## The one button for people and dazed creatures.
+func act_on() -> void:
+	var v := who_near(); if v: talk_to(v)
+	else: try_catch()
+func talk_to(v: Villager) -> void:
+	if state != "play": return
+	if player.form != "fenna": player.set_form("fenna")
+	chat = quests.talk(v.id); chat.who = v; chat.i = -1; chat.t = _t; chat.was = "idle" if v.state != "hide" else "hide"; v.state = "talk"; state = "talk"; lock = null; pouch_t = -1.0; player.velocity = Vector3.ZERO
+	var o := v.global_position - player.global_position; o.y = 0; player.yaw = atan2(-o.x, -o.z); var s := Vector3(-o.z, 0, o.x).normalized(); chat.side = 1.0 if (cam.global_position - player.global_position).dot(s) >= 0 else -1.0
+	if o.length() < 1.5 and o.length() > 0.05: player.global_position -= o.normalized() * (1.5 - o.length())
+	hud.chat_open(Villager.WHO[v.id].name, Villager.WHO[v.id].color); talk_next()
+func talk_next() -> void:
+	if state != "talk": return
+	if chat.i >= 0 and hud.chat_typing(): hud.chat_all(); return
+	chat.i += 1; var v: Villager = chat.who
+	if chat.i >= chat.lines.size():
+		state = "play"; hud.chat_close(); v.state = chat.was; v.t = 4.0; v.model.loop("idle"); player.invuln = maxf(player.invuln, 0.5); chat = {"then": chat.then}; cam_yaw = player.yaw + 0.25; mouse_idle = 0; if (chat.then as Callable).is_valid(): chat.then.call()
+		chat = {}; save(); return
+	var l: Array = chat.lines[chat.i]; v.model.anim.stop(true); v.model._busy = 0; if l[0] in ["wave", "cheer"]: v.act(l[0], 1.7)
+	else: v.model.loop(l[0])
+	chat.clip = l[0]; hud.chat_line(l[1]); sfx("menumove")
+func _talking() -> void:
+	var v: Villager = chat.get("who"); if not is_instance_valid(v): state = "play"; hud.chat_close(); return
+	if v.model._busy <= 0: v.model.loop("talk" if hud.chat_typing() else ("sad" if chat.clip == "sad" else "idle"))
+	if _t - chat.t > 0.25 and (Input.is_action_just_pressed("catch") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): chat.t = _t; talk_next()
+
 func try_catch() -> void:
 	var e := can_catch(); if e == null: sfx("menumove"); hud.say("Wear a wild creature down until it is dazed, then catch it."); return
 	if player.climbing or player.swimming or player.charge_t > 0: return
@@ -591,9 +646,9 @@ func win() -> void:
 	if flags.has(world.won_flag): return
 	var c := Color(0.5, 1, 0.6) if world.region == "glade" else Color(0.5, 0.9, 1.0)
 	flags[world.won_flag] = true; player.act("cheer", 1.6); sfx("victory", 6); Fx.sparkle(world, world.heartstone.position, c, 90); Fx.ring(world, world.heartstone.position, c, 7.0); world.heartstone.queue_free(); world.heartstone = null; sfx("heartstone", 0); shake(0.4); player.hp = player.max_hp
-	if world.region == "glade": hud.banner("Forest Heartstone recovered!", "The waygate beside the start of the glade has woken up. It leads to Sunfall Canyon.", c); world.gates_awake(flags); sfx("gate")
-	elif world.region == "canyon": hud.banner("Glowdeep Heartstone recovered!", "A second waygate has woken in the hall. It leads to Moonfall Ruins.", c); world.gates_awake(flags); sfx("gate")
-	else: hud.banner("Moonfall Heartstone recovered!", "That is the end of this preview. Keep exploring if you like.", c)
+	if world.region == "glade": hud.banner("Forest Heartstone recovered!", "The waygate beside the start of the glade has woken up. It leads to Rootholm, the village round the Great Tree.", c); world.gates_awake(flags); sfx("gate")
+	elif world.region == "canyon": hud.banner("Glowdeep Heartstone recovered!", "A second waygate has woken in the hall. It leads to Moonfall Ruins. Olm in Rootholm will want to see this stone.", c); world.gates_awake(flags); sfx("gate")
+	else: hud.banner("Moonfall Heartstone recovered!", "Take it home to the Great Tree in Rootholm.", c)
 	save()
 
 ## Walking into a waygate.
@@ -623,6 +678,9 @@ func _ruins(_dt: float) -> void:
 	if not flags.has("storm") and n == 3: flags.storm = true; for r: Dictionary in rw.rods: r.t = 999.0
 	if flags.has("storm") and rw.bars[1]: rw.storm_open(); sfx("gate", 4); sfx("blast", 0); shake(0.6); hud.say("The three rods hold the storm between them. The gate to the last court is open."); save()
 func grown() -> void:
+	if world is VillageWorld:
+		if not world.bed.grown: (world as VillageWorld).grow(); sfx("levelup", -6); shake(0.2); flags.q_seeds_ready = true; hud.say("Something is coming up in Tansy's seed bed!"); save()
+		return
 	if flags.has("grown"): return
 	flags.grown = true; (world as RuinsWorld).grow(); sfx("quake", 0); sfx("levelup", -6); shake(0.5); after(1.2, func() -> void: sfx("break", 0); hud.say("The roots carry the gate on their shoulders. The inner city is open.")); save()
 func at_bed(p: Vector3) -> bool: return not world.bed.is_empty() and not world.bed.grown and p.distance_to(world.bed.p) < 4.6
@@ -683,6 +741,7 @@ var _hint_t := 0.0
 func _hints() -> Array:
 	if world.region == "ruins": return [["grown", [0, 0, 13], 8.0, "thornroot", "A barred gate, far too heavy to lift. In front of it lies a bed of old seeds. Something that makes things grow could wake them.", "Stand by the seed bed and use %s." % act("Grow")], ["storm", [0, 0, -8], 9.0, "stormtail", "Three lightning rods, all dead, and a gate beyond them with no lock.", "Use %s to leap onto a rod. All three have to be alight at the same time." % act("Spark")], ["storm", [0, 0, -19], 5.0, "", "This gate hums. It wants the storm that the three rods used to hold.", ""],
 		["dusk_seen", [0, 0, -31], 6.0, "", "Four cold braziers round a moon dial. Something is standing watch.", ""], ["bars_east", [25, 0, -10], 6.0, "", "The stone watchmen here only move when nobody is looking at them.", ""]]
+	if world.region == "village": return [["q_forge_ready", [22.5, 0, -14], 6.0, "emberclaw", "A smithy with a cold forge.", "The forge is stone cold. Flame would wake it."], ["mill_on", [17, 0, -33], 8.0, "galecrest", "Briars hold the sails of the mill. A strong wind would clear them.", "Briars hold the sails of the mill. Use %s close by." % act("Soar")], ["q_seeds_ready", [-31.5, 0, 21], 4.5, "thornroot", "A bed of seeds that will not wake.", "These seeds are like the ones in the ruins. Use %s." % act("Grow")]]
 	if world.region == "glade": return [["ice", world.d.ice, 8.0, "emberclaw", "A wall of ice seals this gap. Flame would melt it.", "Hold %s to breathe flame on the ice." % act("Flame")], ["wall", world.d.cracked, 9.0, "stonehorn", "This rock is cracked right through. A heavy charge would break it.", "Use %s on the cracked rock." % act("Charge")], ["dive", [38, 0, 10], 9.0, "tidefin", "The cliff stands right in the pond. There must be a gap below the water.", "Use %s to dive, then swim under the arch." % act("Dive")]]
 	return [["stakes", [1.4, 0, 19.5], 9.0, "burrowfang", "Blighted stakes, packed too tight to squeeze through and too wet to burn. Something could dig under them.", "Use %s and dig right under the stakes." % act("Burrow")], ["sungate", [0, 0, -1], 7.0, "burrowfang", "Two stone plates in front of a shut door. Both have to be held down at once.", "Two plates, one door. Throw two creatures from the pouch and they will hold the plates down."],
 		["vent0", [2.2, 0, -47], 8.0, "frostmaw", "Scalding steam fills the tunnel. A freezing breath could shut the vent.", "Hold %s to freeze the vent shut." % act("Frost")], ["karst_seen", [26, 0, -48], 7.0, "karstback", "Something heavy is breathing in there.", ""]]

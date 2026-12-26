@@ -483,7 +483,22 @@ def great_tree():
     p.build(15000, disp=0.13, freq=0.75, res=330, ridged=0.6, moss=0.55, stretch=(1, 3.2, 1))
 
 
-ALL = [cottage_a, cottage_b, cottage_c, smithy, mill, sails, stall, well, lantern, fence, signpost, stores, bench, garden, bunting, boat, jetty, great_tree]
+
+def bell():
+    """Pearl's ferry bell."""
+    p = Prop("bell", 77)
+    rim = [(0.02, 0.62), (0.16, 0.60), (0.22, 0.50), (0.25, 0.34), (0.30, 0.18), (0.40, 0.05)]
+    for (r0, y0), (r1, y1) in zip(rim, rim[1:]):
+        p.ell(GOLD, ((r0 + r1) / 2, abs(y1 - y0) * 0.75 + 0.02, (r0 + r1) / 2), T(0, (y0 + y1) / 2, 0), 0.05)
+    for k in range(16):
+        a, b = k * tau / 16, (k + 1) * tau / 16
+        p.tube((0.70, 0.48, 0.16), [ringpos(a, 0.40, 0.04), ringpos(b, 0.40, 0.04)], [0.05, 0.05], 0.03)
+    p.tube(IRON, [(-0.09, 0.62, 0), (-0.06, 0.78, 0), (0.06, 0.78, 0), (0.09, 0.62, 0)], [0.03] * 4, 0.02)
+    p.ell(IRON, (0.09, 0.09, 0.09), T(0, -0.02, 0), 0.02)
+    p.build(700, disp=0.004, freq=3, res=90)
+
+
+ALL = [bell, cottage_a, cottage_b, cottage_c, smithy, mill, sails, stall, well, lantern, fence, signpost, stores, bench, garden, bunting, boat, jetty, great_tree]
 if __name__ == "__main__":
     for fn in ALL:
         if len(sys.argv) < 2 or fn.__name__ in sys.argv[1:]:

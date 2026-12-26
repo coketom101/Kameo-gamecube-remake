@@ -1,5 +1,13 @@
 # Changelog
 
+## Godot preview 6 (2026-12-26): Rootholm, the village
+A place between the regions, with people in it. An original reconstruction: the village, its people and everything they say are our own.
+- **Rootholm** lies round the Great Tree in late afternoon light: cottages, a smithy, a mill on a hill, a market, a pond with a jetty. The glade's waygate now leads here, the west gate goes to the canyon and the east gate to the ruins.
+- **Five people**, Olm, Tansy, Grumble, Nib and Pearl. They stroll and work, look up and wave, and talk in close-up with words that type themselves out.
+- **Seven side quests** with lasting rewards: energy that comes back faster, stronger Wisp Bolts, a garden where glow gathers, an arrow to the nearest mote, a third creature out at once, and two hearts. A Tasks page in the pause menu keeps track.
+- **The Great Tree** takes back each Heartstone and comes into blossom.
+- **24 more glimmer motes**, a village tune, and "Rootholm" on the title screen, in a save of its own with every creature free.
+
 ## Godot preview 5 (2026-12-26): Moonfall Ruins
 The third region, and the first at night. The reference video shows ruins and night scenes; the place, its creatures and its puzzles are an original reconstruction.
 - **Moonfall Ruins:** a fallen city under a big moon, with stars, torches, fireflies and its own tune. A second waygate in the Glowdeep leads there once Karstback's Heartstone is found.

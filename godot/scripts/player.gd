@@ -105,7 +105,7 @@ func water_here() -> bool: return game.world.wet(global_position)
 func _physics_process(dt: float) -> void:
 	if game == null or game.state == "title" or hp <= 0: return
 	var q := intent(); var s := S(); var mv: Vector3 = q.get("move", Vector3.ZERO); mv = mv.limit_length(1.0)
-	invuln = maxf(0, invuln - dt); atk_t = maxf(0, atk_t - dt); dodge_t = maxf(0, dodge_t - dt); energy = minf(1, energy + dt * (0.14 + 0.07 * game.stage(form)))
+	invuln = maxf(0, invuln - dt); atk_t = maxf(0, atk_t - dt); dodge_t = maxf(0, dodge_t - dt); energy = minf(1, energy + dt * (0.14 + 0.07 * game.stage(form)) * (1.4 if game.flags.has("q_garden_done") else 1.0))
 	var p := global_position
 	swimming = water_here() and p.y < -0.55 + (0.25 if swimming else 0.0)
 	if form in Forms.HEAVY and swimming: said.emit("%s is far too heavy to swim!" % s.title); hurt(0); respawn(); return

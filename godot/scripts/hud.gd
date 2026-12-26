@@ -53,7 +53,7 @@ func setup(g: Game) -> void:
 	ban.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); ban.offset_left = -500; ban.offset_right = 500; ban.offset_top = 150; ban.modulate.a = 0; play.add_child(ban)
 	_lab(ban_a, 48, fancy); _lab(ban_b, 24, body); for l in [ban_a, ban_b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban.add_child(l)
 	if game.touch_ui: _safe_area(); touch = TouchPad.new(); play.add_child(touch); touch.setup(game, self)
-	_card_ui(); _evo_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui(); _book_ui(); _credits_ui()
+	_card_ui(); _evo_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui(); _book_ui(); _credits_ui(); _chat_ui(); _tasks_ui()
 
 func _lab(l: Label, size: int, f: Font, c := Color(1, 0.97, 0.88)) -> void:
 	l.add_theme_font_override("font", f); l.add_theme_font_size_override("font_size", size); l.add_theme_color_override("font_color", c); l.add_theme_color_override("font_outline_color", Color(0.05, 0.10, 0.12, 0.9)); l.add_theme_constant_override("outline_size", int(size * 0.28)); l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -108,6 +108,7 @@ func _draw_hud() -> void:
 	# energy ring round the portrait
 	disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76, 48, Color(0.03, 0.08, 0.10, 0.75), 9, true); disc.draw_arc(Vector2(84, 80), 62, PI * 0.62, PI * 0.62 + TAU * 0.76 * maxf(pl.energy, 0.01), 48, Color(s.color).lightened(0.1), 6, true)
 	for i in pl.max_hp / 2: _heart(Vector2(172 + i * 36, 56), 14.5, clampf((pl.hp - i * 2) / 2.0, 0, 1))
+	if game.flags.has("q_nib_done"): _nose()
 	_text(Vector2(158, 102), "%s   Lv %d" % [s.title if pl.form == "fenna" else Elements.rank(pl.form, game.stage(pl.form)), game.level(pl.form)], 25)
 	# motes
 	var k := 1 + pop * 0.5; var mc := Vector2(172, 126); disc.draw_circle(mc, 9 * k, Color(1, 0.75, 0.25, 0.35), true, -1, true); disc.draw_circle(mc, 6 * k, Color(1, 0.86, 0.45), true, -1, true); _text(Vector2(188, 134), "%d / %d" % [game.motes_here(), game.world.motes.size()], 21, Color(1, 0.9, 0.6))
@@ -173,6 +174,8 @@ func _marks() -> void:
 		if e.shelled(): var nd: Array = e.need(); for i in nd.size(): _glyph(p + Vector2((i - (nd.size() - 1) * 0.5) * r * 2.9, 0), r, nd[i])
 		if boss_ or e == game.lock: var w := r * 5; var q := p + Vector2(-w / 2, r * 2); disc.draw_rect(Rect2(q - Vector2(2, 2), Vector2(w + 4, 9)), Color(0.04, 0.08, 0.1, 0.85)); disc.draw_rect(Rect2(q, Vector2(w * clampf(float(e.hp) / f.hp, 0, 1), 5)), Color(1, 0.45, 0.4) if not e.shelled() else Color(0.7, 0.75, 0.8))
 		if e.catchable() and not game.touch_ui: _text(p + Vector2(-60, 4), "E  Catch", 22, Color(1, 0.93, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 120)
+	var v := game.who_near() if game.state == "play" else null
+	if v and not game.touch_ui and not cam.is_position_behind(v.global_position): _text(at.call(v.global_position + Vector3.UP * Villager.WHO[v.id].tall * 0.45) + Vector2(-60, 0), "E  Talk", 22, Color(1, 0.93, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 120)
 	if game.lock and is_instance_valid(game.lock) and not cam.is_position_behind(game.lock.centre()):
 		var p2: Vector2 = at.call(game.lock.centre()); var a := Time.get_ticks_msec() * 0.002; var R := 34.0 + 3 * sin(a * 3)
 		for i in 4: var b := a + i * PI / 2; disc.draw_arc(p2, R, b, b + 0.9, 12, Color(1, 0.9, 0.45, 0.95), 4, true); disc.draw_colored_polygon(PackedVector2Array([p2 + Vector2(cos(b + 0.45), sin(b + 0.45)) * (R - 6), p2 + Vector2(cos(b + 0.3), sin(b + 0.3)) * (R + 9), p2 + Vector2(cos(b + 0.6), sin(b + 0.6)) * (R + 9)]), Color(1, 0.9, 0.45, 0.95))
@@ -217,7 +220,7 @@ func _title() -> void:
 	if sv: v.add_child(_mid("Continue", func() -> void: _begin(false)))
 	v.add_child(_mid("New game" if sv else "Play", func() -> void: _begin(true)))
 	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", 14); v.add_child(h)
-	for q: Array in [["Sunfall Canyon", "canyon"], ["Moonfall Ruins", "ruins"]]: h.add_child(_btn(q[0], func() -> void: if game.state == "title": title.visible = false; play.visible = true; game.start_at(q[1])))
+	for q: Array in [["Sunfall Canyon", "canyon"], ["Moonfall Ruins", "ruins"], ["Rootholm", "village"]]: h.add_child(_btn(q[0], func() -> void: if game.state == "title": title.visible = false; play.visible = true; game.start_at(q[1])))
 	v.add_child(_mid("Credits", func() -> void: show_credits(true)))
 	(v.get_child(0) as Button).grab_focus.call_deferred()
 
@@ -238,6 +241,7 @@ func _pause_ui() -> void:
 	var v := VBoxContainer.new(); v.name = "V"; v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); v.offset_left = -170; v.offset_right = 170; v.offset_top = 120; v.add_theme_constant_override("separation", 8); menu.add_child(v)
 	v.add_child(_btn("Resume", func() -> void: game.pause(false)))
 	v.add_child(_btn("Creatures", func() -> void: show_book(true)))
+	v.add_child(_btn("Tasks", func() -> void: show_tasks(true)))
 	var gb: Button = _btn("Graphics", func() -> void: game.set_quality((game.quality + 1) % 3)); gb.name = "G"; v.add_child(gb)
 	v.add_child(_btn("Credits", func() -> void: show_credits(true)))
 	v.add_child(_btn("Save and quit", func() -> void: game.save(); get_tree().quit()))
@@ -245,7 +249,7 @@ func _pause_ui() -> void:
 	t.text = "Left thumb moves, dragging the right side turns the camera.\nHold Jump in the air to glide. Tap a portrait to become that creature.\nHold a portrait to throw it from the pouch, or tap Pouch for the best two. Lock keeps you facing a foe.\nPower opens at level 3 and Ultimate at level 6. Creatures grow by eating glow, Fenna by finding glimmer motes." if game.touch_ui else "Move  WASD / left stick        Camera  mouse / right stick\nJump, hold to glide  Space / A        Dodge  Shift / RB\nAttack  left click / X        Special  right click / B\nCreatures  Z X C, Fenna  F (D-pad)        More creatures  T / Back\nPouch  tap Q / LB for the best two, hold it with a creature key to choose\nLock on  Tab / right stick        Catch a dazed creature  E / Y\nPower  V / RT        Ultimate  B / LT        Creature book  M"
 
 func _process(dt: float) -> void:
-	pop = maxf(0, pop - dt * 4)
+	pop = maxf(0, pop - dt * 4); _chat_step(dt)
 	(menu.get_node("V/G") as Button).text = "Graphics: " + ["Low", "Medium", "High"][game.quality]
 	if play.visible: disc.queue_redraw()
 	if msg_box.visible:
@@ -260,7 +264,7 @@ func banner(a: String, b: String, c: Color) -> void:
 	_tw = create_tween(); _tw.tween_property(ban, "modulate:a", 1.0, 0.25); _tw.tween_interval(4.2); _tw.tween_property(ban, "modulate:a", 0.0, 0.7)
 func mote_pop() -> void: pop = 1
 func show_pause(v: bool) -> void:
-	menu.visible = v; if not v: show_book(false); cred.visible = false
+	menu.visible = v; if not v: show_book(false); cred.visible = false; tasks.visible = false
 	if v: (menu.get_node("V").get_child(0) as Button).grab_focus()
 func underwater(v: bool) -> void: water.visible = v
 func fade(mid: Callable) -> void: var t := create_tween(); t.tween_property(black, "color:a", 1.0, 0.6); t.tween_callback(mid); t.tween_interval(0.3); t.tween_property(black, "color:a", 0.0, 0.7)
@@ -324,7 +328,7 @@ const CREDITS := """Shapebloom is an original fan-made game. Characters, creatur
 
 Music, cut into loops and levelled:
 "Heroes Theme", "Mystical Theme", "Heroic Minority" and "Steeps of Destiny" by Alexandr Zhelanov, CC-BY 3.0
-"Mystical Caverns" by MichaelTheCrow, CC-BY 3.0
+"Mystical Caverns" by MichaelTheCrow and "Lazy Day" by FoxSynergy, CC-BY 3.0
 "Battle in the winter" by Johan Brodd, CC-BY 3.0
 "Danza del bosque" by xXUnderTowerXx and "Ruinous Laments" by Eliot Corley, CC-BY-SA 3.0
 All first published on opengameart.org.  Licences: creativecommons.org/licenses/by/3.0 and /by-sa/3.0
@@ -333,3 +337,61 @@ Ground, bark, rock and prop scans: Poly Haven, CC0
 Sound effects: made for this game, and CC0 sounds from the fastmotion sfx pack
 Fonts: Fredoka and Berkshire Swash, SIL Open Font License
 Engine: Godot, MIT licence"""
+
+
+# ---- talking and tasks ------------------------------------------------------------------------------------------------
+var chat_box := PanelContainer.new()
+var chat_txt := Label.new()
+var chat_tab := PanelContainer.new()
+var chat_name := Label.new()
+var chat_n := 0.0
+var chat_go := Label.new()
+var bars: Array[ColorRect] = []
+var chat_root := Control.new()
+func _chat_ui() -> void:
+	chat_root.set_anchors_preset(Control.PRESET_FULL_RECT); chat_root.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(chat_root); root.move_child(chat_root, play.get_index() + 1); chat_root.visible = false
+	for i in 2: var b := ColorRect.new(); b.color = Color(0.02, 0.03, 0.04); b.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.set_anchors_preset(Control.PRESET_TOP_WIDE if i == 0 else Control.PRESET_BOTTOM_WIDE); chat_root.add_child(b); bars.append(b)
+	var st := StyleBoxFlat.new(); st.bg_color = Color(0.98, 0.93, 0.80, 0.97); st.set_corner_radius_all(26); st.set_border_width_all(5); st.border_color = Color(0.55, 0.36, 0.18); st.content_margin_left = 38; st.content_margin_right = 38; st.content_margin_top = 28; st.content_margin_bottom = 20; st.shadow_color = Color(0, 0, 0, 0.35); st.shadow_size = 8
+	chat_box.add_theme_stylebox_override("panel", st); chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; chat_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); chat_box.offset_left = -480; chat_box.offset_right = 480; chat_box.offset_top = -196; chat_box.offset_bottom = -34; chat_root.add_child(chat_box)
+	_lab(chat_txt, 28, body, Color(0.24, 0.16, 0.10)); chat_txt.add_theme_constant_override("outline_size", 0); chat_txt.autowrap_mode = TextServer.AUTOWRAP_WORD; chat_txt.vertical_alignment = VERTICAL_ALIGNMENT_TOP; chat_box.add_child(chat_txt)
+	var tb := StyleBoxFlat.new(); tb.set_corner_radius_all(18); tb.set_border_width_all(4); tb.border_color = Color(0.55, 0.36, 0.18); tb.content_margin_left = 24; tb.content_margin_right = 24; tb.content_margin_top = 2; tb.content_margin_bottom = 4
+	chat_tab.add_theme_stylebox_override("panel", tb); chat_tab.mouse_filter = Control.MOUSE_FILTER_IGNORE; chat_tab.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); chat_tab.offset_left = -450; chat_tab.offset_right = -450; chat_tab.offset_top = -222; chat_tab.offset_bottom = -176; chat_tab.grow_horizontal = Control.GROW_DIRECTION_END; chat_root.add_child(chat_tab)
+	_lab(chat_name, 30, fancy); chat_tab.add_child(chat_name)
+	_lab(chat_go, 20, body, Color(0.55, 0.36, 0.18)); chat_go.add_theme_constant_override("outline_size", 0); chat_go.text = "Tap to go on" if game.touch_ui else "E"; chat_go.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); chat_go.offset_left = 260; chat_go.offset_right = 446; chat_go.offset_top = -72; chat_go.offset_bottom = -44; chat_go.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; chat_root.add_child(chat_go)
+func chat_open(n: String, c: Color) -> void:
+	chat_root.visible = true; play.visible = false; chat_name.text = n; (chat_tab.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = c.darkened(0.35); chat_box.pivot_offset = Vector2(480, 160); chat_box.scale = Vector2(0.9, 0.7); create_tween().tween_property(chat_box, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for i in 2: var b := bars[i]; b.offset_top = 0; b.offset_bottom = 0; create_tween().tween_property(b, "offset_bottom" if i == 0 else "offset_top", 44.0 if i == 0 else -26.0, 0.3)
+func chat_line(t: String) -> void: chat_txt.text = t; chat_n = 0; chat_txt.visible_characters = 0
+func chat_typing() -> bool: return chat_n < chat_txt.text.length()
+func chat_all() -> void: chat_n = chat_txt.text.length(); chat_txt.visible_characters = -1
+func chat_close() -> void: chat_root.visible = false; play.visible = true
+func _chat_step(dt: float) -> void:
+	if not chat_root.visible: return
+	if chat_typing(): var was := int(chat_n); chat_n += dt * 48; chat_txt.visible_characters = int(chat_n); if was / 4 != int(chat_n) / 4: game.sfx("menumove", -20)
+	chat_go.modulate.a = 0.0 if chat_typing() else 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.006)
+
+## Nib's gift: an arrow by the mote counter that points to the nearest mote left here.
+func _nose() -> void:
+	var p := game.player.global_position; var best := INF; var at_ := Vector3.ZERO
+	for m in game.world.motes: if is_instance_valid(m) and not m.is_queued_for_deletion() and m.global_position.distance_to(p) < best: best = m.global_position.distance_to(p); at_ = m.global_position
+	if best == INF: return
+	var d := at_ - p; var a := atan2(d.x, -d.z) + game.cam_yaw; var c := Vector2(290, 126); var f := Vector2(sin(a), -cos(a)); var s := Vector2(-f.y, f.x)
+	disc.draw_circle(c, 17, Color(0.05, 0.12, 0.15, 0.8), true, -1, true); disc.draw_colored_polygon(PackedVector2Array([c + f * 13, c - f * 8 + s * 8, c - f * 4, c - f * 8 - s * 8]), Color(1, 0.86, 0.45)); _text(c + Vector2(24, 8), "%d m" % roundi(best), 18, Color(1, 0.9, 0.6))
+
+var tasks := Control.new()
+var task_list := VBoxContainer.new()
+func _tasks_ui() -> void:
+	tasks.set_anchors_preset(Control.PRESET_FULL_RECT); tasks.mouse_filter = Control.MOUSE_FILTER_STOP; root.add_child(tasks); root.move_child(tasks, book.get_index()); _sheet(tasks, "Tasks")
+	var sc := ScrollContainer.new(); sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); sc.offset_left = 60; sc.offset_right = -60; sc.offset_top = 96; sc.offset_bottom = -96; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; tasks.add_child(sc); task_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; task_list.add_theme_constant_override("separation", 10); sc.add_child(task_list)
+	var back := _btn("Back", func() -> void: show_tasks(false)); back.name = "Back"; back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT); back.offset_left = -280; back.offset_right = -40; back.offset_top = -82; back.offset_bottom = -20; back.custom_minimum_size = Vector2(240, 58); tasks.add_child(back)
+func show_tasks(v: bool) -> void:
+	tasks.visible = v
+	if not v: if menu.visible: (menu.get_node("V").get_child(2) as Button).grab_focus()
+	if not v: return
+	for c in task_list.get_children(): c.queue_free()
+	var l := game.quests.log_(); l.sort_custom(func(a: Array, b: Array) -> bool: return [1, 0, 2][a[2]] < [1, 0, 2][b[2]])
+	if l.is_empty(): l = [["Nothing yet", "The people of Rootholm are sure to have something for Fenna to do.", 0]]
+	for q: Array in l:
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 18); task_list.add_child(row); var dot := Label.new(); _lab(dot, 34, fancy, [Color(1, 0.86, 0.5), Color(0.6, 1.0, 0.6), Color(0.55, 0.65, 0.68)][q[2]]); dot.text = ["!", "?", "*"][q[2]]; dot.custom_minimum_size = Vector2(34, 0); dot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; row.add_child(dot)
+		var v2 := VBoxContainer.new(); v2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v2.add_theme_constant_override("separation", -2); row.add_child(v2); var a := Label.new(); _lab(a, 27, fancy, Color(1, 0.93, 0.7) if q[2] < 2 else Color(0.65, 0.72, 0.74)); a.text = q[0] + ("   done" if q[2] == 2 else ""); v2.add_child(a); var b := Label.new(); _lab(b, 20, body, Color(0.92, 0.95, 0.95) if q[2] < 2 else Color(0.65, 0.72, 0.74)); b.text = q[1]; b.autowrap_mode = TextServer.AUTOWRAP_WORD; v2.add_child(b)
+	(tasks.get_node("Back") as Button).grab_focus()

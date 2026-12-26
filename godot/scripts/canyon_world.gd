@@ -127,7 +127,7 @@ func _grass() -> void:
 			_field(tuft, xs, cu, 60.0)
 
 func _puzzles() -> void:
-	_gate("glade", "", ""); add_gate(ground(GATE2[0], GATE2[1]), GATE2[2], Vector3(-1, 0, 0), "ruins", "won2", "A second waygate, still asleep. The Heartstone of the Glowdeep would wake it."); _caged(); _treasure(); heartstone.visible = false; _stakes(); _sun_gate()
+	_gate("village", "", ""); add_gate(ground(GATE2[0], GATE2[1]), GATE2[2], Vector3(-1, 0, 0), "ruins", "won2", "A second waygate, still asleep. The Heartstone of the Glowdeep would wake it."); _caged(); _treasure(); heartstone.visible = false; _stakes(); _sun_gate()
 	for q in [[2.2, -50.0], [15.0, -53.0]]: _vent(q[0], q[1])
 	for i in 4: var a := i * TAU / 4 + 0.6; _pillar(i, ground(ARENA[0] + cos(a) * 8.2, ARENA[1] + sin(a) * 8.2))
 

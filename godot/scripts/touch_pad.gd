@@ -21,6 +21,7 @@ func buttons() -> Array:
 	var r := size.x - hud.inset.y; var b := size.y; var f := game.player.form if game.player else "fenna"
 	var a := [["jump", Vector2(r - 100, b - 104), 62.0, "Jump", Color(0.45, 0.85, 0.55)], ["attack", Vector2(r - 236, b - 82), 50.0, {"fenna": "Bolt", "stonehorn": "Horn", "emberclaw": "Claw", "tidefin": "Bubble", "clingtail": "Tongue", "galecrest": "Dart", "magmaback": "Fist", "lumisprite": "Glint", "bramblemaw": "Bite", "prismgolem": "Fists", "burrowfang": "Claws", "frostmaw": "Bite", "karstback": "Slam", "thornroot": "Antler", "stormtail": "Shock", "duskwarden": "Glaive"}[f], Color(1, 0.82, 0.4)], ["dodge", Vector2(r - 84, b - 236), 40.0, "Dodge", Color(0.6, 0.8, 1)]]
 	a.append(["pouch", Vector2(r - 350, b - 92), 42.0, "Recall" if game.out.size() > 0 else "Pouch", Color(0.85, 0.6, 1)]); a.append(["lock", Vector2(r - 70, b - 340), 32.0, "Lock", Color(1, 0.9, 0.45)])
+	if game.who_near(): a.append(["catch", Vector2(r - 340, b - 206), 54.0, "Talk", Color(0.75, 1, 0.75)])
 	if game.can_catch(): a.append(["catch", Vector2(r - 340, b - 206), 54.0, "Catch!", Color(1, 0.93, 0.5)])
 	if f not in ["fenna", "clingtail"]: a.append(["special", Vector2(r - 212, b - 206), 50.0, {"stonehorn": "Charge", "emberclaw": "Flame", "tidefin": "Dive", "galecrest": "Soar", "magmaback": "Bomb", "lumisprite": "Flare", "bramblemaw": "Breath", "prismgolem": "Row", "burrowfang": "Rise" if game.player.burrow > 0 else "Burrow", "frostmaw": "Frost", "karstback": "Roll", "thornroot": "Grow", "stormtail": "Spark", "duskwarden": "Step"}[f], Color(1, 0.5, 0.4)])
 	var lv := game.level(f); if lv >= 3: a.append(["power", Vector2(r - 440, b - 176), 38.0, "Power", Color(0.55, 0.8, 1)])
@@ -30,6 +31,9 @@ func buttons() -> Array:
 
 func _input(e: InputEvent) -> void:
 	if game.state == "card" and e is InputEventScreenTouch and e.pressed: game.close_card(); return
+	if game.state == "talk":
+		_release_all(); if e is InputEventScreenTouch and e.pressed: game.talk_next()
+		return
 	if game.state != "play" and game.state != "vortex": _release_all(); return
 	if game.state == "vortex" and e is InputEventScreenTouch and e.pressed and stick_id < 0: stick_id = e.index; origin = e.position; move = Vector2.ZERO; return
 	if e is InputEventScreenTouch:

@@ -3,7 +3,7 @@ extends Node3D
 ## Whisperwood Glade: builds terrain, plants, water, light and the puzzle pieces from the generated layout.
 ## Other places extend this and replace the parts that differ (see canyon_world.gd).
 
-static func make(region_: String) -> GladeWorld: return CanyonWorld.new() if region_ == "canyon" else (RuinsWorld.new() if region_ == "ruins" else GladeWorld.new())
+static func make(region_: String) -> GladeWorld: return {"canyon": CanyonWorld, "ruins": RuinsWorld, "village": VillageWorld}.get(region_, GladeWorld).new()
 
 const SOLID := 1
 const BLOCK := 8  # invisible walls that stop bodies but not the camera
@@ -104,10 +104,10 @@ func _murk() -> void:
 	for i in 5: var m := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = GLOOM[2] * (1.12 - i * 0.17); s.height = s.radius * 1.5; s.radial_segments = 32; s.rings = 14; s.material = gloom; m.mesh = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = c + Vector3.UP * 0.6; add_child(m)
 	moon = Node3D.new(); moon.position = c + Vector3.UP * 1.3; add_child(moon); var h := MeshInstance3D.new(); h.mesh = prop("heartstone"); h.scale = Vector3.ONE * 0.7; var hm := (h.mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial; hm.set_shader_parameter("color", Color(0.75, 0.8, 1.6)); hm.set_shader_parameter("glow", 1.4); h.material_override = hm; moon.add_child(h); var l := OmniLight3D.new(); l.light_color = Color(0.75, 0.8, 1); l.omni_range = 7; l.light_energy = 1.6; moon.add_child(l)
 
-func _winds() -> void:
-	for w in winds:
-		var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 2.3; c.bottom_radius = 1.7; c.height = w[2]; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", noise); c.material = sm; m.mesh = c; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.position = ground(w[0], w[1]) + Vector3.UP * w[2] * 0.5
-		var p := Fx.particles({"n": 26, "once": false, "life": 2.0, "c": Color(1.3, 1.5, 1.4, 0.8), "c2": Color(0.8, 1, 0.9, 0.5), "v": w[2] * 0.55, "dir": Vector3.UP, "spread": 4.0, "damp": 0.0, "g": Vector3.ZERO, "size": 0.14, "box": Vector3(1.4, 0.2, 1.4), "end": 0.6}); add_child(p); p.position = ground(w[0], w[1]) + Vector3.UP * 0.3
+func _winds() -> void: for w in winds: _wind(w)
+func _wind(w: Array) -> void:
+	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 2.3; c.bottom_radius = 1.7; c.height = w[2]; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", noise); c.material = sm; m.mesh = c; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.position = ground(w[0], w[1]) + Vector3.UP * w[2] * 0.5
+	var p := Fx.particles({"n": 26, "once": false, "life": 2.0, "c": Color(1.3, 1.5, 1.4, 0.8), "c2": Color(0.8, 1, 0.9, 0.5), "v": w[2] * 0.55, "dir": Vector3.UP, "spread": 4.0, "damp": 0.0, "g": Vector3.ZERO, "size": 0.14, "box": Vector3(1.4, 0.2, 1.4), "end": 0.6}); add_child(p); p.position = ground(w[0], w[1]) + Vector3.UP * 0.3
 
 func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 
@@ -215,6 +215,8 @@ func _water() -> void:
 
 ## Texture, brightness and grain size of the canyon and cave props.
 const PROPS := {"pillar": ["canyon_rock", 2.0, 0.22], "spire": ["canyon_rock", 2.0, 0.22], "slab": ["canyon_rock", 2.0, 0.24], "canyon_arch": ["canyon_rock", 2.0, 0.17], "stone_gate": ["canyon_path", 1.45, 0.4], "stone_door": ["canyon_path", 1.4, 0.4], "plate": ["canyon_path", 1.45, 0.5], "aloe": ["detail", 1.7, 0.6], "deadbush": ["bark", 1.5, 0.8], "palisade": ["bark", 1.5, 0.5], "ribs": ["detail", 1.75, 0.4],
+	"cottage_a": ["detail", 1.75, 0.45], "cottage_b": ["detail", 1.75, 0.45], "cottage_c": ["bark", 1.6, 0.45], "smithy": ["detail", 1.75, 0.45], "mill": ["detail", 1.75, 0.4], "sails": ["detail", 1.8, 0.6], "stall": ["detail", 1.8, 0.6], "well": ["detail", 1.75, 0.6], "lantern": ["detail", 1.7, 0.8], "fence": ["bark", 1.6, 0.7], "signpost": ["bark", 1.6, 0.7], "stores": ["detail", 1.75, 0.8], "bench": ["bark", 1.6, 0.8], "garden": ["detail", 1.75, 0.8],
+	"bunting": ["detail", 1.85, 0.8], "boat": ["bark", 1.6, 0.7], "jetty": ["bark", 1.6, 0.7], "great_tree": ["bark", 1.6, 0.35], "bell": ["detail", 1.9, 0.9],
 	"iron_gate": ["detail", 1.7, 0.5], "rod": ["detail", 1.75, 0.5], "ghost_tree": ["bark", 1.7, 0.6], "tangle": ["bark", 1.6, 0.6], "stalagmite": ["cave_rock", 2.7, 0.35], "vent": ["cave_rock", 2.7, 0.4], "glowcap": ["detail", 1.8, 0.8], "crystal_a": ["cave_rock", 2.4, 0.5], "crystal_b": ["cave_rock", 2.4, 0.5], "crystal_c": ["cave_rock", 2.4, 0.5]}
 var prop_tint := Color.WHITE  # the glade's grey rocks take on the colour of the region
 ## Mesh of a prop with game materials.
@@ -224,6 +226,7 @@ func prop(id: String) -> Mesh:
 	var mesh: ArrayMesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.duplicate(); s.free()
 	for i in mesh.get_surface_count():
 		var nm: String = mesh.surface_get_material(i).resource_name; var m := ShaderMaterial.new()
+		if "window" in nm: var wm := StandardMaterial3D.new(); wm.albedo_color = Color(1.0, 0.75, 0.40); wm.emission_enabled = true; wm.emission = Color(1.0, 0.62, 0.26); wm.emission_energy_multiplier = 1.5; mesh.surface_set_material(i, wm); continue
 		if "leaves" in nm:
 			m.shader = load("res://shaders/leaves.gdshader"); m.set_shader_parameter("tex", tex("leaves"))
 			if id != "tree_far": leaf_mats.append(m)
@@ -353,7 +356,7 @@ func _puzzles() -> void:
 	_gate(); _caged(); _treasure()
 
 ## The waygate between regions. Its veil stays dim until it is awake.
-func _gate(to := "canyon", need := "won", asleep := "The waygate is asleep. A Heartstone would wake it. One shines on the island in the pond, behind the cliff.") -> void: var s := v3(d.spawn) - v3(d.gate); s.y = 0; add_gate(v3(d.gate), 0.0, s.normalized(), to, need, asleep)
+func _gate(to := "village", need := "won", asleep := "The waygate is asleep. A Heartstone would wake it. One shines on the island in the pond, behind the cliff.") -> void: var s := v3(d.spawn) - v3(d.gate); s.y = 0; add_gate(v3(d.gate), 0.0, s.normalized(), to, need, asleep)
 func add_gate(p: Vector3, yaw: float, out: Vector3, to: String, need: String, asleep: String) -> void:
 	var gt := _piece("waygate", p, yaw); var b := Basis(Vector3.UP, yaw); for sx: float in [-1.95, 1.95]: var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 5, 1.2); _body(bx, Transform3D(b, gt.position + b * Vector3(sx, 2, 0)), SOLID)
 	var veil := MeshInstance3D.new(); veil.rotation.y = yaw; gates.append({"p": p, "to": to, "need": need, "asleep": asleep, "veil": veil, "out": out})

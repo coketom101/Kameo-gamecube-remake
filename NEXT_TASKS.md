@@ -4,7 +4,7 @@
 Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable preview after each step.
 1. Done: Sunfall Canyon and the Glowdeep (preview 4). Get his view of it on his phone: frame rate, how dark the cave is, how hard Karstback is.
 2. Done: Moonfall Ruins (preview 5). Get his view on his phone: frame rate with the torches, how dark the night is, how hard the Duskwarden is.
-3. **A hub village** that links the regions, with people to talk to and side quests.
+3. Done: Rootholm, the hub village, with five people and seven side quests (preview 6). Get his view on his phone: frame rate, whether the quests are clear, how the talking feels.
 4. **Two-creature team attacks** where elements combine, and **fusion forms** (he asked for these separately): two creatures become one new form with its own look and powers. Start with a few strong pairs.
 5. **Story scenes** with Fenna around the bosses and evolutions.
 6. Port the remaining three creatures (Springhop, Pyrowing, Abysshell). Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).

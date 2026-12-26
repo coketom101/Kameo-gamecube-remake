@@ -15,6 +15,7 @@ MUSIC = {
     "music_boss": ("BattleWinter.ogg", 14.0, 134.0, 2.5),
     "music_canyon": ("Steeps.ogg", 0.0, 100.0, 3.0),
     "music_ruins": ("RuinousLaments.ogg", 0.0, 100.0, 4.0),
+    "music_village": ("LazyDay.ogg", 13.0, 136.0, 3.0),
     "music_deep": ("MysticalCaverns.ogg", 0.0, 90.0, 4.0),
 }
 SFX = {

@@ -2,15 +2,16 @@
 
 _Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 
-## Godot version (preview 5, 2026-12-26)
+## Godot version (preview 6, 2026-12-26)
 On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a better-fitting engine, on Windows and Android. The first region is rebuilt in `godot/`.
 - **Verified:** `tests/route.gd` plays Whisperwood Glade from the start to the Heartstone, 32 of 32 checks. In-game screenshots were reviewed on the phone renderer. Both builds export; the APK's signature is valid and its packed files start without script errors on Linux.
 - **Preview 2 on a real phone:** Thomas ran it on his Android phone and said it runs smoothly and the buttons feel right.
-- **Not verified:** previews 3, 4 and 5 have not been run on a phone, so the frame rate there in the canyon and the ruins is unknown, and no build has been run on a Windows PC. The music was chosen by measuring key, tempo and loudness, not by ear.
+- **Not verified:** previews 3 to 6 have not been run on a phone, so the frame rate there in the canyon, the ruins and the village is unknown, and no build has been run on a Windows PC. The music was chosen by measuring key, tempo and loudness, not by ear.
 - **Preview 2, verified by `tests/mechanics.gd`** (each one played headless): elemental shells, pouch summoning and companions, eating glow and evolving, catching, lock-on, wind columns, cliff climbing, flying, bombs, light against gloom, the Bramblemaw fight from face-off to end, saving, and the touch buttons.
 - **Preview 3, verified by `tests/mechanics.gd`:** both boss forms (as Fenna and from the pouch), the Prism Golem fight, the Thornguard's shield, ten levels and four shapes, all twenty powers and ultimates, the three-blow combo, music changes, the creature book and credits.
 - **Preview 4, verified by `tests/canyon.gd` and `tests/canyon_route.gd`:** the waygate both ways, burrowing and the stockade, the plates and the sun gate, frost on vents and water, companions doing those jobs, Dustscales and Gloomflits, the Karstback fight from waking to the Heartstone, the six new powers, saving across regions, and a walk from the canyon's waygate to its Heartstone.
 - **Preview 5, verified by `tests/ruins.gd` and `tests/ruins_route.gd`:** the second waygate both ways, Grow on the seed bed and as a pillar, the rods and the storm gate, companions doing both jobs, Stillstones and Volticks, the Duskwarden fight from waking to the Heartstone, the six new powers, Shade Step and Spark Dash, saving, and a walk from the ruins' waygate to the Heartstone.
+- **Preview 6, verified by `tests/village.gd` and `tests/village_route.gd`:** all three village waygates both ways, talking (buttons and touch), each of the seven quests from the first word to its reward, Nib's hiding places, three companions at once, the Great Tree's three stages, the Tasks page, saving halfway through quests, and a walk along every road.
 - **Not ported yet:** Springhop, Pyrowing and Abysshell, companion temperaments and orders, and every other region.
 
 ## Direction

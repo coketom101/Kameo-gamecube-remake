@@ -75,7 +75,7 @@ func _fire(at: Node3D, s: float, on: bool) -> Dictionary:
 	var l := _lamp(at.position + Vector3.UP * 2.6 * s, FIRE, 11.0, 2.7 if on else 0.0); return {"n": at, "p": at.position, "fire": f, "lamp": l, "t": 0.0}
 
 func _puzzles() -> void:
-	_gate("canyon", "", ""); _caged(); d.heartstone = [0, 0, 0]; _treasure()
+	_gate("village", "", ""); _caged(); d.heartstone = [0, 0, 0]; _treasure()
 	for i in 2:
 		var gz: float = GATES[i]; var b := StaticBody3D.new(); b.collision_layer = SOLID; b.position = ground(0, gz) - Vector3(0, 0.15, 0); add_child(b); var m := MeshInstance3D.new(); m.mesh = prop("iron_gate"); m.scale = Vector3(1.06, 1.06, 1.0); b.add_child(m); _shape(b, Vector3(5.2, 6.2, 0.5), Vector3(0, 3, 0)); b.set_meta("kind", "bars"); bars.append(b)
 	var p := ground(BED[0], BED[1]); _piece("seedbed", p, 0.4); bed = {"p": p, "grown": false}; bed.light = _lamp(p + Vector3.UP * 0.9, Color(0.5, 1.0, 0.35), 5.0, 1.1)
