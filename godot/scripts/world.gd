@@ -1,0 +1,329 @@
+class_name GladeWorld
+extends Node3D
+## Whisperwood Glade: builds terrain, plants, water, light and the puzzle pieces from the generated layout.
+
+const SOLID := 1
+const BLOCK := 8  # invisible walls that stop bodies but not the camera
+var d: Dictionary
+var n := 0
+var step := 0.5
+var half := 72.0
+var hgt: PackedFloat32Array
+var paint: PackedFloat32Array
+var sun: DirectionalLight3D
+var env: Environment
+var grass_mat: ShaderMaterial
+var noise: Texture2D
+var cracked: StaticBody3D
+var ice: StaticBody3D
+var ice_mat: ShaderMaterial
+var ice_hp := 1.0
+var cages := {}
+var motes: Array[Node3D] = []
+var heartstone: Node3D
+var _mesh_cache := {}
+var _t := 0.0
+
+func tex(name_: String) -> Texture2D:
+	var free := "res://assets/textures/free/%s.png" % name_
+	return load(free) if ResourceLoader.exists(free) else load("res://assets/textures/%s.png" % name_)
+
+func _ready() -> void:
+	d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/glade.json"))
+	n = int(d.size); step = d.step; half = d.half
+	hgt = FileAccess.get_file_as_bytes("res://assets/world/height.bin").to_float32_array()
+	paint = FileAccess.get_file_as_bytes("res://assets/world/paint.bin").to_float32_array()
+	noise = load("res://assets/textures/detail.png")
+	_light(); _terrain(); _far(); _water(); _plants(); _grass(); _puzzles(); _blockers(); _air()
+
+func height(x: float, z: float) -> float:
+	var fx := clampf((x + half) / step, 0, n - 1.001); var fz := clampf((z + half) / step, 0, n - 1.001)
+	var i := int(fx); var j := int(fz); var a := fx - i; var b := fz - j
+	return lerpf(lerpf(hgt[j * n + i], hgt[j * n + i + 1], a), lerpf(hgt[(j + 1) * n + i], hgt[(j + 1) * n + i + 1], a), b)
+
+func pnt(x: float, z: float, k: int) -> float:
+	var i := clampi(roundi((x + half) / step), 0, n - 1); var j := clampi(roundi((z + half) / step), 0, n - 1)
+	return paint[(j * n + i) * 4 + k]
+
+func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
+
+func _light() -> void:
+	sun = DirectionalLight3D.new(); add_child(sun)
+	sun.rotation_degrees = Vector3(-44, 52, 0); sun.light_color = Color(1.0, 0.92, 0.74); sun.light_energy = 1.75
+	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 85; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.shadow_blur = 1.3; sun.light_angular_distance = 0.6; sun.directional_shadow_split_1 = 0.09; sun.directional_shadow_split_2 = 0.24
+	sun.light_volumetric_fog_energy = 1.8
+	var we := WorldEnvironment.new(); add_child(we); env = Environment.new(); we.environment = env
+	var sky := Sky.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sky.gdshader"); sm.set_shader_parameter("noise_tex", noise)
+	sky.sky_material = sm; sky.radiance_size = Sky.RADIANCE_SIZE_128
+	env.background_mode = Environment.BG_SKY; env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.56, 0.72, 0.86); env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_exposure = 1.08; env.tonemap_white = 3.2
+	env.glow_enabled = true; env.glow_intensity = 0.55; env.glow_strength = 1.05; env.glow_bloom = 0.10; env.glow_hdr_threshold = 0.95; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.fog_enabled = true; env.fog_mode = Environment.FOG_MODE_DEPTH; env.fog_light_color = Color(0.66, 0.80, 0.86); env.fog_depth_begin = 24; env.fog_depth_end = 330; env.fog_depth_curve = 0.75; env.fog_density = 0.80; env.fog_sky_affect = 0.0; env.fog_sun_scatter = 0.18
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.14; env.adjustment_contrast = 1.05
+	quality(2)
+
+## 0 low, 1 medium, 2 high
+func quality(q: int) -> void:
+	env.ssao_enabled = q >= 1; env.ssao_radius = 1.3; env.ssao_intensity = 2.2; env.ssao_light_affect = 0.15
+	env.volumetric_fog_enabled = q >= 2; env.volumetric_fog_density = 0.0065; env.volumetric_fog_albedo = Color(0.95, 0.96, 0.85); env.volumetric_fog_length = 60; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_anisotropy = 0.55; env.volumetric_fog_sky_affect = 0.0
+	sun.directional_shadow_max_distance = [45.0, 65.0, 85.0][q]
+	if is_inside_tree(): get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+
+func terrain_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/terrain.gdshader")
+	for k in ["grass", "path", "rock", "sand"]: m.set_shader_parameter(k + "_tex", tex(k))
+	m.set_shader_parameter("noise_tex", noise)
+	return m
+
+func _terrain() -> void:
+	var mat := terrain_mat(); var c := 36
+	for cz in range(0, n - 1, c):
+		for cx in range(0, n - 1, c):
+			var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array(); var F := PackedVector3Array()
+			for j in range(cz, cz + c + 1):
+				for i in range(cx, cx + c + 1):
+					var k := j * n + i
+					V.append(Vector3(i * step - half, hgt[k], j * step - half))
+					var l := hgt[k - 1 if i > 0 else k]; var r := hgt[k + 1 if i < n - 1 else k]; var u := hgt[k - n if j > 0 else k]; var b := hgt[k + n if j < n - 1 else k]
+					N.append(Vector3(l - r, 2 * step, u - b).normalized())
+					C.append(Color(paint[k * 4], paint[k * 4 + 1], paint[k * 4 + 2], paint[k * 4 + 3]))
+			var w := c + 1
+			for j in c:
+				for i in c:
+					var a := j * w + i
+					# split along the flatter diagonal so cliffs stay clean
+					if absf(V[a].y - V[a + w + 1].y) < absf(V[a + 1].y - V[a + w].y): I.append_array([a, a + 1, a + w + 1, a, a + w + 1, a + w])
+					else: I.append_array([a, a + 1, a + w, a + 1, a + w + 1, a + w])
+			for q in I: F.append(V[q])
+			var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_NORMAL] = N; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
+			var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); m.surface_set_material(0, mat)
+			var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi)
+			var sh := ConcavePolygonShape3D.new(); sh.set_faces(F); sh.backface_collision = true
+			_body(sh, Transform3D.IDENTITY, SOLID)
+
+func _body(sh: Shape3D, t: Transform3D, layer: int, parent: Node = self) -> StaticBody3D:
+	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = sh; b.add_child(cs); b.transform = t; b.collision_layer = layer; b.collision_mask = 0; parent.add_child(b); return b
+
+func _far() -> void:
+	var a := FileAccess.get_file_as_bytes("res://assets/world/far.bin").to_float32_array(); var m := int(a[0])
+	var V := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array()
+	for j in m:
+		for i in m:
+			V.append(Vector3(a[1 + i], a[1 + m + j * m + i], a[1 + j])); C.append(Color(0, 0, 0, 1))
+	for j in m - 1:
+		for i in m - 1:
+			var k := j * m + i
+			if absf(V[k].x + V[k + 1].x) < 144 and absf(V[k].z + V[k + m].z) < 144: continue
+			I.append_array([k, k + 1, k + m, k + 1, k + m + 1, k + m])
+	var st := SurfaceTool.new(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
+	st.create_from_arrays(arr); st.generate_normals(); st.set_material(terrain_mat())
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	# distant woods
+	var xs: Array[Transform3D] = []; var rng := RandomNumberGenerator.new(); rng.seed = 9
+	for i in 900:
+		var ang := rng.randf() * TAU; var r := rng.randf_range(82, 250); var x := cos(ang) * r; var z := sin(ang) * r
+		if maxf(absf(x), absf(z)) < 74: continue
+		var fi := 0; while fi < m - 2 and a[2 + fi] < x: fi += 1
+		var fj := 0; while fj < m - 2 and a[2 + fj] < z: fj += 1
+		var u := (x - a[1 + fi]) / (a[2 + fi] - a[1 + fi]); var v := (z - a[1 + fj]) / (a[2 + fj] - a[1 + fj])
+		var y := lerpf(lerpf(V[fj * m + fi].y, V[fj * m + fi + 1].y, u), lerpf(V[(fj + 1) * m + fi].y, V[(fj + 1) * m + fi + 1].y, u), v)
+		xs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(1.0, 1.7)), Vector3(x, y - 0.6, z)))
+	_multi("tree_a", xs, false)
+
+func _water() -> void:
+	var pm := PlaneMesh.new(); pm.size = Vector2(46, 50); pm.subdivide_width = 40; pm.subdivide_depth = 40
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/water.gdshader"); m.set_shader_parameter("noise_tex", noise); pm.material = m
+	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.position = Vector3(42, d.water, 10); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+
+## Mesh of a prop with game materials.
+func prop(id: String) -> Mesh:
+	if _mesh_cache.has(id): return _mesh_cache[id]
+	var s: Node = load("res://assets/props/%s.glb" % id).instantiate()
+	var mesh: ArrayMesh = (s.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.duplicate(); s.free()
+	for i in mesh.get_surface_count():
+		var nm: String = mesh.surface_get_material(i).resource_name; var m := ShaderMaterial.new()
+		if "leaves" in nm:
+			m.shader = load("res://shaders/leaves.gdshader"); m.set_shader_parameter("tex", tex("leaves"))
+			m.set_shader_parameter("tint", {"tree_a": Color(1.0, 1.0, 0.95), "tree_b": Color(0.82, 0.98, 0.72), "tree_c": Color(0.80, 0.92, 0.78), "bush": Color(0.92, 1.0, 0.8)}.get(id, Color.WHITE))
+		elif "crystal" in nm:
+			m.shader = load("res://shaders/crystal.gdshader"); m.set_shader_parameter("color", Color.WHITE)
+		else:
+			m.shader = load("res://shaders/prop.gdshader")
+			var wood := id.begins_with("tree") or id in ["bush", "cage", "vine_wall"]
+			m.set_shader_parameter("tex", tex("bark" if wood else ("detail" if id == "mushroom" else "rock"))); m.set_shader_parameter("gain", 1.55 if wood else (2.0 if id == "mushroom" else 2.1))
+			m.set_shader_parameter("scale", 0.55 if wood else 0.33); m.set_shader_parameter("stretch", Vector2(1.0, 0.45) if wood else Vector2.ONE)
+		mesh.surface_set_material(i, m)
+	_mesh_cache[id] = mesh
+	return mesh
+
+func _multi(id: String, xs: Array[Transform3D], shadow := true, vis := 0.0) -> void:
+	if xs.is_empty(): return
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = prop(id); mm.instance_count = xs.size()
+	for i in xs.size(): mm.set_instance_transform(i, xs[i])
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if vis > 0: mi.visibility_range_end = vis
+	add_child(mi)
+
+func _plants() -> void:
+	# group by 48 m cells so off-screen groups are culled
+	var g := {}
+	for key in ["trees", "rim", "rocks", "cliffs", "bushes", "deco"]:
+		for q in d[key]:
+			var t := Transform3D(Basis(Vector3.UP, q[4]).scaled(Vector3.ONE * q[5]), Vector3(q[1], q[3], q[2]))
+			var k := [q[0], floori(q[1] / 48.0), floori(q[2] / 48.0), key != "rim"]
+			if not g.has(k): g[k] = [] as Array[Transform3D]
+			g[k].append(t)
+			if key == "trees":
+				var c := CylinderShape3D.new(); c.height = 6; c.radius = {"tree_a": 0.5, "tree_b": 0.45, "tree_c": 1.0}[q[0]] * q[5]; _body(c, Transform3D(Basis.IDENTITY, t.origin + Vector3.UP * 3), SOLID)
+			elif key == "rocks":
+				var h := prop(q[0]).create_convex_shape(true, true); _body(h, Transform3D(Basis.IDENTITY, t.origin), SOLID).get_child(0).transform.basis = t.basis
+			elif key == "cliffs":
+				var h2 := prop(q[0]).create_convex_shape(true, true); _body(h2, Transform3D(Basis.IDENTITY, t.origin), SOLID).get_child(0).transform.basis = t.basis
+	for k in g: _multi(k[0], g[k], k[3])
+
+func _grass() -> void:
+	grass_mat = ShaderMaterial.new(); grass_mat.shader = load("res://shaders/grass.gdshader"); grass_mat.set_shader_parameter("noise_tex", noise)
+	var tuft := _tuft(); var fl: Array[Mesh] = [_flower(Color(1.0, 0.82, 0.25)), _flower(Color(0.95, 0.95, 1.0)), _flower(Color(0.80, 0.42, 0.95))]
+	var rng := RandomNumberGenerator.new(); rng.seed = 21; var cell := 12.0
+	for cz in range(-6, 6):
+		for cx in range(-6, 6):
+			var xs: Array[Transform3D] = []; var cu: Array[Color] = []; var fx: Array = [[], [], []]
+			for i in 900:
+				var x := (cx + rng.randf()) * cell; var z := (cz + rng.randf()) * cell; var y := height(x, z)
+				if y < 0.25 or maxf(absf(x), absf(z)) > 66: continue
+				var pa := pnt(x, z, 0); var slope := absf(height(x + 0.4, z) - y) + absf(height(x, z + 0.4) - y)
+				if pa > 0.42 or pnt(x, z, 1) > 0.4 or slope > 0.55: continue
+				var img := noise.get_width()
+				var patch := sin(x * 0.31 + sin(z * 0.23) * 2.0) * cos(z * 0.27 + sin(x * 0.19) * 2.0)  # tall patches and short lawn
+				var edge := clampf(pa * 3.0, 0, 1)  # taller fringe along the path
+				if patch < -0.15 and edge < 0.1 and rng.randf() < 0.62: continue
+				var s := rng.randf_range(0.7, 1.15) * (0.72 + 0.55 * smoothstep(-0.2, 0.7, patch) + 0.35 * edge)
+				xs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(x, y - 0.03, z)))
+				cu.append(Color(rng.randf(), 0.45 + 0.55 * pnt(x, z, 3), 0, 0))
+				if rng.randf() < 0.035 + 0.05 * float(patch > 0.4): fx[absi(floori(x / 9.0) + floori(z / 7.0)) % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)), Vector3(x, y, z)))
+			_field(tuft, xs, cu, 62.0)
+			for k in 3:
+				var fc: Array[Color] = []; var ft: Array[Transform3D] = []; ft.assign(fx[k])
+				for q in ft: fc.append(Color(0.5, 1, 0, 0))
+				_field(fl[k], ft, fc, 48.0)
+
+func _field(mesh: Mesh, xs: Array[Transform3D], cu: Array[Color], vis: float) -> void:
+	if xs.is_empty(): return
+	var c := Vector3.ZERO
+	for t in xs: c += t.origin
+	c /= xs.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh; mm.instance_count = xs.size()
+	for i in xs.size(): mm.set_instance_transform(i, xs[i].translated(-c)); mm.set_instance_custom_data(i, cu[i])
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c; mi.material_override = grass_mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = vis; mi.visibility_range_end_margin = 6; add_child(mi)
+
+func _tuft() -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var rng := RandomNumberGenerator.new(); rng.seed = 2
+	for b in 9:
+		var a := rng.randf() * TAU; var o := Vector3(rng.randf_range(-0.17, 0.17), 0, rng.randf_range(-0.17, 0.17)); var h := rng.randf_range(0.26, 0.5); var lean := rng.randf_range(0.08, 0.26); var w := rng.randf_range(0.018, 0.030)
+		var side := Vector3(cos(a), 0, sin(a)); var dir := Vector3(-sin(a), 0, cos(a)); var p: Array[Vector3] = []; var u: Array[float] = []
+		for s in 3:
+			var t := s / 3.0; var c := o + dir * lean * t * t + Vector3.UP * h * t; p.append(c - side * w * (1 - t * 0.6)); p.append(c + side * w * (1 - t * 0.6)); u.append(t); u.append(t)
+		p.append(o + dir * lean + Vector3.UP * h); u.append(1.0)
+		for f in [[0, 1, 2], [1, 3, 2], [2, 3, 4], [3, 5, 4], [4, 5, 6]]:
+			for k in f: st.set_color(Color(0, 0, 0, 0)); st.set_uv(Vector2(0, u[k])); st.set_normal(Vector3.UP); st.add_vertex(p[k])
+	return st.commit()
+
+func _flower(c: Color) -> Mesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add := func(p: Vector3, col: Color, t: float) -> void: st.set_color(col); st.set_uv(Vector2(0, t)); st.set_normal(Vector3.UP); st.add_vertex(p)
+	for f in 3:
+		var o := Vector3(cos(f * 2.1) * 0.14, 0, sin(f * 2.1) * 0.14) * float(f > 0); var h := 0.42 - f * 0.08; var g := Color(0.10, 0.22, 0.04, 1)
+		for q in [Vector3(-0.012, 0, 0), Vector3(0.012, 0, 0), Vector3(0, h, 0)]: add.call(o + q, g, q.y)
+		for i in 6:
+			var a := i * TAU / 6; var b := a + 0.62; var top := o + Vector3(0, h, 0); var r := 0.085; var lin := c.srgb_to_linear()
+			for q in [[top, 0.6], [top + Vector3(cos(a) * r, 0.03, sin(a) * r), 1.0], [top + Vector3(cos(b) * r, 0.03, sin(b) * r), 1.0]]: add.call(q[0], Color(lin.r * q[1], lin.g * q[1], lin.b * q[1], 1), h)
+	return st.commit()
+
+func _piece(id: String, pos: Vector3, yaw := 0.0, scale_ := 1.0) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); m.mesh = prop(id); m.position = pos; m.rotation.y = yaw; m.scale = Vector3.ONE * scale_; add_child(m); return m
+
+func _puzzles() -> void:
+	# cracked wall
+	cracked = StaticBody3D.new(); cracked.collision_layer = SOLID; cracked.position = v3(d.cracked) + Vector3(0, -0.4, 0); add_child(cracked)
+	var cm := MeshInstance3D.new(); cm.mesh = prop("cracked_wall"); cm.scale = Vector3(1.12, 1.1, 1.0); cracked.add_child(cm); cracked.set_meta("kind", "cracked")
+	_shape(cracked, Vector3(7.6, 7, 1.3), Vector3(0, 3, 0))
+	# ice wall
+	ice = StaticBody3D.new(); ice.collision_layer = SOLID; ice.position = v3(d.ice) - Vector3(0, 0.1, 0); add_child(ice); ice.set_meta("kind", "ice")
+	var im := MeshInstance3D.new(); im.mesh = prop("ice_wall"); im.scale = Vector3(1.15, 1.15, 1.22); ice.add_child(im); ice_mat = im.mesh.surface_get_material(0); ice_mat.set_shader_parameter("glow", 0.32)
+	_shape(ice, Vector3(1.6, 14, 8.6), Vector3(0, 5, 0))
+	# drowned arch
+	var a := _piece("arch", v3(d.arch)); var tm := StaticBody3D.new(); tm.collision_layer = SOLID; var cs := CollisionShape3D.new(); cs.shape = a.mesh.create_trimesh_shape(); tm.add_child(cs); a.add_child(tm)
+	_piece("vine_wall", Vector3(d.vine[0], d.vine[1], d.vine[2] + 0.12))
+	for c in d.columns: _piece("column", v3(c), c[0], 1.0); var cy := CylinderShape3D.new(); cy.radius = 0.55; cy.height = 4.4; _body(cy, Transform3D(Basis.IDENTITY, v3(c) + Vector3.UP * 2.2), SOLID)
+	var pd := _piece("pedestal", v3(d.cages.tidefin)); var ps := CylinderShape3D.new(); ps.radius = 2.5; ps.height = 1.1; _body(ps, Transform3D(Basis.IDENTITY, pd.position + Vector3.UP * 0.25), SOLID)
+	var gt := _piece("waygate", v3(d.gate)); for sx: float in [-1.95, 1.95]: var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 5, 1.2); _body(bx, Transform3D(Basis.IDENTITY, gt.position + Vector3(sx, 2, 0)), SOLID)
+	var veil := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(3.9, 4.0); q.material = Fx.mat(true); q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; q.material.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material.albedo_color = Color(0.4, 0.9, 1.0, 0.55); veil.mesh = q; veil.position = gt.position + Vector3(0, 1.8, 0); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(veil)
+	# caged creatures
+	for id: String in d.cages:
+		var p := v3(d.cages[id]) + Vector3(0, 0.75 if id == "tidefin" else 0.0, 0)
+		var body := StaticBody3D.new(); body.collision_layer = SOLID; body.position = p; body.set_meta("kind", "cage"); body.set_meta("form", id); body.set_meta("hp", 3); add_child(body)
+		var mi := MeshInstance3D.new(); mi.mesh = prop("cage"); mi.scale = Vector3.ONE * (1.0 if id == "stonehorn" else 0.78); body.add_child(mi)
+		var cy := CylinderShape3D.new(); cy.radius = 2.1 * mi.scale.x; cy.height = 3.4; var c2 := CollisionShape3D.new(); c2.shape = cy; c2.position.y = 1.6; body.add_child(c2)
+		var m := CharModel.make(id); m.scale = Vector3.ONE * (0.8 if id == "stonehorn" else 0.95); m.rotation.y = {"stonehorn": PI, "emberclaw": PI, "tidefin": -PI / 2}[id]; body.add_child(m); cages[id] = body
+	# motes
+	for q2 in d.motes: motes.append(_mote(v3(q2)))
+	heartstone = Node3D.new(); heartstone.position = v3(d.heartstone); add_child(heartstone)
+	var hm := MeshInstance3D.new(); hm.mesh = prop("heartstone"); (hm.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("glow", 1.5); heartstone.add_child(hm)
+	var hl := OmniLight3D.new(); hl.light_color = Color(0.4, 1, 0.5); hl.omni_range = 9; hl.light_energy = 2.5; heartstone.add_child(hl)
+	var hp := Fx.particles({"n": 26, "once": false, "life": 2.2, "c": Color(0.6, 1.8, 0.7), "c2": Color(0.3, 1.0, 0.4), "v": 0.7, "g": Vector3(0, 0.5, 0), "size": 0.13, "r": 0.7}); heartstone.add_child(hp)
+
+func _shape(b: Node, size: Vector3, off: Vector3) -> void:
+	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = size; cs.shape = bx; cs.position = off; b.add_child(cs)
+
+func _mote(p: Vector3) -> Node3D:
+	var r := Node3D.new(); r.position = p; add_child(r)
+	var s := MeshInstance3D.new(); var sp := SphereMesh.new(); sp.radius = 0.12; sp.height = 0.24; sp.radial_segments = 12; sp.rings = 6
+	var m := StandardMaterial3D.new(); m.albedo_color = Color(1, 0.8, 0.3); m.emission_enabled = true; m.emission = Color(1, 0.72, 0.2); m.emission_energy_multiplier = 2.6; sp.material = m; s.mesh = sp; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(s)
+	var h := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.95, 0.95); q.material = Fx.mat(true); (q.material as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; q.material.albedo_color = Color(1, 0.75, 0.3, 0.55); h.mesh = q; h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(h)
+	return r
+
+func _blockers() -> void:
+	var B := func(x0: float, x1: float, z0: float, z1: float, y0: float) -> void:
+		var bx := BoxShape3D.new(); bx.size = Vector3(x1 - x0, 60 - y0, z1 - z0); _body(bx, Transform3D(Basis.IDENTITY, Vector3((x0 + x1) / 2, (60 + y0) / 2, (z0 + z1) / 2)), BLOCK)
+	for s: float in [-1.0, 1.0]:
+		B.call(64.5 * s - 2, 64.5 * s + 2, -70.0, 70.0, 1.0); B.call(-70.0, 70.0, 64.5 * s - 2, 64.5 * s + 2, 1.0)
+	B.call(-32.0, -29.4, -34.0, 62.0, 8.5); B.call(-62.0, -29.0, -34.5, -31.0, 11.0)
+	B.call(44.0, 46.0, -18.0, 38.0, 7.5); B.call(44.0, 62.0, -16.5, -14.5, 8.0); B.call(44.0, 62.0, 33.5, 35.5, 8.0)
+	for i in 28:
+		var a := i * TAU / 28; var p := Vector3(-34 + sin(a) * 8.8, 0, -50.5 + cos(a) * 8.8)
+		B.call(p.x - 1.1, p.x + 1.1, p.z - 1.1, p.z + 1.1, 12.0)
+
+func _air() -> void:
+	var p := Fx.particles({"n": 130, "once": false, "life": 9.0, "c": Color(1.3, 1.25, 0.7, 0.7), "c2": Color(1.0, 0.95, 0.5, 0.6), "v": 0.35, "g": Vector3(0.04, 0.03, 0.02), "damp": 0.0, "size": 0.05, "box": Vector3(16, 4, 16), "end": 0.6})
+	p.name = "Pollen"; p.preprocess = 6; add_child(p)
+
+func _process(dt: float) -> void:
+	_t += dt
+	for i in motes.size():
+		if is_instance_valid(motes[i]): motes[i].get_child(0).position.y = sin(_t * 2.2 + i) * 0.09; motes[i].get_child(1).position.y = motes[i].get_child(0).position.y
+	if is_instance_valid(heartstone): heartstone.get_child(0).rotation.y = _t * 0.9; heartstone.get_child(0).position.y = sin(_t * 1.6) * 0.12
+
+func break_wall() -> void:
+	if not is_instance_valid(cracked): return
+	var p := cracked.position; cracked.queue_free(); cracked = null
+	Fx.dust(self, p + Vector3.UP * 2, 40, 2.6); Fx.burst(self, p + Vector3.UP * 2, {"n": 40, "c": Color(1.4, 1.1, 0.7), "v": 9.0, "size": 0.2, "life": 0.6})
+	for i in 26:
+		var m := MeshInstance3D.new(); m.mesh = prop("chunk"); var s := randf_range(0.5, 1.5); m.scale = Vector3.ONE * s; add_child(m); m.position = p + Vector3(randf_range(-3, 3), randf_range(0.5, 5.5), randf_range(-0.5, 0.5))
+		var q := m.position + Vector3(randf_range(-3, 3), 0, randf_range(-6, 3)); q.y = height(q.x, q.z) + 0.05; var top := maxf(m.position.y, q.y) + randf_range(0.5, 2.0); var t := randf_range(0.55, 0.9)
+		var tw := m.create_tween(); tw.tween_method(func(k: float) -> void: m.position = Vector3(lerpf(p.x + (m.get_meta("o") as Vector3).x, q.x, k), lerpf(lerpf((m.get_meta("o") as Vector3).y, top, k), lerpf(top, q.y, k), k), lerpf(p.z + (m.get_meta("o") as Vector3).z, q.z, k)); m.rotation = Vector3(k * 5, k * 3, k * 4), 0.0, 1.0, t)
+		m.set_meta("o", Vector3(m.position.x - p.x, m.position.y, m.position.z - p.z)); tw.tween_interval(3.0); tw.tween_property(m, "scale", Vector3.ONE * 0.01, 0.5); tw.tween_callback(m.queue_free)
+
+## Returns true when the wall has just melted.
+func melt_ice(dt: float) -> bool:
+	if not is_instance_valid(ice): return false
+	ice_hp -= dt / 1.5; ice_mat.set_shader_parameter("melt", clampf(1 - ice_hp, 0, 1) ** 1.6)
+	if ice_hp > 0: return false
+	Fx.burst(self, ice.position + Vector3.UP, {"n": 50, "c": Color(0.9, 0.97, 1, 0.7), "add": false, "tex": "smoke", "v": 3.0, "size": 2.2, "life": 1.4, "g": Vector3(0, 1.5, 0), "end": 1.5, "r": 2.0}); ice.queue_free(); ice = null; return true
+
+func open_cage(id: String) -> void:
+	if not cages.has(id): return
+	var b: Node3D = cages[id]; cages.erase(id); Fx.sparkle(self, b.position + Vector3.UP * 1.2, Color(1, 0.55, 0.85), 60); Fx.dust(self, b.position, 14, 1.4); Fx.ring(self, b.position + Vector3.UP * 0.3, Color(1, 0.7, 0.4, 0.8), 4.0); b.queue_free()

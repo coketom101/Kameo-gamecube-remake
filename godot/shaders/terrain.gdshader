@@ -1,0 +1,38 @@
+shader_type spatial;
+// Splat terrain: COLOR = path, rock, sand, occlusion. Rock is projected from three sides so cliffs do not stretch.
+uniform sampler2D grass_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D path_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform vec3 grass_tint : source_color = vec3(1.0);
+uniform vec3 rock_tint : source_color = vec3(1.0);
+uniform vec3 path_tint : source_color = vec3(1.0);
+uniform float far_blend = 0.0;
+varying vec3 wp;
+varying vec3 wn;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+vec3 two(sampler2D t, vec2 uv) { return mix(texture(t, uv).rgb, texture(t, uv * 0.31 + 0.37).rgb, 0.45); }
+void fragment() {
+	float n1 = texture(noise_tex, wp.xz * 0.021).r;
+	float n2 = texture(noise_tex, wp.xz * 0.11).r;
+	vec3 g = two(grass_tex, wp.xz * 0.24) * grass_tint;
+	g *= mix(vec3(0.72, 0.84, 0.62), vec3(1.28, 1.16, 0.86), smoothstep(0.25, 0.75, n1));
+	vec3 w = pow(abs(normalize(wn)), vec3(4.0)); w /= w.x + w.y + w.z;
+	vec3 r = two(rock_tex, wp.zy * vec2(0.17, 0.15)) * w.x + two(rock_tex, wp.xz * 0.17) * w.y + two(rock_tex, wp.xy * vec2(0.17, 0.15)) * w.z;
+	r *= rock_tint * mix(0.78, 1.18, texture(noise_tex, vec2(wp.x + wp.z, wp.y * 2.2) * 0.035).r);
+	r = mix(r, r * vec3(0.72, 0.92, 0.46) * 1.15, smoothstep(0.45, 0.8, wn.y + n2 * 0.35) * 0.85);
+	vec3 p = two(path_tex, wp.xz * 0.27) * path_tint * mix(0.85, 1.12, n1);
+	vec3 s = two(sand_tex, wp.xz * 0.2);
+	float kp = smoothstep(0.32, 0.62, COLOR.r + (n2 - 0.5) * 0.55);
+	float kr = smoothstep(0.35, 0.65, COLOR.g + (n2 - 0.5) * 0.35);
+	vec3 c = mix(g, s, smoothstep(0.3, 0.75, COLOR.b + (n2 - 0.5) * 0.3));
+	c = mix(c, p, kp);
+	c = mix(c, r, kr);
+	if (wp.y < 0.12) c *= mix(vec3(1.0), vec3(0.62, 0.72, 0.70), smoothstep(0.12, -0.25, wp.y));
+	float ao = COLOR.a;
+	ALBEDO = c * mix(vec3(0.50, 0.60, 0.66), vec3(1.0), ao);
+	ROUGHNESS = mix(0.95, 0.8, kr);
+	SPECULAR = 0.2;
+	AO = ao; AO_LIGHT_AFFECT = 0.25;
+}

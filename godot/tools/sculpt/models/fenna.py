@@ -1,0 +1,370 @@
+"""Fenna, the heroine (original design), re-sculpted for the Godot version.
+A young forest fairy: copper windswept bob with a leaf sprig, sky-blue leaf-cut tunic with gold trim,
+tall brown boots, fingerless gloves, a lantern charm on her belt and two pairs of dragonfly wings.
+Game space: metres, +Y up, front facing -Z."""
+import math
+
+from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
+
+SKIN = (0.98, 0.78, 0.64)
+CHEEK = (0.97, 0.62, 0.52)
+TUNIC = (0.20, 0.50, 0.84)
+TUNIC_D = (0.13, 0.34, 0.66)
+TRIM = (0.92, 0.66, 0.22)
+HAIR = (0.80, 0.30, 0.10)
+HAIR_L = (0.93, 0.46, 0.16)
+HAIR_D = (0.62, 0.20, 0.08)
+BOOT = (0.42, 0.24, 0.13)
+BOOT_L = (0.62, 0.40, 0.22)
+LEAF = (0.36, 0.72, 0.22)
+LASH = (0.16, 0.07, 0.05)
+IRIS = (0.10, 0.46, 0.42)
+WING = (0.70, 0.93, 0.95)
+VEIN = (0.30, 0.66, 0.74)
+
+
+def tube(m, color, pts, radii, colors=None):
+    for i in range(len(pts) - 1):
+        c = colors[i] if colors else color
+        m.seg(c, pts[i], pts[i + 1], radii[i], radii[i + 1])
+        m.sphere(c, radii[i + 1], T(*pts[i + 1]))
+
+
+def lock(m, color, a, b, c, r, n=6, flat=0.6):
+    """One lock of hair: a bezier from a via b to c, thick at the root and tapering to a point."""
+    pts = []
+    for i in range(n + 1):
+        t = i / n
+        pts.append(tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * b[k] + t * t * c[k] for k in range(3)))
+    for i, p in enumerate(pts):
+        t = i / n
+        rad = r * (1 - t) ** 0.7 * (0.75 + 0.6 * math.sin(math.pi * min(1, t + 0.25))) + 0.006
+        m.sphere(color, rad, T(*p))
+        if i:
+            m.seg(color, pts[i - 1], p, last, rad)
+        last = rad
+
+
+def build():
+    m = Model("fenna")
+    m.TRIS = 17000
+    m.PAINT = 0.0028
+    m.SKIN = 0.022
+    m.force_clay = True
+    m.bone("hips", (0, 0.82, 0))
+    m.bone("spine", (0, 0.92, 0), "hips")
+    m.bone("chest", (0, 1.06, 0.005), "spine")
+    m.bone("head", (0, 1.275, 0.005), "chest")
+    m.bone("hair", (0, 1.44, 0.10), "head")
+    for s, x in (("l", -1), ("r", 1)):
+        m.bone("arm_" + s, (x * 0.135, 1.205, 0.01), "chest")
+        m.bone("fore_" + s, (x * 0.205, 0.99, 0.015), "arm_" + s)
+        m.bone("hand_" + s, (x * 0.25, 0.80, 0.0), "fore_" + s)
+        m.bone("leg_" + s, (x * 0.072, 0.80, 0), "hips")
+        m.bone("shin_" + s, (x * 0.082, 0.45, -0.005), "leg_" + s)
+        m.bone("foot_" + s, (x * 0.088, 0.09, 0.015), "shin_" + s)
+        m.bone("wing_" + s, (x * 0.03, 1.15, 0.09), "chest")
+        m.bone("wing2_" + s, (x * 0.03, 1.10, 0.09), "chest")
+    m.bone("skirt_f", (0, 0.86, -0.06), "hips")
+    m.bone("skirt_b", (0, 0.86, 0.06), "hips")
+
+    def at(bone):  # author in absolute coordinates
+        m.part(bone)
+        m.offset = m.offset * 0
+
+    # ---- torso ----
+    at("hips")
+    m.blend = 0.05
+    m.sphere(TUNIC, 0.1, T(0, 0.84, 0.005) @ S(1.12, 0.8, 0.88))
+    at("spine")
+    m.sphere(TUNIC, 0.1, T(0, 0.95, 0) @ S(0.86, 0.95, 0.70))
+    at("chest")
+    m.sphere(TUNIC, 0.1, T(0, 1.10, 0.0) @ S(1.08, 1.15, 0.82))
+    m.sphere(TUNIC, 0.055, T(-0.04, 1.105, -0.034))
+    m.sphere(TUNIC, 0.055, T(0.04, 1.105, -0.034))
+    m.sphere(TUNIC, 0.05, T(-0.10, 1.19, 0.01) @ S(1.1, 0.8, 0.95))
+    m.sphere(TUNIC, 0.05, T(0.10, 1.19, 0.01) @ S(1.1, 0.8, 0.95))
+    m.blend = 0.015
+    m.cyl(SKIN, 0.040, 0.036, 0.12, T(0, 1.205, 0.012))
+    # leaf collar
+    m.blend = 0.008
+    for i in range(8):
+        a = i * math.pi / 4 + math.pi / 8
+        m.sphere(TRIM, 0.04, T(math.sin(a) * 0.062, 1.222, 0.012 - math.cos(a) * 0.056) @ RY(-a) @ RX(-0.9) @ S(0.72, 1.0, 0.2))
+    # belt, buckle, sash
+    at("spine")
+    m.cyl(BOOT, 0.093, 0.099, 0.035, T(0, 0.885, 0.002) @ S(1.08, 1, 0.86))
+    m.sphere(TRIM, 0.028, T(0, 0.902, -0.088) @ S(1, 1, 0.45))
+    m.sphere(LEAF, 0.013, T(0, 0.902, -0.101))
+    # gold tunic edging down the front
+    at("chest")
+    for i in range(7):
+        m.sphere(TRIM, 0.011, T(0, 0.94 + i * 0.04, -0.070 - 0.017 * math.sin(i / 6 * math.pi)) @ S(0.7, 2.0, 0.7))
+    # ---- leaf-cut skirt ----
+    m.blend = 0.018
+    for i in range(10):
+        a = (i + 0.5) * math.pi / 5
+        at("skirt_f" if math.cos(a) > 0 else "skirt_b")
+        sx, sz = math.sin(a), -math.cos(a)
+        c = TUNIC if i % 2 else TUNIC_D
+        r0, r1 = 0.088, 0.155 + (0.0 if i % 2 else 0.012)
+        y1 = 0.68 if i % 2 else 0.655
+        for j in range(7):
+            t = j / 6
+            r = r0 + (r1 - r0) * t ** 0.8
+            y = 0.88 + (y1 - 0.88) * t
+            w = 0.040 + 0.028 * math.sin(math.pi * min(t * 0.95 + 0.12, 1))
+            if j == 6:
+                w = 0.018
+            m.sphere(TRIM if j == 6 else c, w, T(sx * r, y, sz * r * 0.92) @ RY(-a) @ S(1, 0.9, 0.26))
+
+    # ---- head ----
+    at("head")
+    m.blend = 0.05
+    m.sphere(SKIN, 0.128, T(0, 1.44, 0.0) @ S(1.0, 1.02, 1.0))
+    m.sphere(SKIN, 0.075, T(0, 1.365, -0.052) @ S(1.02, 0.86, 0.9))
+    m.sphere(SKIN, 0.03, T(0, 1.325, -0.085) @ S(1.1, 0.8, 0.9))
+    m.blend = 0.03
+    for sx in (-1, 1):
+        m.sphere(CHEEK, 0.036, T(sx * 0.066, 1.375, -0.083) @ S(1, 0.85, 0.75))
+    m.blend = 0.012
+    m.sphere(SKIN, 0.012, T(0, 1.393, -0.131) @ S(0.85, 0.8, 1.1))
+    m.blend = 0.006
+    m.sphere((0.80, 0.36, 0.34), 0.017, T(0, 1.349, -0.1165) @ S(1.25, 0.24, 0.42))
+    for sx in (-1, 1):  # pointed ears
+        m.blend = 0.015
+        m.seg(SKIN, (sx * 0.115, 1.41, 0.01), (sx * 0.225, 1.475, 0.055), 0.03, 0.005)
+        # brows
+        m.blend = 0.004
+        m.sphere(HAIR_D, 0.03, T(sx * 0.054, 1.488, -0.117) @ RZ(sx * 0.18) @ S(1, 0.17, 0.3))
+    # eyes: crisp meshes set into the face
+    m.force_clay = False
+    for sx in (-1, 1):
+        x = sx * 0.050
+        yaw = RY(-sx * 0.34)
+        base = T(x, 1.427, -0.1045) @ yaw
+        m.sphere((0.97, 0.97, 0.98), 0.034, base @ S(0.92, 1.12, 0.62))
+        m.sphere(IRIS, 0.0245, base @ T(-sx * 0.004, -0.001, -0.0105) @ S(0.92, 1.14, 0.55))
+        m.sphere((0.02, 0.03, 0.05), 0.0135, base @ T(-sx * 0.004, 0.0, -0.0185) @ S(0.95, 1.2, 0.5))
+        m.sphere((1, 1, 1), 0.0068, base @ T(sx * 0.004 + 0.004, 0.0125, -0.0235))
+        m.sphere((1, 1, 1), 0.0032, base @ T(-sx * 0.011, -0.012, -0.022))
+        for i in range(7):  # upper lash line
+            a = -1.1 + i * 2.2 / 6
+            m.sphere(LASH, 0.0075 + 0.002 * (sx * a > 0.4), base @ T(math.sin(a) * 0.0325, 0.006 + math.cos(a) * 0.0345, -0.010 - math.cos(a) * 0.006) @ RZ(-a) @ S(1.5, 0.55, 1))
+    m.force_clay = True
+
+    # ---- hair ----
+    m.blend = 0.03
+    m.sphere(HAIR, 0.142, T(0, 1.462, 0.022) @ S(1.0, 0.98, 1.0))
+    m.blend = 0.008
+    fr = [(-0.012, 1.602, -0.02)]
+    root = (0.03, 1.60, -0.02)
+    lock(m, HAIR_L, root, (-0.05, 1.60, -0.15), (-0.125, 1.455, -0.105), 0.034)
+    lock(m, HAIR, root, (0.00, 1.60, -0.17), (-0.055, 1.487, -0.142), 0.030)
+    lock(m, HAIR_L, root, (0.09, 1.60, -0.14), (0.125, 1.45, -0.10), 0.034)
+    lock(m, HAIR, root, (0.05, 1.605, -0.165), (0.048, 1.497, -0.143), 0.026)
+    for sx in (-1, 1):
+        lock(m, HAIR, (sx * 0.08, 1.55, -0.04), (sx * 0.17, 1.50, -0.06), (sx * 0.128, 1.33, -0.075), 0.032)
+        lock(m, HAIR_D, (sx * 0.10, 1.54, 0.03), (sx * 0.19, 1.45, 0.05), (sx * 0.165, 1.30, 0.045), 0.036)
+    at("hair")
+    for i, (x, col, dy) in enumerate(((-0.13, HAIR, 0.0), (-0.08, HAIR_L, -0.02), (-0.03, HAIR, -0.045), (0.03, HAIR_L, -0.04), (0.08, HAIR, -0.015), (0.13, HAIR_D, 0.0))):
+        lock(m, col, (x * 0.6, 1.57, 0.06), (x * 1.25, 1.50, 0.22), (x * 1.35, 1.275 + dy, 0.165 + 0.03 * (i % 2)), 0.044, n=7)
+    for i, (x, col) in enumerate(((-0.10, HAIR_D), (-0.04, HAIR), (0.04, HAIR_D), (0.10, HAIR))):
+        lock(m, col, (x * 0.7, 1.50, 0.09), (x * 1.2, 1.40, 0.19), (x * 1.6, 1.245, 0.10), 0.040)
+    # leaf sprig
+    at("head")
+    tube(m, LEAF, [(0.03, 1.60, 0.0), (0.045, 1.655, 0.01), (0.075, 1.69, 0.02)], [0.008, 0.006, 0.005])
+    m.blend = 0.004
+    m.sphere(LEAF, 0.05, T(0.125, 1.715, 0.02) @ RZ(0.45) @ S(1.15, 0.16, 0.5))
+    m.sphere((0.50, 0.82, 0.26), 0.04, T(0.045, 1.73, 0.02) @ RZ(1.75) @ S(1.15, 0.18, 0.5))
+
+    # ---- arms ----
+    for s, sx in (("l", -1), ("r", 1)):
+        A, B, H = (sx * 0.135, 1.205, 0.01), (sx * 0.205, 0.99, 0.015), (sx * 0.25, 0.80, 0.0)
+        at("arm_" + s)
+        m.blend = 0.02
+        m.sphere(TUNIC, 0.047, T(sx * 0.143, 1.19, 0.01))
+        m.seg(TUNIC, A, (sx * 0.165, 1.115, 0.012), 0.043, 0.047)
+        m.blend = 0.006
+        m.sphere(TRIM, 0.047, T(sx * 0.167, 1.11, 0.012) @ RZ(sx * 0.32) @ S(1.02, 0.2, 1.02))
+        m.blend = 0.015
+        m.seg(SKIN, (sx * 0.16, 1.13, 0.012), B, 0.032, 0.026)
+        m.sphere(SKIN, 0.027, T(*B))
+        at("fore_" + s)
+        m.seg(SKIN, B, (sx * 0.225, 0.905, 0.009), 0.026, 0.028)
+        m.blend = 0.006
+        m.seg(BOOT, (sx * 0.224, 0.91, 0.009), H, 0.033, 0.025)  # glove cuff
+        m.sphere(BOOT_L, 0.036, T(sx * 0.224, 0.91, 0.009) @ RZ(sx * 0.23) @ S(1, 0.25, 1))
+        at("hand_" + s)
+        m.blend = 0.012
+        m.sphere(BOOT, 0.03, T(sx * 0.257, 0.765, -0.004) @ S(0.62, 1.15, 0.95))
+        m.blend = 0.006
+        for f in range(4):
+            z = -0.024 + f * 0.0135
+            tube(m, SKIN, [(sx * 0.258, 0.742, z), (sx * 0.262, 0.712, z - 0.003), (sx * 0.254, 0.690 + 0.005 * abs(f - 1.3), z - 0.006)], [0.0095, 0.0088, 0.0075])
+        tube(m, SKIN, [(sx * 0.248, 0.775, -0.026), (sx * 0.243, 0.752, -0.042), (sx * 0.241, 0.732, -0.047)], [0.0105, 0.0095, 0.008])
+
+        # ---- legs ----
+        at("leg_" + s)
+        m.blend = 0.03
+        L, K, F = (sx * 0.062, 0.80, 0.0), (sx * 0.082, 0.45, -0.008), (sx * 0.088, 0.09, 0.015)
+        m.seg(SKIN, L, K, 0.066, 0.040)
+        m.sphere(TUNIC_D, 0.074, T(sx * 0.055, 0.80, 0.0))
+        m.sphere(SKIN, 0.041, T(*K))
+        at("shin_" + s)
+        m.blend = 0.015
+        m.seg(SKIN, K, (sx * 0.084, 0.35, 0.0), 0.038, 0.042)
+        m.blend = 0.01
+        m.seg(BOOT, (sx * 0.084, 0.385, 0.004), F, 0.052, 0.036)
+        m.sphere(BOOT, 0.050, T(sx * 0.085, 0.29, 0.016) @ S(0.95, 1.6, 0.95))
+        m.blend = 0.006
+        m.sphere(BOOT_L, 0.062, T(sx * 0.084, 0.385, 0.002) @ S(1, 0.36, 1))
+        m.sphere(TRIM, 0.016, T(sx * 0.084, 0.385, -0.060))
+        for q in (0.17, 0.25):
+            m.cyl(BOOT_L, 0.048 if q > 0.2 else 0.042, 0.048 if q > 0.2 else 0.042, 0.014, T(sx * 0.086, q, 0.012))
+        at("foot_" + s)
+        m.blend = 0.03
+        m.sphere(BOOT, 0.042, T(sx * 0.088, 0.075, 0.02))
+        m.sphere(BOOT, 0.045, T(sx * 0.092, 0.045, -0.055) @ S(1.0, 0.85, 1.55))
+        m.blend = 0.006
+        m.box(tuple(c * 0.55 for c in BOOT), (0.042, 0.012, 0.105), T(sx * 0.091, 0.012, -0.035))
+
+    # lantern charm on the belt
+    at("hips")
+    m.blend = 0.004
+    m.seg(BOOT, (0.095, 0.89, -0.03), (0.165, 0.80, -0.045), 0.006, 0.006)
+    m.sphere(TRIM, 0.024, T(0.170, 0.80, -0.047) @ S(1, 0.4, 1))
+    m.sphere(TRIM, 0.024, T(0.172, 0.742, -0.047) @ S(1, 0.35, 1))
+    m.force_clay = False
+    m.glows((1.0, 0.86, 0.45))
+    m.sphere((1.0, 0.86, 0.45), 0.024, T(0.171, 0.77, -0.047) @ S(1, 1.1, 1))
+
+    # ---- dragonfly wings ----
+    for s, sx in (("l", -1), ("r", 1)):
+        for bone, L, w, up, sweep in (("wing_" + s, 0.62, 0.115, 0.50, 0.30), ("wing2_" + s, 0.44, 0.095, -0.32, 0.34)):
+            m.part(bone)
+            n = 12
+            top, bot = [], []
+            for i in range(n + 1):
+                t = i / n
+                x = L * t
+                prof = w * math.sin(math.pi * min(1, 0.08 + 0.95 * t ** 1.35) * 0.97) ** 0.75 if i < n else 0.0
+                y0 = up * x + 0.10 * up * math.sin(t * math.pi)
+                top.append((sx * x, y0 + prof * 0.38, 0.03 + sweep * x))
+                bot.append((sx * x, y0 - prof * 0.95, 0.045 + sweep * x))
+            for i in range(n):
+                m.fin(WING, top[i], top[i + 1], bot[i + 1], alpha=0.34)
+                m.fin(WING, top[i], bot[i + 1], bot[i], alpha=0.34)
+                m.seg(VEIN, top[i], top[i + 1], 0.0052, 0.0045, segs=3, alpha=0.9)
+                m.seg(VEIN, bot[i], bot[i + 1], 0.0026, 0.0024, segs=3, alpha=0.8)
+                if i > 0:
+                    m.seg(VEIN, top[i], bot[min(i + 1, n)], 0.0022, 0.0016, segs=3, alpha=0.7)
+    animate(m)
+    return m
+
+
+def animate(m):
+    # X = pitch (positive swings a hanging limb backward), Y = turn, Z = roll.
+    n = 12
+
+    def wings(f, amp, base=0.0, w=0.8):
+        return {
+            "wing_l": loop(f, 24, lambda a: (0, base, sinf(a * w) * amp)), "wing_r": loop(f, 24, lambda a: (0, -base, -sinf(a * w) * amp)),
+            "wing2_l": loop(f, 24, lambda a: (0, base * 0.8, -sinf(a * w + 0.15) * amp)), "wing2_r": loop(f, 24, lambda a: (0, -base * 0.8, sinf(a * w + 0.15) * amp)),
+        }
+
+    m.action("idle", 72, {
+        "hips": loop(72, n, lambda a: (0, 5 + sinf(a) * 1.5, sinf(a) * 1.5)),
+        "spine": loop(72, n, lambda a: (sinf(a * 2) * 1.4, -3, -sinf(a) * 1.5)),
+        "chest": loop(72, n, lambda a: (1 + sinf(a * 2 + 0.1) * 1.6, -2, 0)),
+        "head": loop(72, n, lambda a: (-2 + sinf(a * 2 + 0.2) * 1.5, sinf(a) * 6, sinf(a) * 2)),
+        "hair": loop(72, n, lambda a: (sinf(a * 2 + 0.3) * 3, 0, 0)),
+        "arm_l": loop(72, n, lambda a: (4 + sinf(a * 2) * 2, 0, 2)), "arm_r": loop(72, n, lambda a: (2 - sinf(a * 2) * 2, 0, -2)),
+        "fore_l": loop(72, n, lambda a: (-22 + sinf(a * 2) * 3, 0, 0)), "fore_r": loop(72, n, lambda a: (-18 - sinf(a * 2) * 3, 0, 0)),
+        "leg_l": loop(72, n, lambda a: (-5, 0, -4 - sinf(a) * 1.5)), "leg_r": loop(72, n, lambda a: (4, 0, 3 - sinf(a) * 1.5)),
+        "shin_l": loop(72, n, lambda a: (7, 0, 0)), "shin_r": loop(72, n, lambda a: (3, 0, 0)),
+        **wings(72, 7, 12, 3),
+    }, root=loop(72, n, lambda a: (sinf(a) * 0.006, sinf(a * 2) * 0.004 - 0.004, 0)))
+
+    def gait(name, f, hip, knee, arm, elbow, lean, bob):
+        def leg(p):
+            return lambda a: (-cosf(a + p) * hip - hip * 0.12, 0, 0)
+
+        def shin(p):  # the knee folds while the leg swings forward
+            return lambda a: (6 + knee * max(0.0, -sinf(a + p)) ** 1.2, 0, 0)
+
+        def foot(p):
+            return lambda a: (sinf(a + p) * 18 - 6, 0, 0)
+        # phase: a leg at angle -hip is forward (contact), swings back during stance
+        m.action(name, f, {
+            "hips": loop(f, n, lambda a: (0, -cosf(a) * hip * 0.18, sinf(a) * 3)),
+            "spine": loop(f, n, lambda a: (-lean * 0.5, cosf(a) * hip * 0.16, 0)),
+            "chest": loop(f, n, lambda a: (-lean * 0.5, cosf(a) * hip * 0.18, -sinf(a) * 2)),
+            "head": loop(f, n, lambda a: (lean * 0.75 + sinf(a * 2) * 1.5, -cosf(a) * hip * 0.14, 0)),
+            "hair": loop(f, n, lambda a: (lean * 0.9 + sinf(a * 2 + 0.2) * 8, 0, sinf(a) * 4)),
+            "leg_l": loop(f, n, leg(0)), "leg_r": loop(f, n, leg(0.5)),
+            "shin_l": loop(f, n, shin(0)), "shin_r": loop(f, n, shin(0.5)),
+            "foot_l": loop(f, n, foot(0)), "foot_r": loop(f, n, foot(0.5)),
+            "arm_l": loop(f, n, lambda a: (cosf(a) * arm, 0, -5)), "arm_r": loop(f, n, lambda a: (-cosf(a) * arm, 0, 5)),
+            "fore_l": loop(f, n, lambda a: (-elbow + cosf(a) * 14, 0, 0)), "fore_r": loop(f, n, lambda a: (-elbow - cosf(a) * 14, 0, 0)),
+            "skirt_f": loop(f, n, lambda a: (-abs(cosf(a)) * hip * 0.45, 0, 0)), "skirt_b": loop(f, n, lambda a: (abs(cosf(a)) * hip * 0.5, 0, 0)),
+            **wings(f, 8, 24, 1),
+        }, root=loop(f, n, lambda a: (0, -abs(cosf(a)) * bob + bob * 0.3, 0)))
+
+    gait("walk", 24, 24, 42, 22, 24, 5, 0.03)
+    gait("run", 16, 44, 88, 48, 78, 16, 0.065)
+
+    def pose(name, f, d, extra=None, root=None):
+        m.action(name, f, {**{b: [(0, v), (f, v)] for b, v in d.items()}, **(extra or {})}, root=root)
+
+    pose("jump", 12, {"leg_l": (-62, 0, 0), "shin_l": (82, 0, 0), "foot_l": (25, 0, 0), "leg_r": (12, 0, 0), "shin_r": (18, 0, 0), "foot_r": (35, 0, 0),
+                      "arm_l": (-120, 0, -20), "arm_r": (-60, 0, 35), "fore_l": (-25, 0, 0), "fore_r": (-40, 0, 0), "chest": (6, 0, 0), "head": (6, 0, 0),
+                      "skirt_f": (-35, 0, 0), "hair": (-10, 0, 0)}, wings(12, 25, 0, 2))
+    pose("fall", 12, {"leg_l": (-32, 0, -4), "shin_l": (48, 0, 0), "leg_r": (6, 0, 4), "shin_r": (34, 0, 0), "foot_l": (20, 0, 0), "foot_r": (28, 0, 0),
+                      "arm_l": (-15, 0, -80), "arm_r": (-15, 0, 80), "fore_l": (-28, 0, -10), "fore_r": (-28, 0, 10), "head": (-10, 0, 0),
+                      "skirt_f": (-28, 0, 0), "skirt_b": (28, 0, 0), "hair": (-28, 0, 0)}, wings(12, 22, 0, 2))
+    pose("glide", 24, {"hips": (-22, 0, 0), "chest": (6, 0, 0), "head": (16, 0, 0), "leg_l": (14, 0, -2), "shin_l": (20, 0, 0), "leg_r": (4, 0, 2), "shin_r": (42, 0, 0),
+                       "foot_l": (35, 0, 0), "foot_r": (35, 0, 0), "arm_l": (10, 0, -72), "arm_r": (10, 0, 72), "fore_l": (-12, 0, 0), "fore_r": (-12, 0, 0),
+                       "skirt_f": (8, 0, 0), "skirt_b": (22, 0, 0), "hair": (18, 0, 0)}, wings(24, 26, -8, 6))
+    m.action("attack", 12, {
+        "hips": [(0, (0, 10, 0)), (3, (0, 22, 0)), (6, (0, -18, 0)), (12, (0, 0, 0))],
+        "chest": [(0, (0, 10, 0)), (3, (0, 24, 0)), (6, (-6, -22, 0)), (12, (0, 0, 0))],
+        "head": [(0, (0, -14, 0)), (3, (0, -36, 0)), (6, (4, 34, 0)), (12, (0, 0, 0))],
+        "arm_r": [(0, (20, 0, 30)), (3, (30, 0, 62)), (6, (-96, 0, 6)), (9, (-88, 0, 8)), (12, (0, 0, 4))],
+        "fore_r": [(0, (-70, 0, 0)), (3, (-105, 0, 0)), (6, (-6, 0, 0)), (12, (-20, 0, 0))],
+        "hand_r": [(0, (0, 0, 0)), (6, (45, 0, 0)), (12, (0, 0, 0))],
+        "arm_l": [(0, (-30, 0, -20)), (6, (36, 0, -28)), (12, (0, 0, -2))], "fore_l": [(0, (-50, 0, 0)), (6, (-55, 0, 0)), (12, (-20, 0, 0))],
+        "leg_l": [(0, (-14, 0, -4)), (6, (-28, 0, -4)), (12, (-5, 0, -4))], "shin_l": [(0, (15, 0, 0)), (6, (30, 0, 0)), (12, (7, 0, 0))],
+        "leg_r": [(0, (10, 0, 3)), (6, (22, 0, 3)), (12, (4, 0, 3))], **wings(12, 12, 15, 1),
+    }, root=[(0, (0, -0.01, 0)), (6, (0, -0.04, 0)), (12, (0, 0, 0))])
+    m.action("special", 20, {
+        "arm_l": [(0, (0, 0, -5)), (6, (-150, 0, -22)), (14, (-155, 0, -22)), (20, (0, 0, -5))],
+        "arm_r": [(0, (0, 0, 5)), (6, (-150, 0, 22)), (14, (-155, 0, 22)), (20, (0, 0, 5))],
+        "chest": [(0, (0, 0, 0)), (6, (9, 0, 0)), (14, (9, 0, 0)), (20, (0, 0, 0))],
+        "head": [(0, (0, 0, 0)), (6, (18, 0, 0)), (14, (18, 0, 0)), (20, (0, 0, 0))], **wings(20, 25, 0, 3),
+    }, root=[(0, (0, 0, 0)), (8, (0, 0.05, 0)), (20, (0, 0, 0))])
+    m.action("hurt", 12, {
+        "hips": [(0, (0, 0, 0)), (3, (16, 0, 6)), (12, (0, 0, 0))], "chest": [(0, (0, 0, 0)), (3, (-24, 0, 0)), (12, (0, 0, 0))],
+        "head": [(0, (0, 0, 0)), (3, (-18, 12, 0)), (12, (0, 0, 0))],
+        "arm_l": [(0, (0, 0, -5)), (3, (-50, 0, -50)), (12, (0, 0, -5))], "arm_r": [(0, (0, 0, 5)), (3, (-50, 0, 50)), (12, (0, 0, 5))],
+        "leg_l": [(0, (0, 0, 0)), (3, (-30, 0, 0)), (12, (0, 0, 0))], "shin_l": [(0, (0, 0, 0)), (3, (40, 0, 0)), (12, (0, 0, 0))],
+    })
+    m.action("dodge", 12, {
+        "hips": [(0, (0, 0, 0)), (3, (-110, 0, 0)), (6, (-220, 0, 0)), (9, (-330, 0, 0)), (12, (-360, 0, 0))],
+        **{b: [(0, (0, 0, 0)), (3, v), (9, v), (12, (0, 0, 0))] for b, v in {
+            "chest": (-35, 0, 0), "head": (-30, 0, 0), "leg_l": (-95, 0, 0), "leg_r": (-95, 0, 0), "shin_l": (120, 0, 0), "shin_r": (120, 0, 0),
+            "arm_l": (-70, 0, 0), "arm_r": (-70, 0, 0), "fore_l": (-80, 0, 0), "fore_r": (-80, 0, 0), "wing_l": (0, 60, 0), "wing_r": (0, -60, 0), "wing2_l": (0, 60, 0), "wing2_r": (0, -60, 0)}.items()},
+    }, root=[(0, (0, 0, 0)), (3, (0, -0.35, 0)), (9, (0, -0.35, 0)), (12, (0, 0, 0))])
+    m.action("climb", 20, {
+        "arm_l": loop(20, n, lambda a: (-140 + sinf(a) * 28, 0, -8)), "arm_r": loop(20, n, lambda a: (-140 - sinf(a) * 28, 0, 8)),
+        "fore_l": loop(20, n, lambda a: (-35 - sinf(a) * 22, 0, 0)), "fore_r": loop(20, n, lambda a: (-35 + sinf(a) * 22, 0, 0)),
+        "leg_l": loop(20, n, lambda a: (-50 - sinf(a) * 25, 0, -8)), "leg_r": loop(20, n, lambda a: (-50 + sinf(a) * 25, 0, 8)),
+        "shin_l": loop(20, n, lambda a: (75 + sinf(a) * 25, 0, 0)), "shin_r": loop(20, n, lambda a: (75 - sinf(a) * 25, 0, 0)),
+        "head": loop(20, n, lambda a: (16, 0, 0)), **wings(20, 5, 20, 1),
+    })
+    m.action("swim", 28, {
+        "hips": loop(28, n, lambda a: (-68, 0, 0)), "head": loop(28, n, lambda a: (50, 0, 0)),
+        "arm_l": loop(28, n, lambda a: (-120 + sinf(a) * 45, 0, -30 + cosf(a) * 28)), "arm_r": loop(28, n, lambda a: (-120 + sinf(a) * 45, 0, 30 - cosf(a) * 28)),
+        "leg_l": loop(28, n, lambda a: (sinf(a * 2) * 24, 0, 0)), "leg_r": loop(28, n, lambda a: (-sinf(a * 2) * 24, 0, 0)),
+        "shin_l": loop(28, n, lambda a: (18 + sinf(a * 2) * 14, 0, 0)), "shin_r": loop(28, n, lambda a: (18 - sinf(a * 2) * 14, 0, 0)), **wings(28, 6, 40, 1),
+    })
