@@ -25,6 +25,12 @@ static func use(g: Game, id: String, user: Node3D, f: Vector3, ultra: bool, n: i
 		["lumisprite", true]: rain(g, at, 6.5, 14, 3 + n, id, "star"); heal(g, p, 4)
 		["bramblemaw", false]: for i in 3: g.after(0.12 + i * 0.2, func() -> void: g.sfx("quake", -4); wave(g, p + (f * 2.4).rotated(Vector3.UP, (i - 1) * 0.7), 3.4, 3 + n, id, Elements.COL[["fire", "stone", "water"][i]], 5.0))
 		["bramblemaw", true]: for k in 5: row(g, p, f.rotated(Vector3.UP, k * TAU / 5), 5, 5 + n, id, "thorn")
+		["burrowfang", false]: g.sfx("quake", -2); row(g, p, f, 6, 4 + n, id, "sand"); row(g, p, f.rotated(Vector3.UP, 0.5), 4, 3 + n, id, "sand"); row(g, p, f.rotated(Vector3.UP, -0.5), 4, 3 + n, id, "sand")
+		["burrowfang", true]: whirl(g, at, Vector3.ZERO, 5.0, 4.0, 3 + n, id, Color(1.0, 0.74, 0.42), false); rain(g, at, 4.0, 5, 4 + n, id, "rock")
+		["frostmaw", false]: for k in 3: row(g, p, f.rotated(Vector3.UP, (k - 1) * 0.42), 5, 3 + n, id, "ice")
+		["frostmaw", true]: whirl(g, p, f * 1.5, 6.0, 4.0, 2 + n, id, Color(0.8, 0.95, 1.0), true); rain(g, at, 6.5, 12, 3 + n, id, "ice")
+		["karstback", false]: g.sfx("whirl", 2); for i in 3: g.after(i * 0.2, func() -> void: if is_instance_valid(user): wave(g, user.global_position, 3.4 + i * 0.6, 3 + n, id, c, 7.0))
+		["karstback", true]: for i in 3: g.after(i * 0.3, func() -> void: g.sfx("quake", 0); wave(g, p, 5.0 + i * 2.4, 4 + n, id, Color(0.5, 0.9, 1.0), 6.0)); for k in 8: row(g, p, f.rotated(Vector3.UP, k * TAU / 8), 4, 4 + n, id, "crystal")
 		["prismgolem", false]: g.sfx("crystal", 2); for k in 8: g.shoot(p + Vector3.UP * 1.1 + f.rotated(Vector3.UP, k * TAU / 8) * 1.2, f.rotated(Vector3.UP, k * TAU / 8), id, Vector3.INF, 3 + n, Color.from_hsv(k / 8.0, 0.55, 1.0))
 		["prismgolem", true]: rain(g, at, 7.0, 14, 5 + n, id, "crystal")
 
@@ -54,28 +60,30 @@ static func _drop(g: Game, kind: String) -> MeshInstance3D:
 			m.mesh = g.world.prop("rock_a"); m.scale = Vector3.ONE * randf_range(0.75, 1.15)
 			if kind == "magma": var sm := StandardMaterial3D.new(); sm.albedo_texture = g.world.tex("rock"); sm.uv1_triplanar = true; sm.albedo_color = Color(0.5, 0.3, 0.25); sm.emission_enabled = true; sm.emission = Color(1, 0.35, 0.05); sm.emission_energy_multiplier = 1.4; m.material_override = sm
 		"thorn": var c := CylinderMesh.new(); c.top_radius = 0.17; c.bottom_radius = 0.0; c.height = 1.5; c.radial_segments = 7; var sm := StandardMaterial3D.new(); sm.albedo_color = Color(0.80, 0.68, 0.42); sm.roughness = 0.5; c.material = sm; m.mesh = c
+		"ice": m.mesh = g.world.prop("heartstone"); m.scale = Vector3(0.65, 1.6, 0.65); var im := ShaderMaterial.new(); im.shader = load("res://shaders/crystal.gdshader"); im.set_shader_parameter("color", Color(0.72, 0.93, 1.0)); im.set_shader_parameter("glow", 0.45); m.material_override = im
 		"crystal": m.mesh = g.world.prop("heartstone"); m.scale = Vector3(0.7, 1.3, 0.7); var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/crystal.gdshader"); cm.set_shader_parameter("color", Color.from_hsv(randf(), 0.55, 1.0)); cm.set_shader_parameter("glow", 1.0); m.material_override = cm
 		_: var q := QuadMesh.new(); q.size = Vector2(1.5, 1.5); var mt := Fx.mat(true); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mt.vertex_color_use_as_albedo = false; mt.albedo_color = Color(2.2, 2.0, 1.3); q.material = mt; m.mesh = q
 	return m
 
 ## Things falling out of the sky, aimed at whatever is still standing there.
 static func rain(g: Game, p: Vector3, r: float, n: int, dmg: int, src: String, kind: String) -> void:
-	var c: Color = {"rock": Color(1.0, 0.85, 0.6), "magma": Color(1.0, 0.5, 0.15), "thorn": Color(0.7, 1.0, 0.45), "crystal": Color(0.9, 0.8, 1.2)}.get(kind, Color(1.0, 0.95, 0.65))
+	var c: Color = {"rock": Color(1.0, 0.85, 0.6), "magma": Color(1.0, 0.5, 0.15), "thorn": Color(0.7, 1.0, 0.45), "crystal": Color(0.9, 0.8, 1.2), "ice": Color(0.7, 0.92, 1.15)}.get(kind, Color(1.0, 0.95, 0.65))
 	for i in n:
 		g.after(0.12 + i * 0.11, func() -> void:
 			var t := p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).limit_length(1) * r
 			var foes := g.enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(p) < r + 3.0)
-			if not foes.is_empty() and i % 3 != 2: var e: Foe = foes[i % foes.size()]; t = e.global_position + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)); if e is MawHead: t = e.centre()
+			if not foes.is_empty() and i % 3 != 2:
+				var e: Foe = foes[i % foes.size()]; t = e.global_position + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)); if e is MawHead: t = e.centre()
 			else: t.y = g.world.height(t.x, t.z)
 			var m := _drop(g, kind); g.world.add_child(m); var top := t + Vector3(randf_range(-2, 2), 10, randf_range(-2, 2)); m.global_position = top
 			var tr := MeshInstance3D.new(); var tq := QuadMesh.new(); tq.size = Vector2(1.1 if kind != "star" else 0.7, 6.5); tq.center_offset = Vector3(0, 2.6, 0); var tm := Fx.mat(true); tm.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; tm.vertex_color_use_as_albedo = false; tm.albedo_color = Color(c * 1.7, 0.85); tq.material = tm; tr.mesh = tq; tr.top_level = true; tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.add_child(tr); tr.global_position = top
 			var tw := m.create_tween(); tw.set_parallel(); tw.tween_property(m, "global_position", t, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_property(tr, "global_position", t, 0.34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 			if kind in ["rock", "magma", "crystal"]: tw.tween_property(m, "rotation", Vector3(randf() * 5, randf() * 5, 0) if kind != "crystal" else Vector3(0.2, 1, 0.2), 0.34)
 			tw.chain().tween_callback(func() -> void:
-				g.sfx("thud" if kind in ["rock", "magma"] else ("crystal" if kind == "crystal" else "hit"), -6); g.shake(0.2); Fx.burst(g.world, t + Vector3.UP * 0.2, {"n": 22, "c": c * 1.8, "c2": c, "v": 9.0, "size": 0.35, "life": 0.45, "light": 5.0}); Fx.burst(g.world, t + Vector3.UP * 0.4, {"n": 2, "c": c * 1.4, "c2": c, "v": 0.1, "size": 2.6, "life": 0.22}); Fx.ring(g.world, t + Vector3.UP * 0.15, Color(c, 0.8), 2.8)
+				g.sfx("thud" if kind in ["rock", "magma"] else ("crystal" if kind in ["crystal", "ice"] else "hit"), -6); g.shake(0.2); Fx.burst(g.world, t + Vector3.UP * 0.2, {"n": 22, "c": c * 1.8, "c2": c, "v": 9.0, "size": 0.35, "life": 0.45, "light": 5.0}); Fx.burst(g.world, t + Vector3.UP * 0.4, {"n": 2, "c": c * 1.4, "c2": c, "v": 0.1, "size": 2.6, "life": 0.22}); Fx.ring(g.world, t + Vector3.UP * 0.15, Color(c, 0.8), 2.8)
 				if kind in ["rock", "magma"]: Fx.dust(g.world, t, 8, 1.2)
 				g.strike(t + Vector3.UP * 0.7, 1.5, dmg, Vector3.ZERO, src); tr.queue_free()
-				if kind in ["thorn", "crystal"]: var k := m.create_tween(); k.tween_interval(0.7); k.tween_property(m, "scale", Vector3.ONE * 0.01, 0.2); k.tween_callback(m.queue_free)
+				if kind in ["thorn", "crystal", "ice"]: var k := m.create_tween(); k.tween_interval(0.7); k.tween_property(m, "scale", Vector3.ONE * 0.01, 0.2); k.tween_callback(m.queue_free)
 				else: m.queue_free()))
 
 ## Spikes or fire bursting out of the ground one after another.
@@ -85,8 +93,9 @@ static func row(g: Game, p: Vector3, f: Vector3, n: int, dmg: int, src: String, 
 			var t := p + f * (1.9 + i * 1.45); var y := g.world.height(t.x, t.z); if absf(y - p.y) > 3.0: return
 			t.y = y; g.shake(0.15); Fx.dust(g.world, t, 6, 1.1)
 			if kind == "flame": g.sfx("flame", -6); Fx.burst(g.world, t, {"n": 40, "c": Color(2.8, 1.5, 0.4), "c2": Color(1.6, 0.3, 0.05), "v": 13.0, "dir": Vector3.UP, "spread": 12.0, "size": 0.9, "life": 0.6, "damp": 5.0, "light": 4.0})
+			elif kind == "sand": g.sfx("thud", -10); Fx.burst(g.world, t, {"n": 34, "c": Color(0.90, 0.68, 0.40, 0.9), "c2": Color(0.72, 0.50, 0.30, 0.6), "add": false, "tex": "smoke", "v": 11.0, "dir": Vector3.UP, "spread": 14.0, "g": Vector3(0, -14, 0), "size": 0.9, "life": 0.7, "damp": 1.0})
 			else:
-				g.sfx("crystal" if kind == "crystal" else "hit", -8)
+				g.sfx("crystal" if kind in ["crystal", "ice"] else "hit", -8)
 				for k in 3:
 					var m := _drop(g, kind); g.world.add_child(m); var h := 0.9 + 0.4 * (k % 2); m.global_position = t + Vector3(randf_range(-0.5, 0.5), -0.9, randf_range(-0.5, 0.5)); m.rotation = Vector3(randf_range(-0.3, 0.3) + (PI if kind == "thorn" else 0.0), randf() * TAU, randf_range(-0.3, 0.3))
 					var tw := m.create_tween(); tw.tween_property(m, "global_position:y", t.y + h * 0.55, 0.09).set_ease(Tween.EASE_OUT); tw.tween_interval(0.5); tw.tween_property(m, "global_position:y", t.y - 1.4, 0.25); tw.tween_callback(m.queue_free)

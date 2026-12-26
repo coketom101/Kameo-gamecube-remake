@@ -33,7 +33,8 @@ var evo := PanelContainer.new(); var evo_l := {}
 var book := Control.new(); var book_l := {}; var book_id := "fenna"; var book_btn := {}
 var cred := Control.new()
 const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.12, -1.2, 3.1], "emberclaw": [1.12, -0.55, 1.75], "tidefin": [0.80, -0.55, 1.65], "bramble": [0.80, -0.1, 3.0], "cinderling": [0.90, -0.1, 3.3], "rimeling": [0.88, -0.1, 3.3], "boulderling": [0.78, -0.1, 3.0],
-	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9]}
+	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9],
+	"burrowfang": [0.66, -0.75, 2.0], "frostmaw": [0.82, -0.85, 2.1], "karstback": [1.0, -1.35, 2.7], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1]}
 
 func setup(g: Game) -> void:
 	game = g; layer = 5; body = load("res://assets/fonts/fredoka-latin-600-normal.woff2"); fancy = load("res://assets/fonts/berkshire-swash-latin-400-normal.woff2")
@@ -78,7 +79,7 @@ func podium(px: Vector2i, column := false) -> Dictionary:
 func on_podium(d: Dictionary, id: String, st: int, clip := "idle") -> void:
 	if d.m: d.m.queue_free()
 	var m := CharModel.make(Elements.model(id), st); d.v.add_child(m); m.rotation.y = 0.55; d.m = m; if m.has_clip(clip): m.loop(clip)
-	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback"]: far *= 1.15
+	var o: Array = FRAME["bramble" if id == "thornling" else id]; var h: float = o[0] * (1.45 if o[0] < 0.7 else 1.25); var far := maxf(h, 1.1) * 3.1 + 0.6; if id in ["stonehorn", "bramblemaw", "magmaback", "karstback", "frostmaw", "burrowfang"]: far *= 1.15
 	(d.cam as Camera3D).look_at_from_position(Vector3(0, h * 0.75 + 0.15, -far), Vector3(0, h * 0.5, 0)); (d.v as SubViewport).render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for c: MeshInstance3D in d.cols: ((c.mesh as CylinderMesh).material as ShaderMaterial).set_shader_parameter("tint", Elements.color(id)); c.scale = Vector3(h, 1.0, h) * 0.5
 func off_podium(d: Dictionary) -> void:
@@ -108,7 +109,7 @@ func _draw_hud() -> void:
 	for i in pl.max_hp / 2: _heart(Vector2(172 + i * 36, 56), 14.5, clampf((pl.hp - i * 2) / 2.0, 0, 1))
 	_text(Vector2(158, 102), "%s   Lv %d" % [s.title if pl.form == "fenna" else Elements.rank(pl.form, game.stage(pl.form)), game.level(pl.form)], 25)
 	# motes
-	var k := 1 + pop * 0.5; var mc := Vector2(172, 126); disc.draw_circle(mc, 9 * k, Color(1, 0.75, 0.25, 0.35), true, -1, true); disc.draw_circle(mc, 6 * k, Color(1, 0.86, 0.45), true, -1, true); _text(Vector2(188, 134), "%d / %d" % [game.got.size(), game.world.motes.size()], 21, Color(1, 0.9, 0.6))
+	var k := 1 + pop * 0.5; var mc := Vector2(172, 126); disc.draw_circle(mc, 9 * k, Color(1, 0.75, 0.25, 0.35), true, -1, true); disc.draw_circle(mc, 6 * k, Color(1, 0.86, 0.45), true, -1, true); _text(Vector2(188, 134), "%d / %d" % [game.motes_here(), game.world.motes.size()], 21, Color(1, 0.9, 0.6))
 	# creature slots, set out like a controller's face buttons
 	_pouch_row(); _marks()
 	var c := Vector2(W - 124, 104); var held := game.pouch_t >= 0; var ids := game.slots(); var key := ["F", "Z", "X", "C"]; var at := [Vector2(0, 52), Vector2(-60, 0), Vector2(0, -52), Vector2(60, 0)]
@@ -210,10 +211,11 @@ func end_versus() -> void:
 func _title() -> void:
 	var a := Label.new(); _lab(a, 118, fancy, Color(1, 0.93, 0.70)); a.text = "Shapebloom"; a.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); a.offset_left = -600; a.offset_right = 600; a.offset_top = 96; a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(a); a.add_theme_color_override("font_outline_color", Color(0.10, 0.22, 0.12, 0.95))
 	var b := Label.new(); _lab(b, 32, body); b.text = "Fenna and the Great Tree"; b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); b.offset_left = -600; b.offset_right = 600; b.offset_top = 244; b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(b)
-	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -170; v.offset_right = 170; v.offset_top = -270; v.offset_bottom = -36; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
+	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -170; v.offset_right = 170; v.offset_top = -330; v.offset_bottom = -30; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
 	var sv := game.has_save()
 	if sv: v.add_child(_btn("Continue", func() -> void: _begin(false)))
 	v.add_child(_btn("New game" if sv else "Play", func() -> void: _begin(true)))
+	v.add_child(_btn("Sunfall Canyon", func() -> void: if game.state == "title": title.visible = false; play.visible = true; game.start_canyon()))
 	v.add_child(_btn("Credits", func() -> void: show_credits(true)))
 	(v.get_child(0) as Button).grab_focus.call_deferred()
 
@@ -283,9 +285,9 @@ func _sheet(into: Control, t: String) -> void:
 
 ## The creature book: every form, how far it has grown and its four moves.
 func _book_ui() -> void:
-	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 4; g.position = Vector2(56, 100); g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); book.add_child(g)
-	for id: String in ["fenna"] + Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2]:
-		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(122, 122); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 100); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
+	_sheet(book, "Creatures"); var g := GridContainer.new(); g.columns = 5; g.position = Vector2(56, 100); g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); book.add_child(g)
+	for id: String in ["fenna"] + Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2] + Forms.PAGES[3]:
+		var b := _btn("", func() -> void: _book_pick(id)); b.custom_minimum_size = Vector2(106, 106); b.icon = portraits[id]; b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.add_theme_constant_override("icon_max_width", 86); b.focus_entered.connect(_book_pick.bind(id)); g.add_child(b); book_btn[id] = b
 	var back := _btn("Back", func() -> void: show_book(false)); back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT); back.offset_left = 56; back.offset_top = -86; back.offset_bottom = -24; back.offset_right = 396; book.add_child(back)
 	book_l.pod = podium(Vector2i(560, 560), true); var pic := TextureRect.new(); pic.texture = book_l.pod.v.get_texture(); pic.set_anchors_preset(Control.PRESET_TOP_RIGHT); pic.offset_left = -650; pic.offset_right = -290; pic.offset_top = 30; pic.offset_bottom = 390; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; book.add_child(pic); book_l.pic = pic
 	for q in [["name", 36, fancy, -280, 50, 260], ["lv", 23, body, -280, 170, 260], ["grow", 18, body, -280, 236, 260], ["moves", 21, body, -640, 396, 610]]:
@@ -318,7 +320,8 @@ func show_credits(v: bool) -> void:
 const CREDITS := """Shapebloom is an original fan-made game. Characters, creatures, story and models are our own.
 
 Music, cut into loops and levelled:
-"Heroes Theme", "Mystical Theme" and "Heroic Minority" by Alexandr Zhelanov, CC-BY 3.0
+"Heroes Theme", "Mystical Theme", "Heroic Minority" and "Steeps of Destiny" by Alexandr Zhelanov, CC-BY 3.0
+"Mystical Caverns" by MichaelTheCrow, CC-BY 3.0
 "Battle in the winter" by Johan Brodd, CC-BY 3.0
 "Danza del bosque" by xXUnderTowerXx, CC-BY-SA 3.0
 All first published on opengameart.org.  Licences: creativecommons.org/licenses/by/3.0 and /by-sa/3.0

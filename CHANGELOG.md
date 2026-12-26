@@ -1,5 +1,16 @@
 # Changelog
 
+## Godot preview 4 (2026-12-26): Sunfall Canyon and the Glowdeep
+The second region. The reference video shows canyons and caves; the place, its creatures and its puzzles are an original reconstruction.
+- **Sunfall Canyon:** stepped sandstone walls, arches, giant ribs, dry grass. The glade's waygate wakes once the Forest Heartstone is back and leads there; it works both ways, and one save covers both regions.
+- **The Glowdeep:** a cave with its own ceiling and light, lit by crystals, mushrooms, a glowing pool and Fenna's lantern. Lumisprite lights a wider circle.
+- **Three new forms.** Burrowfang digs, moves unseen under the ground and bursts out below foes. Frostmaw's breath freezes water into floes to walk on and shuts steam vents. Karstback, the new boss, rolls through everything. Each has ten levels, four shapes, a Power and an Ultimate, and can be thrown from the pouch.
+- **Two new foes, both catchable.** Dustscales swim under the sand and burst out. Gloomflits are made of cave dark, so only light can touch them.
+- **New puzzles:** a stockade to dig out, a sun gate with two plates that have to be held down together (creatures from the pouch do it), and vents to freeze. Companions do the jobs that suit them without being told.
+- **Boss, Karstback:** a geode tortoise whose shell turns every blow, until its own roll takes it into a crystal pillar.
+- **"Sunfall Canyon" on the title screen** starts there directly, with the glade's creatures free, in a save of its own.
+- Two more tunes, for the canyon and the cave. The camera looks over Fenna's head when her back is to a wall. The rain-type ultimates now land on the ground every time.
+
 ## Godot preview 3 (2026-12-26): bosses to play as, levels, powers and music
 Style and mechanics are measured against the reference video. Everything in it is an original reconstruction; nothing from the video is in the game.
 - **Beaten bosses join Fenna.** The Bramblemaw and the new Prism Golem can be turned into or thrown from the pouch. Their attacks carry every element, so they get through any shell.

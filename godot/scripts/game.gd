@@ -1,6 +1,6 @@
 class_name Game
 extends Node3D
-## Rules, camera, saving and flow for the Whisperwood Glade preview.
+## Rules, camera, saving and flow. One region is loaded at a time; the waygates lead from one to the other.
 
 const KEYS := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE], "attack": [KEY_J], "special": [KEY_K], "dodge": [KEY_SHIFT],
 	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pouch": [KEY_Q], "page": [KEY_T], "lock": [KEY_TAB, KEY_R], "catch": [KEY_E], "power": [KEY_V], "ultra": [KEY_B], "book": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_G]}
@@ -29,6 +29,8 @@ var grow := {}  # creature -> glow eaten
 var lock: Foe
 var boss: Bramblemaw
 var golem: PrismGolem
+var karst: Karstback
+var gate_cd := 0.0  # a waygate rests for a moment after someone has come through
 var foe_boss: Node3D  # whichever boss is awake
 var darts: Array = []
 var bomb: Node3D
@@ -40,7 +42,7 @@ var page := 0
 var _told := {}
 var quality := 2
 var touch_ui := false
-const TUNES := {"title": -9.0, "glade": -12.0, "quiet": -11.0, "battle": -10.0, "boss": -7.0}
+const TUNES := {"title": -9.0, "glade": -12.0, "quiet": -11.0, "canyon": -11.0, "deep": -10.0, "battle": -10.0, "boss": -7.0}
 var tunes := {}
 var tune := ""
 var _heat := 0.0
@@ -53,13 +55,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	touch_ui = OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
 	_input_map(); get_tree().quit_on_go_back = false
-	world = GladeWorld.new(); add_child(world); world.process_mode = Node.PROCESS_MODE_PAUSABLE
-	player = Player.new(); add_child(player); player.process_mode = Node.PROCESS_MODE_PAUSABLE; player.setup(self); player.position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.safe = player.position; player.said.connect(func(s: String) -> void: hud.say(s))
-	for p in world.d.enemies: spawn_foe("thornling", world.v3(p))
-	for q in GladeWorld.WILD: spawn_foe(q[0], world.ground(q[1], q[2]))
-	for i in GladeWorld.BUGS.size(): spawn_bug(world.ground(GladeWorld.BUGS[i][0], GladeWorld.BUGS[i][1]) + Vector3.UP * 1.25, i)
-	boss = Bramblemaw.new(); add_child(boss); boss.process_mode = Node.PROCESS_MODE_PAUSABLE; boss.setup(self, world.ground(GladeWorld.BOSS[0], GladeWorld.BOSS[1]))
-	golem = PrismGolem.new(); add_child(golem); golem.process_mode = Node.PROCESS_MODE_PAUSABLE; golem.setup(self, world.ground(GladeWorld.GOLEM[0], GladeWorld.GOLEM[1]))
+	player = Player.new(); _enter("glade"); add_child(player); player.process_mode = Node.PROCESS_MODE_PAUSABLE; player.setup(self); player.position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.safe = player.position; player.said.connect(func(s: String) -> void: hud.say(s))
+	_people()
 	cam = Camera3D.new(); cam.fov = 60; cam.far = 700; cam.near = 0.08; add_child(cam); cam.make_current(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud = Hud.new(); add_child(hud); hud.setup(self)
 	for n: String in TUNES:
@@ -67,12 +64,68 @@ func _ready() -> void:
 	if touch_ui: quality = 0; Engine.max_fps = 60
 	world.quality(quality); cam_pos = player.position + Vector3(0, 3, 6)
 
+## Loads a region in place of the one we are in.
+func _enter(id: String) -> void:
+	if world: world.queue_free()
+	world = GladeWorld.make(id); add_child(world); move_child(world, 0); world.process_mode = Node.PROCESS_MODE_PAUSABLE
+
+## Everything that lives in the region.
+func _people() -> void:
+	for p in world.d.get("enemies", []): spawn_foe("thornling", world.v3(p))
+	for q in world.wild: spawn_foe(q[0], world.ground(q[1], q[2]))
+	for i in world.bugs_at.size(): spawn_bug(world.ground(world.bugs_at[i][0], world.bugs_at[i][1]) + Vector3.UP * 1.25, i)
+	if world.region == "glade":
+		boss = Bramblemaw.new(); add_child(boss); boss.process_mode = Node.PROCESS_MODE_PAUSABLE; boss.setup(self, world.ground(GladeWorld.BOSS[0], GladeWorld.BOSS[1]))
+		golem = PrismGolem.new(); add_child(golem); golem.process_mode = Node.PROCESS_MODE_PAUSABLE; golem.setup(self, world.ground(GladeWorld.GOLEM[0], GladeWorld.GOLEM[1]))
+	else: karst = Karstback.new(); add_child(karst); karst.process_mode = Node.PROCESS_MODE_PAUSABLE; karst.setup(self, world.ground(CanyonWorld.ARENA[0], CanyonWorld.ARENA[1]))
+
+## Through a waygate: the old region goes, the new one comes, and what was done there before is done again.
+func travel(id: String) -> void:
+	if state != "play": return
+	state = "travel"; player.velocity = Vector3.ZERO; if player.form != "fenna": player.set_form("fenna")
+	sfx("gate", 2); hud.flash(Color(0.4, 0.9, 1.0)); hud.fade(func() -> void: move_to(id); state = "play"; hud.title_card(world.title); save())
+func move_to(id: String) -> void:
+	for c in out.duplicate(): recall(c, false)
+	for l: Array in [enemies, bugs]: for n in l: if is_instance_valid(n): n.queue_free()
+	for b in bolts: b.n.queue_free()
+	for q in darts: q.n.queue_free()
+	for b: Node in [boss, golem, karst, bomb]: if b and is_instance_valid(b): remove_child(b); b.queue_free()  # at once, or a boss wakes for a last frame
+	var follow := trail(); enemies.clear(); bugs.clear(); bolts.clear(); darts.clear(); respawn.clear(); boss = null; golem = null; karst = null; bomb = null; foe_boss = null; lock = null
+	_enter(id); _people(); restore(); world.quality(quality); gate_cd = 3.0
+	var g := world.v3(world.d.gate); var to := world.v3(world.d.spawn) - g; to.y = 0; player.global_position = g + to.normalized() * 3.4 + Vector3.UP * 0.5; player.velocity = Vector3.ZERO; player.safe = player.global_position; player.yaw = atan2(-to.x, -to.z); cam_yaw = player.yaw; cam_pos = player.global_position; player.reset_physics_interpolation(); for i in follow: spawn_bug(player.global_position).state = "trail"
+
+## Puts a freshly loaded region into the state the save says it is in.
+func restore() -> void:
+	for id: String in unlocked: if world.cages.has(id): world.open_cage(id)
+	for i: int in got: var k := i - world.mote_base; if k >= 0 and k < world.motes.size() and is_instance_valid(world.motes[k]): world.motes[k].queue_free()
+	if world.region == "glade":
+		if flags.has("maw"): boss.state = "done"; for h in boss.heads: h.queue_free()
+		if flags.has("maw"): boss.heads.clear(); boss.body.scale = Vector3(1.0, 0.45, 1.0) * Bramblemaw.BIG
+		if flags.has("golem"): golem.finish()
+		if flags.has("gloom"): world.moon.visible = false
+		if flags.has("wall") and world.cracked: world.cracked.queue_free(); world.cracked = null
+		if flags.has("ice") and world.ice: world.ice.queue_free(); world.ice = null
+	else:
+		var cw := world as CanyonWorld
+		if flags.has("stakes") and cw.palisade: cw.palisade.queue_free(); cw.palisade = null
+		if flags.has("sungate"): cw.open_gate(true)
+		for i in cw.vents.size(): if flags.has("vent%d" % i): cw.shut_vent(i, true)
+		if flags.has("karst"): karst.finish(); cw.heartstone.visible = true
+	if flags.has(world.won_flag) and world.heartstone: world.heartstone.queue_free(); world.heartstone = null
+	world.gate_awake(flags.has("won") or world.region != "glade"); _hearts()
+
+## Hearts earned so far: four to start with, one for each boss, the moonseed and each region's full set of motes.
+func _hearts() -> void:
+	player.max_hp = 8
+	for k in ["maw", "golem", "gloom", "karst", "all0", "all100"]: if flags.has(k): player.max_hp += 2
+func motes_here() -> int: return got.filter(func(i: int) -> bool: return i >= world.mote_base and i < world.mote_base + 100).size()
+
 ## Which music fits: a boss, a fight close by, the high quiet plateau or the open glade. The tunes fade into each other.
 func _music(dt: float) -> void:
 	var fighting := false
-	for e in enemies: if is_instance_valid(e) and e is Thornling and e.state in ["chase", "lunge", "hurt"] and e.global_position.distance_to(player.global_position) < 13: fighting = true; break
+	for e in enemies: if is_instance_valid(e) and e is Thornling and e.state in ["chase", "erupt", "lunge", "hurt"] and e.global_position.distance_to(player.global_position) < 13: fighting = true; break
 	_heat = 5.0 if fighting else maxf(0, _heat - dt)
-	var want := "title" if state == "title" else ("boss" if foe_boss else ("battle" if _heat > 0 else ("quiet" if player.global_position.y > 5.5 or player.global_position.x < -38 else "glade")))
+	var want := "title" if state == "title" else ("boss" if foe_boss else ("battle" if _heat > 0 else world.mood(player.global_position)))
 	if want != tune: tune = want; if tunes[tune].stream_paused or not tunes[tune].playing: tunes[tune].stream_paused = false; if not tunes[tune].playing: tunes[tune].play()
 	for n: String in tunes:
 		var a: AudioStreamPlayer = tunes[n]; var top: float = TUNES[n] - (8.0 if state == "pause" else 0.0); a.volume_db = move_toward(a.volume_db, top if n == tune else -60.0, dt * (60.0 if n == tune and a.volume_db < -24 else 22.0))
@@ -119,21 +172,22 @@ func _blast() -> void:
 	if is_instance_valid(world.cracked) and Vector2(world.cracked.position.x - p.x, world.cracked.position.z - p.z).length() < 6.0 and absf(world.cracked.position.y - p.y) < 5: wall_broken()
 
 func gust(p: Vector3, r: float) -> void:
-	for e in enemies: if is_instance_valid(e) and e is Thornling and e.state != "dead" and e.global_position.distance_to(p) < r: var d := e.global_position - p; d.y = 0; e.velocity = d.normalized() * 11 + Vector3.UP * 7
+	for e in enemies: if is_instance_valid(e) and e is Thornling and not e.buried and e.state != "dead" and e.global_position.distance_to(p) < r: var d := e.global_position - p; d.y = 0; e.velocity = d.normalized() * 11 + Vector3.UP * 7
 func flare(p: Vector3) -> void:
 	sfx("transform"); Fx.burst(world, p, {"n": 70, "c": Color(2.4, 2.1, 1.3), "v": 9.0, "damp": 6.0, "size": 0.5, "life": 0.7, "light": 9.0}); Fx.ring(world, p, Color(1, 0.95, 0.7), 7.0)
-	for e in enemies: if is_instance_valid(e) and e is Thornling and e.state not in ["dead", "dazed", "held"] and e.global_position.distance_to(p) < 7: e.state = "hurt"; e.t = 3.0; e.velocity = Vector3.UP * 3; e.model.once("hurt", 0.5)
+	for e in enemies: if is_instance_valid(e) and e is Thornling and not e.buried and e.state not in ["dead", "dazed", "held"] and e.global_position.distance_to(p) < 7: e.state = "hurt"; e.t = 3.0; e.velocity = Vector3.UP * 3; e.model.once("hurt", 0.5)
 
 ## The gloom hides one corner of the plateau. Only a light giver, as Fenna's form or at her side, pushes it back.
 var _gloom_t := 0.0
 func _gloom(dt: float) -> void:
+	if world.gloom == null: return
 	var c := world.ground(GladeWorld.GLOOM[0], GladeWorld.GLOOM[1]); var d := Vector2(player.global_position.x - c.x, player.global_position.z - c.z).length(); var lum := companion("lumisprite"); var lit := player.form == "lumisprite" or lum != null
 	var near := lit and d < GladeWorld.GLOOM[2] + 7; world.gloom_open = move_toward(world.gloom_open, 1.0 if near else 0.0, dt * 0.9); world.gloom_at = lum.global_position if lum and player.form != "lumisprite" else player.global_position
 	if d < GladeWorld.GLOOM[2] - 1.0 and world.gloom_open < 0.3 and absf(player.global_position.y - c.y) < 6:
 		_gloom_t += dt; var o := player.global_position - c; o.y = 0; player.velocity += o.normalized() * 60 * dt
 		if _gloom_t > 0.5: _gloom_t = -2.5; hud.say("The gloom turns Fenna around. A creature that gives light could push it back.")
 	if not flags.has("gloom") and world.gloom_open > 0.7 and player.global_position.distance_to(c) < 2.6:
-		flags.gloom = true; world.moon.visible = false; player.max_hp += 2; player.hp = player.max_hp; sfx("heartstone"); Fx.sparkle(world, c + Vector3.UP * 1.3, Color(0.8, 0.85, 1), 70); hud.banner("Moonseed found!", "It only shines where there is light beside it. Fenna gains a heart.", Color(0.8, 0.85, 1)); save()
+		flags.gloom = true; world.moon.visible = false; _hearts(); player.hp = player.max_hp; sfx("heartstone"); Fx.sparkle(world, c + Vector3.UP * 1.3, Color(0.8, 0.85, 1), 70); hud.banner("Moonseed found!", "It only shines where there is light beside it. Fenna gains a heart.", Color(0.8, 0.85, 1)); save()
 
 func spawn_foe(kind: String, p: Vector3) -> void: var e := Thornling.new(); add_child(e); e.process_mode = Node.PROCESS_MODE_PAUSABLE; e.setup(self, p, kind); enemies.append(e)
 func spawn_bug(p: Vector3, spot := -1) -> GlowBug: var b := GlowBug.new(); add_child(b); b.setup(self, p, spot); bugs.append(b); return b
@@ -147,10 +201,18 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED and state == "play": save(); pause(true); return
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and player and player.bot.is_empty(): pause(true)
 
+## Straight to the canyon with the glade's creatures already free, kept in a save of its own.
+func start_canyon() -> void:
+	save_path = "user://canyon.json" if save_path != "" else ""; if has_save(): start(false); return
+	for k in ["maw", "golem", "won"]: flags[k] = true
+	for id: String in Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2]: if id not in unlocked: unlocked.append(id); grow[id] = 8
+	got.assign(range(5)); caught = {"thornling": 1, "boulderling": 1}; move_to("canyon"); player.hp = player.max_hp; start(true); save()
+
 func start(fresh: bool) -> void:
 	if not fresh: load_game()
 	state = "play"; if DisplayServer.get_name() != "headless" and not touch_ui: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	sfx("menuselect"); hud.title_card("Whisperwood Glade")
+	if fresh and world.region == "canyon": sfx("menuselect"); hud.title_card(world.title); hud.say("Beyond the glade lies the canyon. A creature that digs is caged somewhere to the east."); return
+	sfx("menuselect"); hud.title_card(world.title)
 	hud.say("Thorn cages are holding the glade's creatures. Break them open with Wisp Bolts (%s)." % ("the Bolt button" if touch_ui else "left click") + "" if fresh else "Welcome back, Fenna.")
 
 func pause(v: bool) -> void:
@@ -177,7 +239,7 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("page"): turn_page()
 		if Input.is_action_just_pressed("lock"): toggle_lock()
 		if Input.is_action_just_pressed("catch"): try_catch()
-		_items(); _hint(); _wild(dt)
+		_items(); _hint(); _wild(dt); _gates(dt); if world is CanyonWorld: _canyon(dt)
 	elif state == "aim" or state == "vortex": _catching(dt)
 	elif state == "card" and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): close_card()
 	if foe_boss and foe_boss.state in ["sleep", "asleep"]: foe_boss = null
@@ -201,7 +263,7 @@ func change(i: int) -> void:
 	if id in unlocked:
 		var c := companion(id); if c: recall(c, false)
 		player.set_form(id)
-	else: sfx("menumove"); hud.say("That creature is still caged somewhere in the glade.")
+	else: sfx("menumove"); hud.say("That creature is still caged somewhere out there.")
 
 func _camera(dt: float) -> void:
 	shake_v = maxf(0, shake_v - dt * 0.9)
@@ -222,10 +284,13 @@ func _camera(dt: float) -> void:
 	var dir := Basis.from_euler(Vector3(cam_pitch, cam_yaw, 0)) * Vector3(0, 0, 1); var want: Vector3 = cam_pos + dir * cam_dist
 	var q := PhysicsRayQueryParameters3D.create(cam_pos, want + dir * 0.3, GladeWorld.SOLID); q.hit_from_inside = false; var h := get_world_3d().direct_space_state.intersect_ray(q)
 	if h: want = cam_pos + dir * maxf(cam_pos.distance_to(h.position) - 0.3, 0.8)
+	var near := 2.4 - want.distance_to(cam_pos)
+	if near > 0 and h:  # backed against a wall: look over her head instead of through it
+		var up := PhysicsRayQueryParameters3D.create(want, want + Vector3.UP * (near * 0.6 + 0.3), GladeWorld.SOLID); var hu := get_world_3d().direct_space_state.intersect_ray(up); want.y += near * 0.6 if hu.is_empty() else maxf(0.0, hu.position.y - want.y - 0.3)
 	var g := world.height(want.x, want.z) + 0.3; if want.y < g and g - want.y < 3: want.y = g
-	cam.look_at_from_position(want, cam_pos + dir * -2.0)
+	cam.look_at_from_position(want, cam_pos + dir * -(2.0 + 3.0 * maxf(near, 0.0)))
 	if shake_v > 0: cam.position += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake_v * 0.5
-	cam.fov = lerpf(cam.fov, 70.0 if player.charge_t > 0 else 60.0, 1 - exp(-6 * dt)); hud.underwater(cam.position.y < -0.02 and absf(cam.position.x - 42) < 23 and absf(cam.position.z - 10) < 25)
+	cam.fov = lerpf(cam.fov, 70.0 if player.charge_t > 0 else 60.0, 1 - exp(-6 * dt)); hud.underwater(cam.position.y < -0.02 and world.in_pool(cam.position)); world.eye_at(cam.position, dt)
 
 func act(n: String) -> String: return "the %s button" % n if touch_ui else "right click"
 
@@ -317,7 +382,7 @@ func wall_broken() -> void:
 func enemy_down(e: Thornling, dropped := true) -> void:
 	enemies.erase(e); if lock == e: lock = null
 	respawn.append({"k": e.kind, "p": e.home, "t": 80.0}); player.energy = 1.0; if player.hp < player.max_hp: player.hp += 1
-	if dropped: drop_glow(e.global_position + Vector3.UP * 0.8, {"thornling": 2, "thornguard": 6}.get(e.kind, 3))
+	if dropped: drop_glow(e.global_position + Vector3.UP * 0.8, {"thornling": 2, "gloomflit": 2, "thornguard": 6}.get(e.kind, 3))
 
 # ---- pouch, elements, growing and catching -------------------------------------------------------------------------
 
@@ -350,7 +415,7 @@ func throw_slot(i: int) -> void:
 		var id: String = Forms.PAGES[page][i - 1]
 		if id == "": return
 		if id in unlocked: throw(id)
-		else: sfx("menumove"); hud.say("That creature is still caged somewhere in the glade.")
+		else: sfx("menumove"); hud.say("That creature is still caged somewhere out there.")
 		return
 	var ks := caught.keys()
 	if ks.is_empty(): sfx("menumove"); hud.say("No wild creatures caught yet. Wear one down until it is dazed, then use %s." % ("the Catch button" if touch_ui else "E")); return
@@ -382,6 +447,7 @@ func blocked(e: Foe) -> void:
 	sfx("land", -4); Fx.burst(world, e.centre(), {"n": 8, "c": Color(1.3, 1.3, 1.3), "v": 4.0, "size": 0.14, "life": 0.25})
 	var k := "need_" + e.kind; if _told.get(k, -99.0) > _t - 12: return
 	_told[k] = _t; var w: Array = e.need().map(func(n: String) -> String: return Elements.WHO[n]); var shell: String = {"boulderling": "stone shell", "maw_stone": "stone shell", "cinderling": "fire", "maw_fire": "fire", "rimeling": "ice", "maw_frost": "ice"}.get(e.kind, "crystals")
+	if e.kind == "gloomflit": hud.say("Blows go straight through a Gloomflit. It is made of dark, so only light can touch it: Fenna's bolts or Lumisprite."); return
 	hud.say("It bounces off the %s's %s. %s can get through: become one, or throw it from the pouch." % [Elements.FOES[e.kind].title, shell, " or ".join(PackedStringArray(w))])
 
 func guarded(e: Foe) -> void:
@@ -425,14 +491,14 @@ func evolve(id: String, who: Node3D) -> void:
 	if who == player: player.remodel()
 	elif who is Companion: who.remodel(); who.pop()
 	if Elements.NAMES.has(id): hud.evolved(id, stage(id))
-	hud.banner(("%s has become %s!" % [Elements.rank(id, stage(id) - 1), Elements.rank(id, stage(id))] if Elements.NAMES.has(id) else "%s has evolved!" % Elements.title(id)), "Level %d. %s" % [level(id), (["", "New power: %s." % Forms.POWER[id][0], "New ultimate: %s." % Forms.POWER[id][1], "Fully grown. It towers over the glade."] if Forms.POWER.has(id) else ["", "It hits harder.", "It hits harder still.", "Fully grown."])[stage(id)]], Elements.color(id))
+	hud.banner(("%s has become %s!" % [Elements.rank(id, stage(id) - 1), Elements.rank(id, stage(id))] if Elements.NAMES.has(id) else "%s has evolved!" % Elements.title(id)), "Level %d. %s" % [level(id), (["", "New power: %s." % Forms.POWER[id][0], "New ultimate: %s." % Forms.POWER[id][1], "Fully grown. It towers over everything."] if Forms.POWER.has(id) else ["", "It hits harder.", "It hits harder still.", "Fully grown."])[stage(id)]], Elements.color(id))
 
 func _wild(dt: float) -> void:
 	_glow(); _gloom(dt)
 	for r in respawn.duplicate():
 		r.t -= dt; if r.t > 0: continue
-		if r.has("bug"): respawn.erase(r); spawn_bug(world.ground(GladeWorld.BUGS[r.bug][0], GladeWorld.BUGS[r.bug][1]) + Vector3.UP * 1.25, r.bug)
-		elif player.global_position.distance_to(r.p) > 26 and (flags.has("maw") or r.p.distance_to(boss.global_position) > 16 or boss.state == "sleep"): respawn.erase(r); spawn_foe(r.k, r.p - Vector3.UP * 0.3)
+		if r.has("bug"): respawn.erase(r); spawn_bug(world.ground(world.bugs_at[r.bug][0], world.bugs_at[r.bug][1]) + Vector3.UP * 1.25, r.bug)
+		elif player.global_position.distance_to(r.p) > 26 and (boss == null or flags.has("maw") or r.p.distance_to(boss.global_position) > 16 or boss.state == "sleep"): respawn.erase(r); spawn_foe(r.k, r.p - Vector3.UP * 0.3)
 
 func toggle_lock() -> void:
 	if lock: lock = null; sfx("menumove"); return
@@ -489,15 +555,18 @@ func versus(b: Node3D) -> void:
 func boss_won(b: Node3D) -> void:
 	flags[b.flag] = true; foe_boss = null; lock = null; _heat = 0; for s in darts: s.n.queue_free()
 	darts.clear(); if b is Bramblemaw: b.finish()
-	player.max_hp += 2; player.hp = player.max_hp; grow[b.form] = maxi(int(grow.get(b.form, 0)), Elements.GROW[0]); after(1.2, func() -> void: sfx("victory", 6); player.act("cheer", 1.6); hud.banner("%s is beaten!" % b.title, "Fenna gains a heart.", Color(1, 0.6, 0.8)))
-	after(5.8, func() -> void: rescue(b.form); Fx.sparkle(world, player.global_position + Vector3.UP, Elements.color(b.form), 70)); save()
+	_hearts(); player.hp = player.max_hp; grow[b.form] = maxi(int(grow.get(b.form, 0)), Elements.GROW[0]); after(1.2, func() -> void: sfx("victory", 6); player.act("cheer", 1.6); hud.banner("%s is beaten!" % b.title, "Fenna gains a heart.", Color(1, 0.6, 0.8)))
+	after(5.8, func() -> void:
+		rescue(b.form); Fx.sparkle(world, player.global_position + Vector3.UP, Elements.color(b.form), 70)
+		if b is Karstback and is_instance_valid(world.heartstone): world.heartstone.visible = true; sfx("shimmer", 2))
+	save()
 
 func _items() -> void:
 	var c := player.global_position + Vector3.UP * 0.7
 	for i in world.motes.size():
 		var m := world.motes[i]
-		if is_instance_valid(m) and m.position.distance_to(c) < 1.45: var lv := level("fenna"); got.append(i); m.queue_free(); sfx("collect"); _fenna_check(lv); Fx.sparkle(world, m.position, Color(1, 0.8, 0.3), 16); player.energy = minf(1, player.energy + 0.3); hud.mote_pop(); if got.size() == world.motes.size(): player.max_hp += 2; player.hp = player.max_hp; hud.banner("Every glimmer mote found!", "Fenna gains a heart.", Color(1, 0.8, 0.3)); save()
-	if is_instance_valid(world.heartstone) and world.heartstone.position.distance_to(c) < 1.7: win()
+		if is_instance_valid(m) and m.position.distance_to(c) < 1.45: var lv := level("fenna"); got.append(world.mote_base + i); m.queue_free(); sfx("collect"); _fenna_check(lv); Fx.sparkle(world, m.position, Color(1, 0.8, 0.3), 16); player.energy = minf(1, player.energy + 0.3); hud.mote_pop(); if motes_here() == world.motes.size(): flags["all%d" % world.mote_base] = true; _hearts(); player.hp = player.max_hp; hud.banner("Every glimmer mote in %s found!" % world.title, "Fenna gains a heart.", Color(1, 0.8, 0.3)); save()
+	if is_instance_valid(world.heartstone) and world.heartstone.visible and world.heartstone.position.distance_to(c) < 1.7: win()
 
 func _fenna_check(lv: int) -> void: if level("fenna") > lv: fenna_up()
 func fenna_up() -> void:
@@ -505,41 +574,87 @@ func fenna_up() -> void:
 	if level("fenna") in [3, 6]: hud.banner("Fenna learned %s!" % Forms.POWER.fenna[0 if level("fenna") == 3 else 1], "Glimmer motes make her own magic grow.", Color(1, 0.88, 0.45))
 
 func win() -> void:
-	if flags.has("won"): return
-	flags.won = true; player.act("cheer", 1.6); sfx("victory", 6); Fx.sparkle(world, world.heartstone.position, Color(0.5, 1, 0.6), 90); Fx.ring(world, world.heartstone.position, Color(0.5, 1, 0.6), 7.0); world.heartstone.queue_free(); world.heartstone = null; sfx("heartstone", 0); shake(0.4); player.hp = player.max_hp
-	hud.banner("Forest Heartstone recovered!", "That is the end of this preview. Keep exploring if you like.", Color(0.5, 1, 0.6)); save()
+	if flags.has(world.won_flag): return
+	var c := Color(0.5, 1, 0.6) if world.region == "glade" else Color(0.5, 0.9, 1.0)
+	flags[world.won_flag] = true; player.act("cheer", 1.6); sfx("victory", 6); Fx.sparkle(world, world.heartstone.position, c, 90); Fx.ring(world, world.heartstone.position, c, 7.0); world.heartstone.queue_free(); world.heartstone = null; sfx("heartstone", 0); shake(0.4); player.hp = player.max_hp
+	if world.region == "glade": hud.banner("Forest Heartstone recovered!", "The waygate beside the start of the glade has woken up. It leads to Sunfall Canyon.", c); world.gate_awake(true); sfx("gate")
+	else: hud.banner("Glowdeep Heartstone recovered!", "That is the end of this preview. Keep exploring if you like.", c)
+	save()
+
+## Walking into a waygate.
+func _gates(dt: float) -> void:
+	gate_cd = maxf(0, gate_cd - dt); var g := world.v3(world.d.gate) - player.global_position; if absf(g.y) > 3 or Vector2(g.x, g.z).length() > 1.5: return
+	if gate_cd > 0: return
+	if world.region == "glade" and not flags.has("won"): gate_cd = 12.0; hud.say("The waygate is asleep. A Heartstone would wake it. One shines on the island in the pond, behind the cliff."); return
+	travel("canyon" if world.region == "glade" else "glade")
+
+## The canyon's own puzzles: the plates before the door and the hot vents.
+func _canyon(dt: float) -> void:
+	var cw := world as CanyonWorld
+	if not flags.has("sungate"):
+		var down := 0
+		for q: Dictionary in cw.plates:
+			var on := held_down(q); q.on = move_toward(q.on, 1.0 if on else 0.0, dt * 5); q.n.position.y = q.y - 0.10 * q.on; q.mat.albedo_color = Color(0.55, 0.36, 0.2).lerp(Color(2.2, 1.7, 0.8), q.on); q.light.light_energy = 2.4 * q.on
+			if on: down += 1; if not q.get("was", false): sfx("land"); sfx("shimmer", -8)
+			q.was = on
+		if down == 2: flags.sungate = true; cw.open_gate(); sfx("gate", 4); sfx("quake", 0); shake(0.6); hud.say("The sun gate is open."); save()
+	for i in cw.vents.size():
+		var v: Dictionary = cw.vents[i]; if v.shut: continue
+		var d: Vector3 = player.global_position - v.p; d.y = 0; if d.length() < 4.4 and player.invuln <= 0 and player.burrow <= 0: player.hurt(1, v.p)
+func held_down(q: Dictionary) -> bool:
+	for n: Variant in [player] + out: if is_instance_valid(n) and Vector2(n.global_position.x - q.p.x, n.global_position.z - q.p.z).length() < 1.35 and absf(n.global_position.y - q.p.y) < 1.2: return true
+	return false
+
+## Frost breath: hurts foes, turns water into floes and freezes vents shut.
+var floes: Array = []
+func frost(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
+	for e in enemies.duplicate():
+		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.4: e.burn = 0.35; e.damage(1 + stage("frostmaw"), dir * 0.4, "frostmaw")
+	if world.in_pool(c) and world.height(c.x, c.z) < -0.35 and player.global_position.y < 2.5: _floe(Vector3(c.x, 0, c.z))
+	for i in world.vents.size():
+		var v: Dictionary = world.vents[i]; if v.shut or Vector2(v.p.x - c.x, v.p.z - c.z).length() > r + 2.6: continue
+		v.hp -= dt / 0.9; sfx_loop("melt", 0.3); if v.hp <= 0: vent_shut(i)
+func vent_shut(i: int) -> void: flags["vent%d" % i] = true; (world as CanyonWorld).shut_vent(i); sfx("crystal", 3); shake(0.25); hud.say("The vent is frozen shut. The way is clear."); save()
+func _floe(p: Vector3) -> void:
+	floes = floes.filter(func(n: Variant) -> bool: return is_instance_valid(n)); for n: Node3D in floes: if Vector2(n.position.x - p.x, n.position.z - p.z).length() < 1.7: return
+	var b := StaticBody3D.new(); b.collision_layer = GladeWorld.SOLID; b.position = p - Vector3(0, 0.22, 0); world.add_child(b); floes.append(b); var cy := CylinderShape3D.new(); cy.radius = 1.55; cy.height = 0.5; var cs := CollisionShape3D.new(); cs.shape = cy; b.add_child(cs)
+	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 1.6; c.bottom_radius = 1.25; c.height = 0.5; c.radial_segments = 9; var cm := ShaderMaterial.new(); cm.shader = load("res://shaders/crystal.gdshader"); cm.set_shader_parameter("color", Color(0.78, 0.94, 1.0)); cm.set_shader_parameter("glow", 0.18); c.material = cm; m.mesh = c; m.rotation.y = p.x * 3; b.add_child(m)
+	m.scale = Vector3(0.1, 1, 0.1); sfx("crystal", -8); Fx.sparkle(world, p, Color(0.7, 0.95, 1), 12); var t := b.create_tween(); t.tween_property(m, "scale", Vector3.ONE, 0.25); t.tween_interval(13.0); t.tween_property(m, "scale", Vector3(0.6, 0.5, 0.6), 1.5); t.tween_callback(b.queue_free)
+
+## Burrowfang has passed under the stockade.
+func undermine() -> void:
+	if flags.has("stakes"): return
+	flags.stakes = true; (world as CanyonWorld).fell_stakes(); sfx("break", 2); sfx("quake", -2); shake(0.7); hud.say("The stakes have nothing to stand on any more. The way north is open."); save()
 
 func fainted() -> void:
 	state = "faint"; sfx("enemydie"); hud.fade(func() -> void:
-		if boss.state == "fight": boss.reset()
-		if foe_boss == golem: golem.reset()
+		if boss and boss.state == "fight": boss.reset()
+		if foe_boss and foe_boss != boss: foe_boss.reset()
 		foe_boss = null
-		lock = null; player.hp = player.max_hp; player.set_form("fenna", false); player.global_position = world.v3(world.d.spawn) + Vector3.UP * 0.4; player.velocity = Vector3.ZERO; player.reset_physics_interpolation(); cam_yaw = 0; player.yaw = 0; player.invuln = 2; state = "play")
+		lock = null; player.hp = player.max_hp; player.set_form("fenna", false); player.global_position = world.wake_at(player.global_position) + Vector3.UP * 0.4; player.velocity = Vector3.ZERO; player.reset_physics_interpolation(); cam_yaw = 0; player.yaw = 0; player.invuln = 2; state = "play")
 
 var _hint_t := 0.0
+func _hints() -> Array:
+	if world.region == "glade": return [["ice", world.d.ice, 8.0, "emberclaw", "A wall of ice seals this gap. Flame would melt it.", "Hold %s to breathe flame on the ice." % act("Flame")], ["wall", world.d.cracked, 9.0, "stonehorn", "This rock is cracked right through. A heavy charge would break it.", "Use %s on the cracked rock." % act("Charge")], ["dive", [38, 0, 10], 9.0, "tidefin", "The cliff stands right in the pond. There must be a gap below the water.", "Use %s to dive, then swim under the arch." % act("Dive")]]
+	return [["stakes", [1.4, 0, 19.5], 9.0, "burrowfang", "Blighted stakes, packed too tight to squeeze through and too wet to burn. Something could dig under them.", "Use %s and dig right under the stakes." % act("Burrow")], ["sungate", [0, 0, -1], 7.0, "burrowfang", "Two stone plates in front of a shut door. Both have to be held down at once.", "Two plates, one door. Throw two creatures from the pouch and they will hold the plates down."],
+		["vent0", [2.2, 0, -47], 8.0, "frostmaw", "Scalding steam fills the tunnel. A freezing breath could shut the vent.", "Hold %s to freeze the vent shut." % act("Frost")], ["karst_seen", [26, 0, -48], 7.0, "karstback", "Something heavy is breathing in there.", ""]]
 func _hint() -> void:
 	_hint_t -= get_process_delta_time(); if _hint_t > 0: return
 	var p := player.global_position
-	for h in [["ice", world.d.ice, 8.0, "emberclaw", "A wall of ice seals this gap. Flame would melt it.", "Hold %s to breathe flame on the ice." % act("Flame")], ["wall", world.d.cracked, 9.0, "stonehorn", "This rock is cracked right through. A heavy charge would break it.", "Use %s on the cracked rock." % act("Charge")], ["dive", [38, 0, 10], 9.0, "tidefin", "The cliff stands right in the pond. There must be a gap below the water.", "Use %s to dive, then swim under the arch." % act("Dive")]]:
+	for h in _hints():
 		if flags.has(h[0]) or flags.has("hint_" + h[0] + str(h[3] in unlocked)): continue
 		if Vector2(p.x - h[1][0], p.z - h[1][2]).length() < h[2]: flags["hint_" + h[0] + str(h[3] in unlocked)] = true; hud.say(h[5] if h[3] in unlocked else h[4]); _hint_t = 4; return
 
 func save() -> void:
 	if save_path == "": return
-	var f := FileAccess.open(save_path, FileAccess.WRITE); if f: var p := player.safe; f.store_string(JSON.stringify({"v": 1, "unlocked": unlocked, "motes": got, "flags": flags, "caught": caught, "grow": grow, "glow": trail(), "pos": [p.x, p.y, p.z], "hp": player.hp}))
+	var f := FileAccess.open(save_path, FileAccess.WRITE); if f: var p := player.safe; f.store_string(JSON.stringify({"v": 1, "unlocked": unlocked, "motes": got, "flags": flags, "caught": caught, "grow": grow, "glow": trail(), "region": world.region, "pos": [p.x, p.y, p.z], "hp": player.hp}))
 func has_save() -> bool: return FileAccess.file_exists(save_path)
 func load_game() -> void:
 	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path)); if not s is Dictionary: return
-	for id in s.unlocked: if id != "fenna": rescue(id, true)
-	for i in s.motes: got.append(int(i)); if is_instance_valid(world.motes[int(i)]): world.motes[int(i)].queue_free()
-	caught = s.get("caught", {}); grow = s.get("grow", {}); for i in int(s.get("glow", 0)): spawn_bug(player.global_position).state = "trail"
-	flags = s.flags; if flags.has("maw"): player.max_hp += 2; boss.state = "done"; for h in boss.heads: h.queue_free()
-	if flags.has("golem"): player.max_hp += 2; golem.finish()
-	for q in [["maw", "bramblemaw"], ["golem", "prismgolem"]]: if flags.has(q[0]): grow[q[1]] = maxi(int(grow.get(q[1], 0)), Elements.GROW[0]); if q[1] not in unlocked: rescue(q[1], true)
-	if flags.has("gloom"): player.max_hp += 2; world.moon.visible = false
-	if flags.has("maw"): boss.heads.clear(); boss.body.scale = Vector3(1.0, 0.45, 1.0) * Bramblemaw.BIG
-	if got.size() == world.motes.size(): player.max_hp += 2
-	if flags.has("wall") and world.cracked: world.cracked.queue_free(); world.cracked = null
-	if flags.has("ice") and world.ice: world.ice.queue_free(); world.ice = null
-	if flags.has("won") and world.heartstone: world.heartstone.queue_free(); world.heartstone = null
+	unlocked.assign(s.unlocked); got.clear(); for i in s.motes: got.append(int(i))
+	caught = s.get("caught", {}); grow = s.get("grow", {}); flags = s.flags; if got.size() >= 25: flags.all0 = true
+	for q in [["maw", "bramblemaw"], ["golem", "prismgolem"], ["karst", "karstback"]]: if flags.has(q[0]): grow[q[1]] = maxi(int(grow.get(q[1], 0)), Elements.GROW[0]); if q[1] not in unlocked: unlocked.append(q[1])
+	if s.get("region", "glade") != world.region: move_to(s.region)
+	else: restore()
+	for i in int(s.get("glow", 0)): spawn_bug(player.global_position).state = "trail"
 	player.global_position = world.v3(s.pos) + Vector3.UP * 0.5; player.safe = player.global_position; player.hp = clampi(int(s.hp), 2, player.max_hp); player.reset_physics_interpolation()

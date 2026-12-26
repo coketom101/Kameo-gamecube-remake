@@ -13,6 +13,8 @@ MUSIC = {
     "music_quiet": ("MysticalTheme.ogg", 0.0, 88.0, 4.0),
     "music_battle": ("HeroicMinority.ogg", 42.0, 118.0, 2.0),
     "music_boss": ("BattleWinter.ogg", 14.0, 134.0, 2.5),
+    "music_canyon": ("Steeps.ogg", 0.0, 100.0, 3.0),
+    "music_deep": ("MysticalCaverns.ogg", 0.0, 90.0, 4.0),
 }
 SFX = {
     "quake": "cinematic-hits/cinematic-slam-big", "blast": "booms-and-bass/boom-hit-strong", "whirl": "whooshes/whoosh-slow-hard", "gather": "risers-and-fallers/riser-1s-soft", "ultra": "cinematic-hits/cinematic-drum-massive",

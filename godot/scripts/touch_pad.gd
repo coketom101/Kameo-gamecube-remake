@@ -19,10 +19,10 @@ func setup(g: Game, h: Hud) -> void:
 
 func buttons() -> Array:
 	var r := size.x - hud.inset.y; var b := size.y; var f := game.player.form if game.player else "fenna"
-	var a := [["jump", Vector2(r - 100, b - 104), 62.0, "Jump", Color(0.45, 0.85, 0.55)], ["attack", Vector2(r - 236, b - 82), 50.0, {"fenna": "Bolt", "stonehorn": "Horn", "emberclaw": "Claw", "tidefin": "Bubble", "clingtail": "Tongue", "galecrest": "Dart", "magmaback": "Fist", "lumisprite": "Glint", "bramblemaw": "Bite", "prismgolem": "Fists"}[f], Color(1, 0.82, 0.4)], ["dodge", Vector2(r - 84, b - 236), 40.0, "Dodge", Color(0.6, 0.8, 1)]]
+	var a := [["jump", Vector2(r - 100, b - 104), 62.0, "Jump", Color(0.45, 0.85, 0.55)], ["attack", Vector2(r - 236, b - 82), 50.0, {"fenna": "Bolt", "stonehorn": "Horn", "emberclaw": "Claw", "tidefin": "Bubble", "clingtail": "Tongue", "galecrest": "Dart", "magmaback": "Fist", "lumisprite": "Glint", "bramblemaw": "Bite", "prismgolem": "Fists", "burrowfang": "Claws", "frostmaw": "Bite", "karstback": "Slam"}[f], Color(1, 0.82, 0.4)], ["dodge", Vector2(r - 84, b - 236), 40.0, "Dodge", Color(0.6, 0.8, 1)]]
 	a.append(["pouch", Vector2(r - 350, b - 92), 42.0, "Recall" if game.out.size() > 0 else "Pouch", Color(0.85, 0.6, 1)]); a.append(["lock", Vector2(r - 70, b - 340), 32.0, "Lock", Color(1, 0.9, 0.45)])
 	if game.can_catch(): a.append(["catch", Vector2(r - 340, b - 206), 54.0, "Catch!", Color(1, 0.93, 0.5)])
-	if f not in ["fenna", "clingtail"]: a.append(["special", Vector2(r - 212, b - 206), 50.0, {"stonehorn": "Charge", "emberclaw": "Flame", "tidefin": "Dive", "galecrest": "Soar", "magmaback": "Bomb", "lumisprite": "Flare", "bramblemaw": "Breath", "prismgolem": "Row"}[f], Color(1, 0.5, 0.4)])
+	if f not in ["fenna", "clingtail"]: a.append(["special", Vector2(r - 212, b - 206), 50.0, {"stonehorn": "Charge", "emberclaw": "Flame", "tidefin": "Dive", "galecrest": "Soar", "magmaback": "Bomb", "lumisprite": "Flare", "bramblemaw": "Breath", "prismgolem": "Row", "burrowfang": "Rise" if game.player.burrow > 0 else "Burrow", "frostmaw": "Frost", "karstback": "Roll"}[f], Color(1, 0.5, 0.4)])
 	var lv := game.level(f); if lv >= 3: a.append(["power", Vector2(r - 440, b - 176), 38.0, "Power", Color(0.55, 0.8, 1)])
 	if lv >= 6: a.append(["ultra", Vector2(r - 160, b - 318), 40.0, "Ultra", Color(1, 0.85, 0.35) if game.player.energy >= 0.95 else Color(0.5, 0.5, 0.5)])
 	a.append(["pause", Vector2(size.x * 0.5, 34), 26.0, "II", Color(0.8, 0.85, 0.9)])

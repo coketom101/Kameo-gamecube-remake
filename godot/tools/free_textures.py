@@ -14,13 +14,20 @@ SETS = {
     "path": ("forrest_sand_01", (92, 64, 42), (150, 113, 74), (196, 160, 112), 0.9, 0.2),
     "rock": ("marble_cliff_01", (52, 47, 50), (122, 114, 108), (172, 162, 146), 1.0, 0.22),
     "sand": ("coast_sand_01", (140, 118, 78), (184, 162, 114), (222, 204, 156), 0.8, 0.15),
+    "canyon_rock": ("cliff_side", (112, 52, 28), (190, 108, 58), (236, 172, 104), 0.95, 0.30),
+    "canyon_ground": ("mud_cracked_dry_03", (150, 96, 54), (206, 150, 92), (232, 186, 126), 0.55, 0.12),
+    "canyon_path": ("worn_rock_natural_01", (168, 110, 64), (216, 162, 102), (240, 200, 142), 0.6, 0.10),
+    "cave_rock": ("dry_riverbed_rock", (28, 40, 52), (72, 94, 108), (124, 150, 156), 1.0, 0.10),
     "bark": ("tree_bark_03", (92, 80, 70), (180, 170, 156), (232, 224, 206), 1.0, 0.10),
 }
 
 
 def main(src):
     os.makedirs(OUT, exist_ok=True)
+    only = sys.argv[2:]
     for name, (photo, dark, mid, light, contrast, hue) in SETS.items():
+        if only and name not in only:
+            continue
         im = Image.open(os.path.join(src, photo + "_diff.jpg")).convert("RGB").resize((1024, 1024), Image.LANCZOS)
         im = im.filter(ImageFilter.MedianFilter(5))                    # brushy, no photo noise
         a = np.asarray(im, np.float32) / 255

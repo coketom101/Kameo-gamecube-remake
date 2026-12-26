@@ -49,9 +49,10 @@ static func burst(parent: Node, pos: Vector3, o: Dictionary) -> void:
 static func sparkle(parent: Node, pos: Vector3, c: Color, n := 26) -> void:
 	burst(parent, pos, {"n": n, "c": Color(c.r * 1.8, c.g * 1.8, c.b * 1.8), "c2": c, "v": 5.0, "damp": 5.0, "size": 0.22, "life": 0.7, "light": 2.0})
 
+static var earth := Color(0.72, 0.62, 0.46)  # what the ground of this region is made of
 static func dust(parent: Node, pos: Vector3, n := 6, s := 0.6) -> void:
 	var big := maxf(0, s - 0.6)  # a giant's dust spreads out in a thin ring, so it never hides the giant
-	burst(parent, pos, {"n": mini(n, 14), "c": Color(0.72, 0.62, 0.46, 0.55 / (1.0 + big * 2.2)), "add": false, "tex": "smoke", "v": 1.6 + big * 2.4, "dir": Vector3.UP, "spread": 80.0, "g": Vector3(0, 0.6, 0), "size": s, "life": 0.7, "end": 1.4, "r": 0.15 + big * 0.9})
+	burst(parent, pos, {"n": mini(n, 14), "c": Color(earth, 0.55 / (1.0 + big * 2.2)), "add": false, "tex": "smoke", "v": 1.6 + big * 2.4, "dir": Vector3.UP, "spread": 80.0, "g": Vector3(0, 0.6, 0), "size": s, "life": 0.7, "end": 1.4, "r": 0.15 + big * 0.9})
 
 static func ring(parent: Node, pos: Vector3, c: Color, radius := 2.4) -> void:
 	var m := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.92; t.outer_radius = 1.0; t.rings = 32

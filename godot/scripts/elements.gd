@@ -3,7 +3,8 @@ extends Object
 ## Stone, fire, water and leaf: who has which, what each foe needs, and how creatures grow by eating glow.
 
 const COL := {"light": Color(1.0, 0.86, 0.45), "stone": Color(0.86, 0.68, 0.42), "fire": Color(1.0, 0.45, 0.15), "water": Color(0.30, 0.78, 1.0), "leaf": Color(0.50, 0.90, 0.35), "prism": Color(1.0, 0.72, 0.95)}
-const OF := {"fenna": "light", "stonehorn": "stone", "charge": "stone", "emberclaw": "fire", "fire": "fire", "tidefin": "water", "clingtail": "leaf", "galecrest": "light", "magmaback": "fire", "lumisprite": "light", "thornling": "leaf", "boulderling": "stone", "cinderling": "fire", "rimeling": "water", "thornguard": "leaf", "bramblemaw": "prism", "prismgolem": "prism"}
+const OF := {"fenna": "light", "stonehorn": "stone", "charge": "stone", "emberclaw": "fire", "fire": "fire", "tidefin": "water", "clingtail": "leaf", "galecrest": "light", "magmaback": "fire", "lumisprite": "light", "thornling": "leaf", "boulderling": "stone", "cinderling": "fire", "rimeling": "water", "thornguard": "leaf", "bramblemaw": "prism", "prismgolem": "prism",
+	"burrowfang": "stone", "frostmaw": "water", "dustscale": "stone", "gloomflit": "light", "karstback": "stone", "spin": "stone"}
 ## need: only these elements get through the shell. weak: takes double from this one.
 const FOES := {
 	"thornling": {"title": "Thornling", "model": "bramble", "need": [], "weak": "fire", "hp": 6, "speed": 3.7, "size": "Height 1.2 m    Weight 38 kg", "about": "Its roots split Boulderling stone."},
@@ -11,19 +12,23 @@ const FOES := {
 	"cinderling": {"title": "Cinderling", "model": "cinderling", "need": ["water"], "weak": "", "hp": 6, "speed": 4.5, "size": "Height 1.5 m    Weight 30 kg", "about": "Melts Rimeling ice."},
 	"rimeling": {"title": "Rimeling", "model": "rimeling", "need": ["fire"], "weak": "", "hp": 8, "speed": 3.3, "size": "Height 1.4 m    Weight 64 kg", "about": "Its cold puts out Cinderling fire."},
 	"thornguard": {"title": "Thornguard", "model": "thornguard", "need": [], "weak": "fire", "hp": 22, "speed": 3.0, "size": "Height 2.6 m    Weight 640 kg", "about": "Its stump shield stops blows from the front."},
+	"dustscale": {"title": "Dustscale", "model": "dustscale", "need": [], "weak": "water", "hp": 9, "speed": 5.0, "size": "Length 2.3 m    Weight 55 kg", "about": "Swims under the sand and bursts out."},
+	"gloomflit": {"title": "Gloomflit", "model": "gloomflit", "need": ["light"], "weak": "", "hp": 5, "speed": 5.2, "size": "Wingspan 2.6 m    Weight 4 kg", "about": "Made of cave dark. Only light can touch it."},
+	"karstback": {"title": "Karstback", "model": "karstback", "need": [], "weak": "", "hp": 84},
 	"prismgolem": {"title": "Prism Golem", "model": "prismgolem", "need": ["water"], "weak": "", "hp": 70},
 	"maw_stone": {"title": "Stone Maw", "model": "maw_stone", "need": ["stone", "leaf"], "weak": "", "hp": 24},
 	"maw_fire": {"title": "Ember Maw", "model": "maw_fire", "need": ["water"], "weak": "", "hp": 22},
 	"maw_frost": {"title": "Frost Maw", "model": "maw_frost", "need": ["fire"], "weak": "", "hp": 24},
 }
-const WHO := {"stone": "Stonehorn", "fire": "Emberclaw", "water": "Tidefin", "leaf": "Clingtail"}
+const WHO := {"stone": "Stonehorn", "fire": "Emberclaw", "water": "Tidefin", "leaf": "Clingtail", "light": "Fenna"}
 const GROW := [5, 14, 30]  # glow eaten to reach stage 1, 2 and 3 (levels 3, 6 and 9)
 const LEVELS := [2, 5, 8, 11, 14, 19, 24, 30, 38]  # glow eaten to reach levels 2 to 10
 const MOTES := [2, 5, 7, 9, 12, 15, 18, 21, 25]  # Fenna grows with the glimmer motes she gathers instead
 const SIZE := [1.0, 1.18, 1.5, 2.5]  # the last stage towers over Fenna
 const NAMES := {"stonehorn": ["Pebblehorn", "Stonehorn", "Ridgehorn", "Mountainhorn"], "emberclaw": ["Emberkit", "Emberclaw", "Blazeclaw", "Infernoclaw"], "tidefin": ["Tidepup", "Tidefin", "Wavefin", "Tidelord"],
 	"clingtail": ["Stickling", "Clingtail", "Vinetail", "Cragclinger"], "galecrest": ["Breezling", "Galecrest", "Stormcrest", "Cyclonecrest"], "magmaback": ["Cinderback", "Magmaback", "Furnaceback", "Calderaback"], "lumisprite": ["Glimling", "Lumisprite", "Dawnsprite", "Starsprite"],
-	"bramblemaw": ["Bramblebud", "Bramblemaw", "Thornmaw", "Elder Bramblemaw"], "prismgolem": ["Prism Shard", "Prism Golem", "Prism Titan", "Prism Colossus"]}
+	"bramblemaw": ["Bramblebud", "Bramblemaw", "Thornmaw", "Elder Bramblemaw"], "prismgolem": ["Prism Shard", "Prism Golem", "Prism Titan", "Prism Colossus"],
+	"burrowfang": ["Burrowkit", "Burrowfang", "Quillfang", "Bedrockfang"], "frostmaw": ["Frostcub", "Frostmaw", "Rimemaw", "Glaciermaw"], "karstback": ["Karstling", "Karstback", "Geodeback", "Mountainback"]}
 
 static func of(id: String) -> String: return OF.get(id, "light")
 static func color(id: String) -> Color: return COL[of(id)]

@@ -1,6 +1,9 @@
 class_name GladeWorld
 extends Node3D
 ## Whisperwood Glade: builds terrain, plants, water, light and the puzzle pieces from the generated layout.
+## Other places extend this and replace the parts that differ (see canyon_world.gd).
+
+static func make(region_: String) -> GladeWorld: return CanyonWorld.new() if region_ == "canyon" else GladeWorld.new()
 
 const SOLID := 1
 const BLOCK := 8  # invisible walls that stop bodies but not the camera
@@ -11,6 +14,20 @@ const GOLEM := [-46, 43]
 const WINDS := [[16, -25, 13.0], [25, 1, 11.0], [-16, 8, 10.0]]  # x, z, height of the rising wind
 const HOLD := {"clingtail": [22, -2], "galecrest": [24, -46], "magmaback": [-19, -38], "lumisprite": [-46, 22]}  # cages added after the first layout
 const GLOOM := [-54, -49, 7.0]
+# what a region puts where; other regions set their own in _init
+var region := "glade"
+var title := "Whisperwood Glade"
+var wild: Array = WILD
+var bugs_at: Array = BUGS
+var winds: Array = WINDS
+var hold: Dictionary = HOLD
+var pool := [42.0, 10.0, 23.0, 25.0]  # middle and half size of the water
+var files := ""  # what the layout's file names start with
+var mote_base := 0  # motes are saved by number, a hundred to a region
+var won_flag := "won"
+var plates: Array = []
+var vents: Array = []
+var palisade: StaticBody3D
 var mists: Array = []  # [centre, material list, how thick]
 var gloom_open := 0.0
 var gloom_at := Vector3.ZERO
@@ -43,12 +60,21 @@ func tex(name_: String) -> Texture2D:
 	return load(free) if ResourceLoader.exists(free) else load("res://assets/textures/%s.png" % name_)
 
 func _ready() -> void:
-	d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/glade.json"))
+	if d.is_empty(): d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/%s.json" % region))
 	n = int(d.size); step = d.step; half = d.half
-	hgt = FileAccess.get_file_as_bytes("res://assets/world/height.bin").to_float32_array()
-	paint = FileAccess.get_file_as_bytes("res://assets/world/paint.bin").to_float32_array()
+	hgt = FileAccess.get_file_as_bytes("res://assets/world/%sheight.bin" % files).to_float32_array()
+	paint = FileAccess.get_file_as_bytes("res://assets/world/%spaint.bin" % files).to_float32_array()
 	noise = load("res://assets/textures/detail.png")
 	_light(); _terrain(); _far(); _water(); _plants(); _grass(); _puzzles(); _blockers(); _air(); _winds(); _murk()
+
+## Is there water deep enough to swim in here?
+func wet(p: Vector3) -> bool: return in_pool(p) and height(p.x, p.z) < -0.35
+func in_pool(p: Vector3) -> bool: return absf(p.x - pool[0]) < pool[2] and absf(p.z - pool[1]) < pool[3]
+## Where Fenna wakes up after fainting, and which music suits a place.
+func wake_at(_p: Vector3) -> Vector3: return v3(d.spawn)
+func mood(p: Vector3) -> String: return "quiet" if p.y > 5.5 or p.x < -38 else "glade"
+## Called every frame with the camera's place, so a region can change its light.
+func eye_at(_p: Vector3, _dt: float) -> void: pass
 
 func height(x: float, z: float) -> float:
 	var fx := clampf((x + half) / step, 0, n - 1.001); var fz := clampf((z + half) / step, 0, n - 1.001)
@@ -63,7 +89,7 @@ func ground(x: float, z: float) -> Vector3: return Vector3(x, height(x, z), z)
 
 ## How strongly the wind lifts at a point, 0 outside the columns.
 func lift(p: Vector3) -> float:
-	for w in WINDS: if Vector2(p.x - w[0], p.z - w[1]).length() < 2.1 and p.y < height(w[0], w[1]) + w[2]: return 1.0
+	for w in winds: if Vector2(p.x - w[0], p.z - w[1]).length() < 2.1 and p.y < height(w[0], w[1]) + w[2]: return 1.0
 	return 0.0
 
 func _murk() -> void:
@@ -73,14 +99,14 @@ func _murk() -> void:
 	moon = Node3D.new(); moon.position = c + Vector3.UP * 1.3; add_child(moon); var h := MeshInstance3D.new(); h.mesh = prop("heartstone"); h.scale = Vector3.ONE * 0.7; var hm := (h.mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial; hm.set_shader_parameter("color", Color(0.75, 0.8, 1.6)); hm.set_shader_parameter("glow", 1.4); h.material_override = hm; moon.add_child(h); var l := OmniLight3D.new(); l.light_color = Color(0.75, 0.8, 1); l.omni_range = 7; l.light_energy = 1.6; moon.add_child(l)
 
 func _winds() -> void:
-	for w in WINDS:
+	for w in winds:
 		var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 2.3; c.bottom_radius = 1.7; c.height = w[2]; c.cap_top = false; c.cap_bottom = false; c.radial_segments = 20; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/updraft.gdshader"); sm.set_shader_parameter("noise_tex", noise); c.material = sm; m.mesh = c; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.position = ground(w[0], w[1]) + Vector3.UP * w[2] * 0.5
 		var p := Fx.particles({"n": 26, "once": false, "life": 2.0, "c": Color(1.3, 1.5, 1.4, 0.8), "c2": Color(0.8, 1, 0.9, 0.5), "v": w[2] * 0.55, "dir": Vector3.UP, "spread": 4.0, "damp": 0.0, "g": Vector3.ZERO, "size": 0.14, "box": Vector3(1.4, 0.2, 1.4), "end": 0.6}); add_child(p); p.position = ground(w[0], w[1]) + Vector3.UP * 0.3
 
 func v3(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
 
 func _light() -> void:
-	sun = DirectionalLight3D.new(); add_child(sun)
+	Fx.earth = Color(0.72, 0.62, 0.46); sun = DirectionalLight3D.new(); add_child(sun)
 	sun.rotation_degrees = Vector3(-44, 52, 0); sun.light_color = Color(1.0, 0.92, 0.74); sun.light_energy = 1.75
 	sun.shadow_enabled = true; sun.directional_shadow_max_distance = 85; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.shadow_blur = 1.3; sun.light_angular_distance = 0.6; sun.directional_shadow_split_1 = 0.09; sun.directional_shadow_split_2 = 0.24
@@ -147,7 +173,7 @@ func _body(sh: Shape3D, t: Transform3D, layer: int, parent: Node = self) -> Stat
 	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); cs.shape = sh; b.add_child(cs); b.transform = t; b.collision_layer = layer; b.collision_mask = 0; parent.add_child(b); return b
 
 func _far() -> void:
-	var a := FileAccess.get_file_as_bytes("res://assets/world/far.bin").to_float32_array(); var m := int(a[0])
+	var a := FileAccess.get_file_as_bytes("res://assets/world/%sfar.bin" % files).to_float32_array(); var m := int(a[0])
 	var V := PackedVector3Array(); var C := PackedColorArray(); var I := PackedInt32Array()
 	for j in m:
 		for i in m:
@@ -159,8 +185,10 @@ func _far() -> void:
 			I.append_array([k, k + 1, k + m, k + 1, k + m + 1, k + m])
 	var st := SurfaceTool.new(); var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = V; arr[Mesh.ARRAY_COLOR] = C; arr[Mesh.ARRAY_INDEX] = I
 	st.create_from_arrays(arr); st.generate_normals(); st.set_material(terrain_mat())
-	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
-	# distant woods
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _woods(a, m, V)
+
+## Distant woods.
+func _woods(a: PackedFloat32Array, m: int, V: PackedVector3Array) -> void:
 	var ring := {}; var rng := RandomNumberGenerator.new(); rng.seed = 9
 	for i in 900:
 		var ang := rng.randf() * TAU; var r := rng.randf_range(82, 250); var x := cos(ang) * r; var z := sin(ang) * r
@@ -179,6 +207,10 @@ func _water() -> void:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/water.gdshader"); m.set_shader_parameter("noise_tex", noise); pm.material = m
 	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.position = Vector3(42, d.water, 10); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
+## Texture, brightness and grain size of the canyon and cave props.
+const PROPS := {"pillar": ["canyon_rock", 2.0, 0.22], "spire": ["canyon_rock", 2.0, 0.22], "slab": ["canyon_rock", 2.0, 0.24], "canyon_arch": ["canyon_rock", 2.0, 0.17], "stone_gate": ["canyon_path", 1.45, 0.4], "stone_door": ["canyon_path", 1.4, 0.4], "plate": ["canyon_path", 1.45, 0.5], "aloe": ["detail", 1.7, 0.6], "deadbush": ["bark", 1.5, 0.8], "palisade": ["bark", 1.5, 0.5], "ribs": ["detail", 1.75, 0.4],
+	"stalagmite": ["cave_rock", 2.7, 0.35], "vent": ["cave_rock", 2.7, 0.4], "glowcap": ["detail", 1.8, 0.8], "crystal_a": ["cave_rock", 2.4, 0.5], "crystal_b": ["cave_rock", 2.4, 0.5], "crystal_c": ["cave_rock", 2.4, 0.5]}
+var prop_tint := Color.WHITE  # the glade's grey rocks take on the colour of the region
 ## Mesh of a prop with game materials.
 func prop(id: String) -> Mesh:
 	if _mesh_cache.has(id): return _mesh_cache[id]
@@ -194,6 +226,9 @@ func prop(id: String) -> Mesh:
 			m.shader = load("res://shaders/crystal.gdshader"); m.set_shader_parameter("color", Color.WHITE)
 		else:
 			m.shader = load("res://shaders/prop.gdshader")
+			if PROPS.has(id): var q: Array = PROPS[id]; m.set_shader_parameter("tex", tex(q[0])); m.set_shader_parameter("gain", q[1]); m.set_shader_parameter("scale", q[2]); mesh.surface_set_material(i, m); continue
+			if prop_tint != Color.WHITE and id.begins_with("rock"): m.set_shader_parameter("tint", prop_tint)
+			if region == "canyon" and id.begins_with("rock"): m.set_shader_parameter("bare", 1.0); m.set_shader_parameter("tex", tex("canyon_rock")); m.set_shader_parameter("gain", 2.6); m.set_shader_parameter("scale", 0.24); mesh.surface_set_material(i, m); continue
 			var wood := id.begins_with("tree") or id in ["bush", "cage", "vine_wall"]
 			m.set_shader_parameter("tex", tex("bark" if wood else ("detail" if id == "mushroom" else "rock"))); m.set_shader_parameter("gain", 1.55 if wood else (2.0 if id == "mushroom" else 2.1))
 			m.set_shader_parameter("scale", 0.55 if wood else 0.33); m.set_shader_parameter("stretch", Vector2(1.0, 0.45) if wood else Vector2.ONE)
@@ -309,17 +344,26 @@ func _puzzles() -> void:
 	_piece("vine_wall", Vector3(d.vine[0], d.vine[1], d.vine[2] + 0.12))
 	for c in d.columns: _piece("column", v3(c), c[0], 1.0); var cy := CylinderShape3D.new(); cy.radius = 0.55; cy.height = 4.4; _body(cy, Transform3D(Basis.IDENTITY, v3(c) + Vector3.UP * 2.2), SOLID)
 	var pd := _piece("pedestal", v3(d.cages.tidefin)); var ps := CylinderShape3D.new(); ps.radius = 2.5; ps.height = 1.1; _body(ps, Transform3D(Basis.IDENTITY, pd.position + Vector3.UP * 0.25), SOLID)
+	_gate(); _caged(); _treasure()
+
+## The waygate between regions. Its veil stays dim until it is awake.
+var veil: MeshInstance3D
+func _gate() -> void:
 	var gt := _piece("waygate", v3(d.gate)); for sx: float in [-1.95, 1.95]: var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 5, 1.2); _body(bx, Transform3D(Basis.IDENTITY, gt.position + Vector3(sx, 2, 0)), SOLID)
-	var veil := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(3.9, 4.0); q.material = Fx.mat(true); q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; q.material.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material.albedo_color = Color(0.4, 0.9, 1.0, 0.55); veil.mesh = q; veil.position = gt.position + Vector3(0, 1.8, 0); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(veil)
-	# caged creatures
-	for id: String in HOLD: var hp0 := ground(HOLD[id][0], HOLD[id][1]); d.cages[id] = [hp0.x, hp0.y, hp0.z]
+	veil = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(3.9, 4.0); q.material = Fx.mat(true); q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; q.material.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material.albedo_color = Color(0.4, 0.9, 1.0, 0.55); veil.mesh = q; veil.position = gt.position + Vector3(0, 1.8, 0); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(veil)
+func gate_awake(on: bool) -> void: (veil.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.4, 0.9, 1.0, 0.55) if on else Color(0.25, 0.4, 0.55, 0.16)
+
+func _caged() -> void:
+	for id: String in hold: var hp0 := ground(hold[id][0], hold[id][1]); d.cages[id] = [hp0.x, hp0.y, hp0.z]
 	for id: String in d.cages:
 		var p := v3(d.cages[id]) + Vector3(0, 0.75 if id == "tidefin" else 0.0, 0)
 		var body := StaticBody3D.new(); body.collision_layer = SOLID; body.position = p; body.set_meta("kind", "cage"); body.set_meta("form", id); body.set_meta("hp", 3); add_child(body)
 		var mi := MeshInstance3D.new(); mi.mesh = prop("cage"); mi.scale = Vector3.ONE * (1.0 if id in ["stonehorn", "magmaback"] else 0.78); body.add_child(mi)
 		var cy := CylinderShape3D.new(); cy.radius = 2.1 * mi.scale.x; cy.height = 3.4; var c2 := CollisionShape3D.new(); c2.shape = cy; c2.position.y = 1.6; body.add_child(c2)
 		var m := CharModel.make(id); m.scale = Vector3.ONE * (0.8 if id == "stonehorn" else (0.62 if id == "magmaback" else 0.95)); m.rotation.y = {"stonehorn": PI, "emberclaw": PI, "tidefin": -PI / 2}.get(id, PI); body.add_child(m); cages[id] = body
-	# motes
+
+## Motes and the region's Heartstone.
+func _treasure() -> void:
 	for q2 in d.motes: motes.append(_mote(v3(q2)))
 	heartstone = Node3D.new(); heartstone.position = v3(d.heartstone); add_child(heartstone)
 	var hm := MeshInstance3D.new(); hm.mesh = prop("heartstone"); (hm.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("glow", 1.5); heartstone.add_child(hm)
@@ -352,7 +396,8 @@ func _air() -> void:
 	p.name = "Pollen"; p.preprocess = 6; add_child(p)
 
 func _process(dt: float) -> void:
-	_t += dt; gloom.set_shader_parameter("open", gloom_open); gloom.set_shader_parameter("light_at", gloom_at); moon.get_child(0).rotation.y = _t
+	_t += dt
+	if gloom: gloom.set_shader_parameter("open", gloom_open); gloom.set_shader_parameter("light_at", gloom_at); moon.get_child(0).rotation.y = _t
 	for i in motes.size():
 		if is_instance_valid(motes[i]): motes[i].get_child(0).position.y = sin(_t * 2.2 + i) * 0.09; motes[i].get_child(1).position.y = motes[i].get_child(0).position.y
 	if is_instance_valid(heartstone): heartstone.get_child(0).rotation.y = _t * 0.9; heartstone.get_child(0).position.y = sin(_t * 1.6) * 0.12

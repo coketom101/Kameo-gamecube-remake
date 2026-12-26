@@ -1,11 +1,14 @@
 # Next Tasks (build order)
 
 ## Godot version, next
-1. Get Thomas's view of preview 3 on his phone: frame rate with giants on screen, how the music sounds, how hard the Prism Golem is.
-2. Build the next places in Godot. The video shows canyons, caves, ruins and night scenes; the Godot version has only the glade.
-3. Port the remaining seven creatures. Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).
-4. Replace the synthesised sound effects that are left (`.wav` files) with free ones.
-5. Rebuild the hub, then the other regions.
+Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable preview after each step.
+1. Done: Sunfall Canyon and the Glowdeep (preview 4). Get his view of it on his phone: frame rate, how dark the cave is, how hard Karstback is.
+2. **Ruins and night areas.** The video has both; the game has neither.
+3. **A hub village** that links the regions, with people to talk to and side quests.
+4. **Two-creature team attacks** where elements combine, and **fusion forms** (he asked for these separately): two creatures become one new form with its own look and powers. Start with a few strong pairs.
+5. **Story scenes** with Fenna around the bosses and evolutions.
+6. Port the remaining five creatures. Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).
+7. Replace the synthesised sound effects that are left (`.wav` files) with free ones.
 
 ## C++ version
 

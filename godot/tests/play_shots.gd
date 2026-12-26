@@ -68,4 +68,29 @@ func _initialize() -> void:
 	if w.call("fly"): g.cam_pitch = -0.05; await sim(12); await shot(a[0], "fly")
 	if w.call("bomb"): put(-2, 38, 0.2, "magmaback"); await sim(20); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(70); await shot(a[0], "bomb"); p.bot = {"move": Vector3.ZERO}; p.yaw = 0; await sim(28); await shot(a[0], "blast")
 	if w.call("gloom"): put(-54, -39.5, 0.0); await sim(30); await shot(a[0], "gloom"); g.throw("lumisprite"); await sim(90); await shot(a[0], "gloom_lit")
+	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("c_")): await canyon(a[0], w, foe)
 	quit()
+
+## The second region.
+func canyon(dir: String, w: Callable, foe: Callable) -> void:
+	p.global_position = Vector3(0, 3, 54); g.move_to("canyon"); var cw := g.world as CanyonWorld; if OS.has_environment("FAST"): cw.quality(0)
+	g.hud.card.visible = false; g.caught = {"dustscale": 1, "gloomflit": 1}; for q in [["c_spawn", 0.5, 50, 0.1], ["c_arch", 0, 36, PI - 0.05], ["c_stakes", 0.6, 27, -0.05], ["c_east", 20, 32, -PI / 2], ["c_ribs", 20, 7, -PI / 2], ["c_plaza", -1.5, 9, -0.15], ["c_hall", -1, -16, 0.35], ["c_hall2", -6, -40, PI + 0.5], ["c_pool", 9.5, -27, -PI / 2], ["c_cage", -34, -31, PI / 2], ["c_arena", 27, -46, -PI / 2 - 0.1]]:
+		if w.call(q[0]): put(q[1], q[2], q[3]); await sim(70); await shot(dir, q[0])
+	if w.call("c_dust"): put(0, 44, 0.0, "stonehorn"); var e: Thornling = foe.call("dustscale", 0.6, 36.5); e.state = "chase"
+	if w.call("c_dust"): await sim(20); await shot(dir, "c_dust0"); for i in 300: await sim(1); if g.enemies[-1].state == "lunge": break
+	if w.call("c_dust"): await sim(12); await shot(dir, "c_dust1")
+	if w.call("c_burrow"): put(1.4, 26, 0.0, "burrowfang"); await sim(45); await shot(dir, "c_burrow0"); await sim(2); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); await run(0.0, 30); await shot(dir, "c_burrow1"); await run(0.0, 40); await shot(dir, "c_burrow2")
+	if w.call("c_plates"): put(0, 4, 0.0); await sim(10); g.throw("magmaback"); g.throw("clingtail"); for i in 700: await sim(1); if g.flags.has("sungate"): break
+	if w.call("c_plates"): await sim(95); await shot(dir, "c_plates")
+	if w.call("c_gloom"): put(-4, -30, 0.3); for x: float in [-6.5, -3.5]: var b: Thornling = foe.call("gloomflit", x, -36); b.state = "chase"
+	if w.call("c_gloom"): await sim(70); await shot(dir, "c_gloom")
+	if w.call("c_frost"): put(-1.6, -45.4, -0.7, "frostmaw"); await sim(20); await shot(dir, "c_vent"); p.energy = 1; p.bot = {"move": Vector3.ZERO, "special_hold": true}; await sim(24); await shot(dir, "c_frost"); await sim(60); p.bot = {"move": Vector3.ZERO}; await sim(20); await shot(dir, "c_frozen")
+	if w.call("c_floe"): put(11.3, -26, -PI / 2, "frostmaw"); p.bot = {"move": Vector3(0.9, 0, 0), "special_hold": true}; for i in 170: p.energy = 1; await sim(1)
+	if w.call("c_floe"): await sim(3); await shot(dir, "c_floe")
+	if w.call("c_boss"):
+		put(24.5, -48.6, -PI / 2 - 0.3); await sim(30); p.bot = {"move": Vector3(0.92, 0, 0.38)}
+		for i in 200: await sim(1); if g.state == "versus": break
+		p.bot = {"move": Vector3.ZERO}; await sim(70); await shot(dir, "c_versus"); await sim(230); var k := g.karst; for i in 900: p.invuln = 9; await sim(1); if k.state == "roll" and k.t > 0.8: break
+		await shot(dir, "c_roll"); for i in 2500: p.invuln = 9; await sim(1); if k.state == "stun" and k.t > 0.6: break
+		put(k.global_position.x - 5, k.global_position.z + 1, -PI / 2, "stonehorn"); await sim(10); await shot(dir, "c_stun")
+	if w.call("c_karst"): g.rescue("karstback", true); put(2, 42, PI - 0.4, "karstback"); await sim(20); await shot(dir, "c_karst"); await sim(2); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(24); await shot(dir, "c_kroll")

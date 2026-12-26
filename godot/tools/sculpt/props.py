@@ -412,7 +412,222 @@ def vine_wall():
     p.build(2200, res=150)
 
 
-ALL = [vine_wall, tree_a, tree_far, tree_b, tree_c, bush, rock_a, rock_b, rock_c, arch, cracked_wall, chunk, ice_wall, heartstone, cage, waygate, pedestal, column, mushroom]
+# ---- Sunfall Canyon and the Glowdeep ---------------------------------------------------------------------------------
+SAND, SAND_D, SAND_L = (0.80, 0.52, 0.32), (0.62, 0.35, 0.22), (0.93, 0.70, 0.47)
+CAVE, CAVE_D, CAVE_L = (0.40, 0.47, 0.54), (0.26, 0.31, 0.38), (0.55, 0.62, 0.68)
+BONE, BONE_D = (0.90, 0.82, 0.66), (0.66, 0.55, 0.40)
+
+
+def layers(p, h, r, n, lean=(0, 0), pinch=0.3):
+    """Sandstone worn into bands: hard layers stick out, soft ones are cut back."""
+    R = p.rng
+    for i in range(n):
+        t = (i + 0.5) / n
+        w = r * (1.0 - pinch * math.sin(t * math.pi) + 0.10 * R.uniform(-1, 1)) * (0.80 if i % 2 else 1.0)
+        c = (SAND_D, SAND_L, SAND)[(i * 2 + i // 3) % 3]
+        p.prims.append(Prim("cone", T(lean[0] * t * t, h * i / n - 0.5, lean[1] * t * t) @ RY(R.uniform(0, 3)) @ RZ(R.uniform(-0.05, 0.05)) @ S(R.uniform(0.9, 1.12), 1, R.uniform(0.9, 1.12)), (w * 1.03, w * 0.96, h / n * 1.12), c, 0, 0.10))
+
+
+def pillar():
+    p = Prop("pillar", 101)
+    layers(p, 10.5, 1.55, 11, (0.5, 0.2), 0.34)
+    p.box(SAND_L, (1.75, 0.62, 1.6), T(0.6, 10.3, 0.2) @ RY(0.4) @ RZ(0.06), 0.25)
+    p.box(SAND_D, (1.1, 0.4, 1.0), T(0.7, 11.1, 0.2) @ RY(1.0), 0.2)
+    p.build(2600, disp=0.20, freq=0.9, res=150, ridged=0.45, stretch=(1, 0.45, 1))
+
+
+def spire():
+    p = Prop("spire", 102)
+    layers(p, 13.0, 1.7, 13, (2.6, 0.7), 0.1)
+    for i in range(3):
+        p.box(SAND_D if i % 2 else SAND, (1.0 - 0.2 * i, 0.9, 0.9), T(-0.9 + 0.5 * i, 0.5 + i * 1.5, 0.8 - 0.3 * i) @ RY(i * 0.9), 0.3)
+    p.build(2600, disp=0.20, freq=0.9, res=150, ridged=0.45, stretch=(1, 0.45, 1))
+
+
+def slab():
+    """Banded sandstone buttress for dressing canyon walls."""
+    p = Prop("slab", 103)
+    R = p.rng
+    for i in range(8):
+        w = 1.9 - 0.13 * i + (0.28 if i % 2 else -0.1)
+        p.box((SAND, SAND_L, SAND_D, SAND)[i % 4], (w, 0.50, 0.95 + (0.16 if i % 2 else 0)), T(R.uniform(-0.18, 0.18), 0.1 + i * 0.86, R.uniform(-0.12, 0.12) - 0.05 * i) @ RY(R.uniform(-0.12, 0.12)), 0.12)
+    p.box(SAND, (0.9, 1.7, 0.8), T(1.9, 1.3, 0.05) @ RY(0.3), 0.2)
+    p.box(SAND_D, (0.85, 1.2, 0.8), T(-1.9, 0.9, 0.1) @ RY(-0.3), 0.2)
+    p.build(1700, disp=0.16, freq=1.0, res=110, ridged=0.45, stretch=(1, 0.5, 1))
+
+
+def canyon_arch():
+    """A natural bridge over the canyon floor."""
+    p = Prop("canyon_arch", 104)
+    pts = bez((-9.6, -0.8, 0), (-1.0, 15.5, 0.8), (9.6, -0.8, 0.4), 16)
+    p.tube(SAND, pts, [2.5, 2.2, 1.95, 1.75, 1.6, 1.5, 1.4, 1.35, 1.35, 1.4, 1.5, 1.6, 1.75, 1.95, 2.2, 2.4, 2.6], 0.5)
+    for i, q in enumerate(pts):
+        p.box((SAND_L, SAND_D, SAND)[i % 3], (1.5 + 0.02 * abs(i - 8) ** 2, 0.45, 1.55), T(q[0], q[1] + 0.5, q[2]) @ RY(i * 0.7), 0.35)
+    p.box(SAND_L, (3.0, 0.5, 1.7), T(-0.4, 8.6, 0.5) @ RZ(0.05), 0.4)
+    p.build(6500, disp=0.34, freq=0.55, res=190, ridged=0.5, stretch=(1, 0.5, 1))
+
+
+def aloe():
+    p = Prop("aloe", 105)
+    for i in range(13):
+        a, k = i * 2.4, i / 13
+        L = 0.95 - 0.45 * k
+        o = 0.85 * (1 - k) + 0.12
+        q = bez((math.cos(a) * 0.05, 0.0, math.sin(a) * 0.05), (math.cos(a) * L * o * 0.7, L * 0.45, math.sin(a) * L * o * 0.7), (math.cos(a) * L * o, L * (0.55 + 0.6 * k), math.sin(a) * L * o), 5)
+        p.tube((0.36 + 0.1 * k, 0.50, 0.30), q, [0.085, 0.08, 0.066, 0.05, 0.03, 0.008], 0.02)
+        p.tube((0.80, 0.42, 0.24), q[4:], [0.031, 0.01], 0.01)
+    p.build(1300, res=120)
+
+
+def deadbush():
+    p = Prop("deadbush", 106)
+    R = p.rng
+    for i in range(9):
+        a = i * 0.7 + R.uniform(-0.2, 0.2)
+        r, h = R.uniform(0.35, 0.8), R.uniform(0.5, 1.15)
+        q = bez((0, -0.1, 0), (math.cos(a) * r * 0.3, h * 0.6, math.sin(a) * r * 0.3), (math.cos(a) * r, h, math.sin(a) * r), 5)
+        p.tube((0.60, 0.46, 0.30) if i % 2 else (0.48, 0.34, 0.22), q, [0.045, 0.036, 0.03, 0.024, 0.018, 0.01], 0.015)
+        for k in (2, 3, 4):
+            b = a + (0.9 if k % 2 else -0.9)
+            p.tube((0.66, 0.52, 0.34), [q[k], (q[k][0] + math.cos(b) * 0.2, q[k][1] + 0.17, q[k][2] + math.sin(b) * 0.2)], [0.02, 0.008], 0.01)
+    p.build(1100, res=140)
+
+
+def stalagmite():
+    p = Prop("stalagmite", 107)
+    R = p.rng
+    for x, z, h, r in ((0, 0, 2.6, 0.42), (0.62, 0.25, 1.4, 0.30), (-0.5, 0.42, 0.9, 0.26), (0.1, -0.55, 1.1, 0.24)):
+        y, i = -0.35, 0
+        while y < h:
+            t = max(0, y / h)
+            w = r * (1 - t) ** 0.8 + 0.035
+            p.prims.append(Prim("cone", T(x + 0.03 * math.sin(i), y, z), (w * 1.12, w * 0.9, h * 0.15), (CAVE, CAVE_L, CAVE_D)[i % 3], 0, 0.05))
+            y += h * 0.125
+            i += 1
+    p.build(900, disp=0.05, freq=2.2, res=110, ridged=0.4)
+
+
+def glowcap():
+    """Cave mushrooms whose caps give light."""
+    p = Prop("glowcap", 108)
+    for x, z, h, r in ((0, 0, 0.95, 0.36), (0.42, 0.14, 0.55, 0.24), (-0.30, 0.30, 0.38, 0.19), (0.12, -0.36, 0.28, 0.15)):
+        p.tube((0.55, 0.66, 0.72), bez((x, -0.1, z), (x + 0.10, h * 0.5, z), (x, h, z), 4), [r * 0.26, r * 0.2, r * 0.17, r * 0.16, r * 0.18], 0.03)
+        p.shard((0.45, 1.0, 0.85), (x, h - 0.02, z), (x, h + r * 0.62, z), r, 10)
+    p.build(500, res=90)
+
+
+def crystals(name, seed, col, n, h):
+    p = Prop(name, seed)
+    R = p.rng
+    p.box(CAVE_D, (0.75, 0.3, 0.7), T(0, 0.05, 0) @ RY(0.4), 0.2)
+    for i in range(n):
+        a, o = i * 2.4, 0.16 * i ** 0.6
+        L = h * R.uniform(0.55, 1.0) * (1 - 0.05 * i)
+        k = R.uniform(0.8, 1.0)
+        p.shard(tuple(min(1, c * k) for c in col), (math.cos(a) * o * 0.7, -0.1, math.sin(a) * o * 0.7), (math.cos(a) * (o + 0.42 * L * min(1, o * 1.8)), L, math.sin(a) * (o + 0.42 * L * min(1, o * 1.8))), 0.10 + 0.075 * L, 6)
+    p.build(260, disp=0.08, freq=1.6, res=60, ridged=0.4)
+
+
+def crystal_a():
+    crystals("crystal_a", 109, (0.40, 0.90, 1.0), 9, 2.6)
+
+
+def crystal_b():
+    crystals("crystal_b", 110, (0.78, 0.55, 1.0), 8, 2.2)
+
+
+def crystal_c():
+    crystals("crystal_c", 111, (0.45, 1.0, 0.72), 7, 1.9)
+
+
+def palisade():
+    """A stockade of blighted stakes, 7 m wide."""
+    p = Prop("palisade", 112)
+    R = p.rng
+    for i in range(12):
+        x = -3.6 + i * 0.655
+        h = R.uniform(3.4, 4.3)
+        b, t = (x, -0.8, R.uniform(-0.1, 0.1)), (x + R.uniform(-0.18, 0.18), h, R.uniform(-0.16, 0.16))
+        p.tube((0.40, 0.24, 0.22) if i % 2 else (0.50, 0.32, 0.24), [b, t], [0.36, 0.27], 0.03)
+        p.tube((0.88, 0.70, 0.50), [t, (t[0], h + 0.75, t[2])], [0.25, 0.03], 0.03)
+    for y in (1.0, 2.7):
+        p.tube((0.30, 0.17, 0.22), [(-3.9 + k * 0.6, y + 0.13 * math.sin(k * 1.7), 0.34 * (-1) ** k) for k in range(14)], [0.12] * 14, 0.05)
+    p.build(5200, disp=0.05, freq=2.4, res=170, ridged=0.5, stretch=(1, 3, 1))
+
+
+def ribs():
+    """The bones of something enormous."""
+    p = Prop("ribs", 113)
+    spine = [(0.25 * math.sin(k * 0.6), 5.2 - 0.05 * (k - 3) ** 2, -5.0 + k * 1.5) for k in range(8)]
+    p.tube(BONE_D, spine, [0.34, 0.42, 0.46, 0.48, 0.46, 0.42, 0.34, 0.22], 0.1)
+    for k, (x, y, z) in enumerate(spine[:7]):
+        p.box(BONE, (0.2, 0.55, 0.3), T(x, y + 0.45, z) @ RX(0.3), 0.12)
+        w = 2.9 - 0.10 * (k - 3) ** 2
+        for sx in (-1, 1):
+            if (k, sx) == (4, 1):
+                q = bez((x, y, z), (x + sx * w * 0.9, y + 0.7, z), (x + sx * w * 1.02, y * 0.62, z), 6)
+            else:
+                q = bez((x, y, z), (x + sx * w * 1.55, y + 0.9, z + 0.2), (x + sx * w * 0.72, -0.9, z + 0.5), 10)
+            p.tube(BONE, q, [0.26 - 0.016 * i for i in range(len(q))], 0.05)
+    p.build(6000, disp=0.05, freq=1.6, res=190, ridged=0.35)
+
+
+def stone_gate():
+    """The frame of the cave door: heavy blocks, carved sun on the lintel, roots over the top."""
+    p = Prop("stone_gate", 114)
+    R = p.rng
+    for sx in (-1, 1):
+        for i in range(5):
+            p.box((SAND_L, SAND, SAND_D)[i % 3], (0.92 + R.uniform(-0.05, 0.08), 0.56, 1.0 + R.uniform(-0.05, 0.08)), T(sx * 3.15, 0.35 + i * 1.10, 0) @ RY(R.uniform(-0.05, 0.05)), 0.03)
+        p.box(SAND_D, (1.2, 0.4, 1.3), T(sx * 3.2, 0.0, 0), 0.03)
+    p.box(SAND_L, (4.6, 0.66, 1.15), T(0, 6.0, 0) @ RZ(0.012), 0.04)
+    p.box(SAND, (3.5, 0.5, 1.0), T(0.1, 7.1, 0) @ RZ(-0.02), 0.04)
+    p.prims.append(Prim("cone", T(0, 6.35, 0.95) @ RX(math.pi / 2), (0.95, 0.88, 0.42), SAND_D, 0, 0.03))
+    p.ell(SAND_L, 0.55, T(0, 6.35, 1.36) @ S(1, 1, 0.4), 0.03)
+    for i in range(12):
+        a = i * math.tau / 12
+        p.box(SAND_L, (0.07, 0.20, 0.08), T(math.sin(a) * 1.22, 6.35 + math.cos(a) * 1.22, 1.2) @ RZ(-a), 0.02)
+    for i in range(7):
+        x = -3.9 + i * 1.25
+        q = [(x + 0.35 * math.sin(k * 1.1 + i), 7.7 - k * 0.62, 1.12 + 0.12 * math.sin(k + i * 2)) for k in range(3 + (i * 3) % 6)]
+        q[0] = (x, 7.6, 0.2)
+        p.tube((0.42, 0.30, 0.20), q, [0.17 - 0.017 * k for k in range(len(q))], 0.05)
+    p.build(6500, disp=0.05, freq=1.8, res=190, ridged=0.4)
+
+
+def stone_door():
+    """One leaf of the cave door, hinge side at x=0."""
+    p = Prop("stone_door", 115)
+    p.box(SAND, (1.13, 2.75, 0.30), T(1.13, 2.75, 0), 0.03)
+    for i in range(4):
+        p.box(SAND_L, (0.98, 0.09, 0.10), T(1.13, 0.55 + i * 1.45, 0.32), 0.02)
+    for i in range(6):
+        a = math.pi / 2 + i * math.pi / 5
+        p.box(SAND_L, (0.07, 0.42, 0.09), T(2.2 + math.cos(a) * 0.95, 2.75 + math.sin(a) * 0.95, 0.32) @ RZ(a - math.pi / 2), 0.02)
+    p.build(1800, disp=0.03, freq=2.2, res=130, ridged=0.4)
+
+
+def plate():
+    """A round stone that sinks under a creature's weight."""
+    p = Prop("plate", 116)
+    p.prims.append(Prim("cone", T(0, -0.35, 0), (1.45, 1.38, 0.52), SAND_D, 0, 0.03))
+    p.prims.append(Prim("cone", T(0, 0.12, 0), (1.05, 1.0, 0.13), SAND_L, 0, 0.03))
+    for i in range(8):
+        a = i * math.tau / 8
+        p.box(SAND, (0.10, 0.07, 0.17), T(math.cos(a) * 1.22, 0.19, math.sin(a) * 1.22) @ RY(-a + math.pi / 2), 0.02)
+    p.build(1100, disp=0.02, freq=2.4, res=110)
+
+
+def vent():
+    p = Prop("vent", 117)
+    for i in range(9):
+        a = i * math.tau / 9
+        p.box((CAVE, CAVE_L, CAVE_D)[i % 3], (0.42, 0.36 + 0.10 * (i % 2), 0.36), T(math.cos(a) * 0.98, 0.05, math.sin(a) * 0.98) @ RY(-a) @ RZ(0.35), 0.10)
+    p.build(800, disp=0.07, freq=2.0, res=90, ridged=0.4)
+
+
+CANYON = [pillar, spire, slab, canyon_arch, aloe, deadbush, stalagmite, glowcap, crystal_a, crystal_b, crystal_c, palisade, ribs, stone_gate, stone_door, plate, vent]
+ALL = CANYON + [vine_wall, tree_a, tree_far, tree_b, tree_c, bush, rock_a, rock_b, rock_c, arch, cracked_wall, chunk, ice_wall, heartstone, cage, waygate, pedestal, column, mushroom]
 if __name__ == "__main__":
     want = sys.argv[1:]
     for fn in ALL:

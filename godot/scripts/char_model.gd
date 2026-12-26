@@ -6,7 +6,7 @@ const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb",
 const LOOK := {
 	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
 	"tidefin": {"rim": 0.5}, "clingtail": {"rim": 0.4}, "galecrest": {"rim": 0.4}, "lumisprite": {"rim": 0.6, "rimc": Color(1.0, 0.9, 0.7)}, "magmaback": {"rim": 0.35, "rimc": Color(1.0, 0.65, 0.4)}, "bramble": {"rim": 0.35}, "cinderling": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "rimeling": {"rim": 0.6},
-	"boulderling": {"rim": 0.28}, "bramblemaw": {"rim": 0.34}, "prismgolem": {"rim": 0.32}, "thornguard": {"rim": 0.30, "rimc": Color(1.0, 0.85, 0.6)}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6},
+	"boulderling": {"rim": 0.28}, "bramblemaw": {"rim": 0.34}, "prismgolem": {"rim": 0.32}, "thornguard": {"rim": 0.30, "rimc": Color(1.0, 0.85, 0.6)}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6}, "burrowfang": {"rim": 0.36, "rimc": Color(1.0, 0.85, 0.6)}, "frostmaw": {"rim": 0.55}, "karstback": {"rim": 0.34}, "dustscale": {"rim": 0.34, "rimc": Color(1.0, 0.8, 0.55)}, "gloomflit": {"rim": 0.6, "rimc": Color(0.8, 0.6, 1.0)},
 }
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
@@ -39,6 +39,8 @@ static func make(id: String, stage_ := 0) -> CharModel:
 				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
 			elif "glow" in n and id == "prismgolem":
 				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color(0.70, 0.52, 1.0)); sm.set_shader_parameter("glow", 0.25); m.glow.append(sm)
+			elif "glow" in n and id in ["karstback", "gloomflit"]:
+				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.55 if id == "karstback" else 1.1); m.glow.append(sm)
 			else:
 				sm.shader = load("res://shaders/creature.gdshader")
 				if "clay" in n:
@@ -58,7 +60,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 	m.anim.play("idle"); m._secondary(id)
 	return m
 
-const SWAY := {"fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]]}
+const SWAY := {"fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]]}
 ## Weight the clips cannot know about: hair and tails trail behind the movement, and the head turns to look at things.
 func _secondary(id: String) -> void:
 	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")

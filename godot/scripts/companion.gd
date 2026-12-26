@@ -5,7 +5,8 @@ extends CharacterBody3D
 const GEAR := {  # damage, reach, seconds between blows, run speed
 	"stonehorn": [3, 2.3, 1.3, 7.2], "emberclaw": [2, 1.9, 0.8, 9.5], "tidefin": [1, 9.0, 0.9, 6.4],
 	"clingtail": [2, 3.4, 1.0, 8.5], "galecrest": [2, 1.9, 0.9, 8.5], "magmaback": [4, 2.2, 1.6, 6.2], "lumisprite": [1, 8.0, 1.1, 7.2],
-	"thornling": [2, 1.6, 1.1, 6.8], "boulderling": [3, 1.7, 1.5, 6.0], "cinderling": [2, 1.6, 0.9, 7.6], "rimeling": [2, 1.6, 1.1, 6.6], "thornguard": [4, 2.6, 1.5, 6.0], "bramblemaw": [4, 2.6, 1.2, 7.0], "prismgolem": [5, 2.6, 1.6, 6.2]}
+	"thornling": [2, 1.6, 1.1, 6.8], "boulderling": [3, 1.7, 1.5, 6.0], "cinderling": [2, 1.6, 0.9, 7.6], "rimeling": [2, 1.6, 1.1, 6.6], "thornguard": [4, 2.6, 1.5, 6.0], "bramblemaw": [4, 2.6, 1.2, 7.0], "prismgolem": [5, 2.6, 1.6, 6.2],
+	"burrowfang": [2, 2.1, 0.95, 8.0], "frostmaw": [2, 2.1, 1.0, 7.8], "karstback": [5, 2.6, 1.7, 5.8], "dustscale": [2, 1.9, 0.9, 8.0], "gloomflit": [2, 1.8, 0.9, 8.4]}
 var game: Game
 var id := ""
 var model: CharModel
@@ -62,16 +63,19 @@ func _physics_process(dt: float) -> void:
 	var side := Basis(Vector3.UP, pl.yaw) * Vector3((-1.5 if i == 0 else 1.5) * (0.4 + 0.6 * big), 0, 1.5 * big); var goal := pl.global_position + side; var near := 0.7 * big; var top: float = g[3]
 	if foe and not busy: goal = foe.centre(); near = g[1] * (0.8 if g[1] < 5 else 0.75) + foe.rad - 0.5
 	elif bug and is_instance_valid(bug) and bug.state == "free" and not busy: goal = bug.global_position; near = 0.4
-	else: top = maxf(top, pl.speed_now * 1.05)
+	else:
+		top = maxf(top, pl.speed_now * 1.05); var j: Variant = _job()
+		if j is Vector3: goal = j; near = 0.5; job = 0.6
+	job = maxf(0, job - dt)
 	var d := goal - global_position; d.y = 0; var l := d.length()
 	var want := d / l * minf(top, l * 4) if l > near and flinch < 0.5 else Vector3.ZERO
-	var wet := absf(global_position.x - 42) < 23 and absf(global_position.z - 10) < 25 and game.world.height(global_position.x, global_position.z) < -0.35 and global_position.y < -0.3
+	var wet := game.world.wet(global_position) and global_position.y < -0.3
 	if wet and Elements.of(id) == "stone": game.hud.say("%s sinks like a rock, so it goes back in the pouch." % Elements.title(id)); game.recall(self); return
 	var hv := Vector3(velocity.x, 0, velocity.z).move_toward(want, 34 * dt); velocity = Vector3(hv.x, (-0.5 - global_position.y) * 6 if wet else velocity.y - 28 * dt, hv.z)
 	if is_on_wall() and want.length() > 1 and is_on_floor(): velocity.y = 9.0
 	move_and_slide()
-	stuck = stuck + dt if (l > 4 and hv.length() < 1.0) or absf(global_position.y - pl.global_position.y) > 5 else 0.0
-	if (global_position.distance_to(pl.global_position) > 21 or stuck > 1.6) and pl.is_on_floor(): hop_back()
+	stuck = stuck + dt if (l > 4 and hv.length() < 1.0) or job > 0 and l > 0.8 and hv.length() < 0.6 or absf(global_position.y - pl.global_position.y) > 5 else 0.0
+	if (global_position.distance_to(pl.global_position) > 21 or stuck > 1.6) and pl.is_on_floor() and (job <= 0 or stuck > 4): hop_back()
 	if foe and not busy:
 		d = foe.centre() - global_position; yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1 - exp(-12 * dt))
 		if cd <= 0 and Vector2(d.x, d.z).length() < g[1] + foe.rad and (g[1] > 5 or absf(d.y) < 2.6 * big + 0.6) and flinch <= 0: _strike(g)
@@ -95,6 +99,25 @@ func _strike(g: Array) -> void:
 	velocity += f * 4 + Vector3.UP * 2.5; game.sfx("swing2", -12); var tgt := foe
 	get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(tgt) and tgt.state != "dead" and is_instance_valid(self): Fx.burst(game.world, tgt.centre(), {"n": 14, "c": Elements.color(id) * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); tgt.damage(n, f, id); if game.stage(id) > 2: game.shake(0.15); game.sfx("thud", -8))
+
+## Things a helper does by itself when Fenna stands near them: hold down a plate, dig out the stockade, freeze a vent.
+var job := 0.0
+func _job() -> Variant:
+	var w := game.world; var pl := game.player.global_position; if game.state != "play": return null
+	if not game.flags.has("sungate") and w.plates.size() == 2 and Vector2(pl.x, pl.z + 2.0).length() < 9.0 and pl.y < 4.0:
+		for i in 2:
+			var k := (game.out.find(self) + i) % 2; var q: Dictionary = w.plates[k]; if Vector2(pl.x - q.p.x, pl.z - q.p.z).length() < 1.35: continue
+			var taken := false; for c in game.out: if c != self and is_instance_valid(c) and Vector2(c.global_position.x - q.p.x, c.global_position.z - q.p.z).length() < 1.3: taken = true
+			if not taken: return q.p
+	if id == "burrowfang" and is_instance_valid(w.palisade) and w.palisade.position.distance_to(pl) < 8.0:
+		if w.palisade.position.distance_to(global_position) < 3.4: model.once("charge", 0.8); game.undermine(); return null
+		return w.palisade.position + (pl - w.palisade.position).normalized() * 1.8
+	if id == "frostmaw":
+		for i in w.vents.size():
+			var v: Dictionary = w.vents[i]; if v.shut or v.p.distance_to(pl) > 9.0: continue
+			var d: Vector3 = v.p - global_position; d.y = 0; if d.length() < 5.4: yaw = atan2(-d.x, -d.z); if cd <= 0: cd = 1.5; model.once("special", 0.9); Fx.burst(game.world, global_position + Vector3.UP * 0.8 + d.normalized(), {"n": 40, "c": Color(1.4, 1.9, 2.2), "c2": Color(0.6, 0.9, 1.2), "v": 9.0, "dir": d.normalized(), "spread": 12.0, "size": 0.7, "life": 0.6}); game.after(0.5, func() -> void: if not v.shut: game.vent_shut(i))
+			return v.p - d.normalized() * 4.6
+	return null
 
 func hop_back() -> void:
 	stuck = 0; Fx.sparkle(game.world, global_position + Vector3.UP * 0.7, Elements.color(id), 16); global_position = game.player.global_position + Basis(Vector3.UP, game.player.yaw) * Vector3(randf_range(-0.8, 0.8), 0.3, 1.0); velocity = Vector3.ZERO; reset_physics_interpolation(); Fx.sparkle(game.world, global_position + Vector3.UP * 0.7, Elements.color(id), 16)
