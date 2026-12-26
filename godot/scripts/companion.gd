@@ -7,7 +7,8 @@ const GEAR := {  # damage, reach, seconds between blows, run speed
 	"clingtail": [2, 3.4, 1.0, 8.5], "galecrest": [2, 1.9, 0.9, 8.5], "magmaback": [4, 2.2, 1.6, 6.2], "lumisprite": [1, 8.0, 1.1, 7.2],
 	"thornling": [2, 1.6, 1.1, 6.8], "boulderling": [3, 1.7, 1.5, 6.0], "cinderling": [2, 1.6, 0.9, 7.6], "rimeling": [2, 1.6, 1.1, 6.6], "thornguard": [4, 2.6, 1.5, 6.0], "bramblemaw": [4, 2.6, 1.2, 7.0], "prismgolem": [5, 2.6, 1.6, 6.2],
 	"burrowfang": [2, 2.1, 0.95, 8.0], "frostmaw": [2, 2.1, 1.0, 7.8], "karstback": [5, 2.6, 1.7, 5.8], "dustscale": [2, 1.9, 0.9, 8.0], "gloomflit": [2, 1.8, 0.9, 8.4],
-	"thornroot": [3, 2.3, 1.1, 8.6], "stormtail": [2, 2.0, 0.8, 10.2], "duskwarden": [5, 3.0, 1.5, 7.4], "stillstone": [4, 2.0, 1.5, 6.0], "voltick": [2, 1.8, 1.0, 6.8]}
+	"thornroot": [3, 2.3, 1.1, 8.6], "stormtail": [2, 2.0, 0.8, 10.2], "duskwarden": [5, 3.0, 1.5, 7.4], "stillstone": [4, 2.0, 1.5, 6.0], "voltick": [2, 1.8, 1.0, 6.8],
+	"blazecrest": [5, 2.4, 0.75, 11.0], "grovehorn": [7, 2.9, 1.3, 7.8], "stormfin": [3, 10.0, 0.7, 10.0]}
 var game: Game
 var id := ""
 var model: CharModel
@@ -46,9 +47,9 @@ func hurt(_n: int, from := Vector3.INF) -> void:  # companions are only knocked 
 	flinch = 0.8; model.once("hurt", 0.4); game.sfx("hit", -12); var d := global_position - from; d.y = 0; velocity = d.normalized() * 6 + Vector3.UP * 4
 
 func _choose() -> void:
-	foe = null; bug = null; var ranged := id in ["tidefin", "lumisprite"]; var best := 15.0
+	foe = null; bug = null; var ranged := id in ["tidefin", "lumisprite", "stormfin"]; var best := 15.0
 	for e in game.enemies:
-		if not is_instance_valid(e) or not e.touchable() or (e is Thornling and e.charged() and Elements.of(id) not in ["stone", "storm"] and GEAR[id][1] < 5) or e.state in ["dead", "held", "asleep"] or (e.state == "dazed" and not game.caught.has(e.kind)) or (e.shelled() and not Elements.through(Elements.of(id), e.need())): continue
+		if not is_instance_valid(e) or not e.touchable() or (e is Thornling and e.charged() and not Elements.has(id, ["stone", "storm"]) and GEAR[id][1] < 5) or e.state in ["dead", "held", "asleep"] or (e.state == "dazed" and not game.caught.has(e.kind)) or (e.shelled() and not Elements.gets(id, e.need())): continue
 		if not ranged and e.centre().y - global_position.y > 2.6 * Elements.SIZE[game.stage(id)] + 0.6: continue
 		var d := e.centre().distance_to(game.player.global_position) * 0.6 + e.centre().distance_to(global_position) * 0.4 - (6.0 if e == game.lock else 0.0) - (3.0 if e.shelled() else 0.0)
 		if e.centre().distance_to(game.player.global_position) < 15 and d < best: best = d; foe = e
@@ -57,6 +58,7 @@ func _choose() -> void:
 	for b in game.bugs: if is_instance_valid(b) and b.state == "free" and absf(b.position.y - global_position.y) < 3 and b.position.distance_to(global_position) < best: best = b.position.distance_to(global_position); bug = b
 
 func _physics_process(dt: float) -> void:
+	if game.state == "fuse": model.rotation = Vector3(0, yaw, 0); velocity = Vector3(0, minf(velocity.y, 0) - 28 * dt, 0); move_and_slide(); return
 	var pl := game.player; cd -= dt; flinch = maxf(0, flinch - dt); _think -= dt; if _think <= 0: _think = 0.25; _choose()
 	if foe and not is_instance_valid(foe): foe = null
 	var g: Array = GEAR[id].duplicate(); var big: float = Elements.SIZE[game.stage(id)]; if g[1] < 5: g[1] *= 0.55 + 0.45 * big
@@ -71,7 +73,7 @@ func _physics_process(dt: float) -> void:
 	var d := goal - global_position; d.y = 0; var l := d.length()
 	var want := d / l * minf(top, l * 4) if l > near and flinch < 0.5 else Vector3.ZERO
 	var wet := game.world.wet(global_position) and global_position.y < -0.3
-	if wet and Elements.of(id) == "stone": game.hud.say("%s sinks like a rock, so it goes back in the pouch." % Elements.title(id)); game.recall(self); return
+	if wet and Elements.has(id, ["stone"]): game.hud.say("%s sinks like a rock, so it goes back in the pouch." % Elements.title(id)); game.recall(self); return
 	var hv := Vector3(velocity.x, 0, velocity.z).move_toward(want, 34 * dt); velocity = Vector3(hv.x, (-0.5 - global_position.y) * 6 if wet else velocity.y - 28 * dt, hv.z)
 	if is_on_wall() and want.length() > 1 and is_on_floor(): velocity.y = 9.0
 	move_and_slide()
@@ -96,10 +98,10 @@ func _strike(g: Array) -> void:
 		if lv >= 6 and ult_t <= 0: ult_t = 16.0; pow_t = maxf(pow_t, 4.0); cd = 1.4; model.once("roar", 1.0); Powers.use(game, id, self, f, true, lv / 3); game.label(global_position + Vector3.UP * 2.4, Forms.POWER[id][1], Elements.color(id)); return
 		if lv >= 3 and pow_t <= 0: pow_t = 7.0; cd = 1.1; model.once("special", 0.7); Powers.use(game, id, self, f, false, lv / 3); game.label(global_position + Vector3.UP * 2.2, Forms.POWER[id][0], Elements.color(id)); return
 	model.once("attack2" if blows % 2 == 0 and model.has_clip("attack2") else "attack", 0.5)
-	if g[1] > 5: game.sfx("spit" if id == "tidefin" else "bolt", -12); game.shoot(global_position + Vector3.UP * 0.75 + f * 0.6, f, id, foe.centre(), n); return
+	if g[1] > 5: game.sfx("spit" if id in ["tidefin", "stormfin"] else "bolt", -12); game.shoot(global_position + Vector3.UP * 0.75 + f * 0.6, f, id, foe.centre(), n); return
 	velocity += f * 4 + Vector3.UP * 2.5; game.sfx("swing2", -12); var tgt := foe
 	get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
-		if is_instance_valid(tgt) and tgt.state != "dead" and is_instance_valid(self): Fx.burst(game.world, tgt.centre(), {"n": 14, "c": Elements.color(id) * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); tgt.damage(n, f, id); if game.stage(id) > 2: game.shake(0.15); game.sfx("thud", -8))
+		if is_instance_valid(tgt) and tgt.state != "dead" and is_instance_valid(self): Fx.burst(game.world, tgt.centre(), {"n": 14, "c": Elements.color(id) * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); tgt.damage(n, f, id); game.bonds.gain(0.045); if game.stage(id) > 2: game.shake(0.15); game.sfx("thud", -8))
 
 ## Things a helper does by itself when Fenna stands near them: hold down a plate, dig out the stockade, freeze a vent.
 var job := 0.0
@@ -110,16 +112,16 @@ func _job() -> Variant:
 			var k := (game.out.find(self) + i) % 2; var q: Dictionary = w.plates[k]; if Vector2(pl.x - q.p.x, pl.z - q.p.z).length() < 1.35: continue
 			var taken := false; for c in game.out: if c != self and is_instance_valid(c) and Vector2(c.global_position.x - q.p.x, c.global_position.z - q.p.z).length() < 1.3: taken = true
 			if not taken: return q.p
-	if id == "thornroot" and game.at_bed(pl + (w.bed.p - pl).limit_length(3.0) if not w.bed.is_empty() else pl):
+	if id in ["thornroot", "grovehorn"] and game.at_bed(pl + (w.bed.p - pl).limit_length(3.0) if not w.bed.is_empty() else pl):
 		var bd: Vector3 = w.bed.p - global_position; bd.y = 0; if bd.length() < 2.6: model.once("roar", 1.0); game.grown(); return null
 		return w.bed.p - bd.normalized() * 1.8
-	if id == "stormtail" and not w.rods.is_empty() and not game.flags.has("storm") and absf(pl.z + 7.0) < 13 and absf(pl.x) < 14:
+	if id in ["stormtail", "stormfin"] and not w.rods.is_empty() and not game.flags.has("storm") and absf(pl.z + 7.0) < 13 and absf(pl.x) < 14:
 		var near_i := -1; var nd := 99.0
 		for i in w.rods.size(): var l: float = w.rods[i].p.distance_to(global_position); if w.rods[i].t <= 0 and l < nd: nd = l; near_i = i
 		if near_i >= 0:
 			if nd < 2.6 and cd <= 0: cd = 0.5; model.once("special", 0.5); Fx.zap(game.world, global_position + Vector3.UP * 0.7, w.rods[near_i].p + Vector3.UP * 4.4); game.rod_lit(near_i)
 			return w.rods[near_i].p + (global_position - w.rods[near_i].p).normalized() * 1.6
-	if Elements.of(id) == "fire" and game.dusk and game.foe_boss == game.dusk and game.dusk.shade:
+	if Elements.has(id, ["fire"]) and game.dusk and game.foe_boss == game.dusk and game.dusk.shade:
 		var best := {}; var bl := 40.0
 		for b: Dictionary in w.braziers: if b.t <= 0 and b.p.distance_to(global_position) < bl: bl = b.p.distance_to(global_position); best = b
 		if not best.is_empty():

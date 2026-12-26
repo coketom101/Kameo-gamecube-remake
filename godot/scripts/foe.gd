@@ -21,10 +21,10 @@ func damage(_n: int, _dir: Vector3, _src: String) -> void: pass
 
 ## Damage left after the shell has had its say; 0 means it bounced off.
 func resolve(n: int, src: String) -> int:
-	var el := Elements.of(src); var f: Dictionary = Elements.FOES[kind]; var nd := need()
-	if nd.is_empty() and src != "bomb": return n * (2 if el == f.weak else 1)
+	var f: Dictionary = Elements.FOES[kind]; var nd := need()
+	if nd.is_empty() and src != "bomb": return n * (2 if Elements.has(src, [f.weak]) else 1)
 	if src == "bomb": open_t = 7.0; return n * (2 if nd.is_empty() else 1)  # a blast cracks any shell
-	if Elements.through(el, nd):
+	if Elements.gets(src, nd):
 		if open_t <= 0: game.shell_broken(self)
 		open_t = 7.0; return n * 2
 	if open_t > 0: return n

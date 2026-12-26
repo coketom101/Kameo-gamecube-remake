@@ -14,6 +14,7 @@ godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/ruins
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/ruins_route.gd  # walks the ruins from gate to Heartstone
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/village.gd -- [gates talk garden forge ...]  # the village and its quests
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/village_route.gd  # walks every road in the village
+godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/bonds.gd -- [bond team fusing powers ...]  # team attacks and fusions
 godot --path godot --fixed-fps 60 -s tests/play_shots.gd -- outdir [names]              # in-game screenshots
 godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim|pouch|catch|evolve|cling|fly|bomb|boss|giants|powers|golem|guard  # frames for a gameplay clip
 godot --path godot -s tests/viewer.gd -- out.png fenna:idle:0:20 stonehorn              # character viewer
@@ -24,7 +25,7 @@ godot --headless --path godot --export-debug Android          # to build/android
 Models are scripts. `python3 tools/sculpt/build.py fenna` (needs the `bpy`, `scikit-image`, `scipy` and `pillow` packages)
 builds a signed-distance clay sculpt, reduces it to a game mesh, and bakes colour, normal and gloss textures from the
 sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py`, `tools/canyongen.py`, `tools/ruinsgen.py` and `tools/villagegen.py` for the land.
-What the villagers say and ask for is in `scripts/quests.gd`.
+What the villagers say and ask for is in `scripts/quests.gd`. The bond, the team attacks and the fusions are in `scripts/bonds.gd`.
 
 Balance lives in `scripts/elements.gd` (levels, shapes, shells) and `scripts/forms.gd` (movement, move names); what each power
 does is in `scripts/powers.gd`. `tools/audio.py` prepares the music and the free sound effects.

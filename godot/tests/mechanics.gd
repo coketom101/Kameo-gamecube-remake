@@ -134,7 +134,7 @@ func powers() -> void:
 	for id: String in Forms.S:
 		if not only.is_empty() and id not in only: continue
 		for ultra in [false, true]:
-			await clear(); g.grow[id] = 0; g.got.clear(); await put(-2, 38, id); if not ultra: await press({"power": true}); ok(p.energy > 0.95, "%s: no power at level 1" % id)
+			await clear(); g.grow[id] = 0; g.got.clear(); await put(-2, 38, id); if not ultra and not Bonds.is_fused(id): await press({"power": true}); ok(p.energy > 0.95, "%s: no power at level 1" % id)
 			g.grow[id] = 38; g.got.assign(range(24)); await put(-2, 38, id); p.pow_t = 0; p.ult_t = 0; var foes: Array = []; for x: float in [-3.4, -0.8]: var e := still("thornling", x, 35.2); e.hp = 60; e.set_physics_process(false); foes.append(e)
 			await tick(3); face(foes[0].global_position); p.energy = 1; await press({"ultra" if ultra else "power": true}); ok(p.energy < (0.2 if ultra else 0.8), "%s spends energy on %s" % [id, Forms.POWER[id][1 if ultra else 0]])
 			for i in 330: p.invuln = 1; await physics_frame
@@ -212,7 +212,7 @@ func touch() -> void:
 
 func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10)
-	for id in Forms.S: if id != "fenna": g.rescue(id, true)
+	for id in Forms.S: if id != "fenna" and not Bonds.is_fused(id): g.rescue(id, true)
 	g.page = 0; var want := OS.get_cmdline_user_args()
 	for n in ["elements", "pouch", "growing", "catching", "locking", "wind", "climbing", "flying", "bombing", "light", "boss", "levels", "powers", "combo", "guard", "golem", "bossforms", "music", "book", "saving", "touch"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"

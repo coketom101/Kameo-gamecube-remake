@@ -77,7 +77,7 @@ func set_form(id: String, fx := true) -> void:
 		var st := game.stage(id); var m := CharModel.make(id, st); m.scale = Vector3.ONE * S().get("scale", 1.0) * Elements.SIZE[st]; models[id] = m; add_child(m)
 	model = models[id]; model.visible = true; model.anim.play("idle")
 	var fat := minf(size(), 1.4); shape.radius = minf(S().r * fat, 0.95); shape.height = maxf(S().h * fat, shape.radius * 2.0 + 0.01); col.position.y = shape.height / 2 + 0.02
-	wall_n = Vector3.ZERO; lamp.light_energy = 2.6 if id == "lumisprite" else 0.0; flame_t = 0; diving = false; gliding = false; flame_fx.emitting = false; flame_fx.visible = id == "emberclaw"; frost_fx.emitting = false; frost_fx.visible = id == "frostmaw"; burrow = 0; col.disabled = false
+	wall_n = Vector3.ZERO; lamp.light_energy = 2.6 if id == "lumisprite" else 0.0; flame_t = 0; diving = false; gliding = false; flame_fx.emitting = false; flame_fx.visible = id in ["emberclaw", "blazecrest"]; frost_fx.emitting = false; frost_fx.visible = id == "frostmaw"; burrow = 0; col.disabled = false
 	if fx:
 		game.sfx("transform"); var c: Color = S().color
 		Fx.sparkle(game.world, global_position + Vector3.UP * 0.9, c, 60); Fx.ring(game.world, global_position + Vector3.UP * 0.2, c, 3.0); Fx.ring(game.world, global_position + Vector3.UP * 1.1, Color(1, 1, 1, 0.8), 1.7)
@@ -125,7 +125,7 @@ func _physics_process(dt: float) -> void:
 	if dodge_t > 0: want = forward() * 11.0
 	if rush > 0:
 		rush -= dt; want = forward() * 24.0; model.loop("run", 2.4)
-		if form == "stormtail" and int(rush * 30) != int((rush + dt) * 30): Fx.zap(game.world, p + Vector3.UP * 0.6 - forward(), p + Vector3(randf_range(-1, 1), randf_range(0.1, 1.4), randf_range(-1, 1)), 0.05); game.strike(p + forward() * 0.8 + Vector3.UP * 0.6, 1.5, 3 + plus(), forward(), form)
+		if form in ["stormtail", "stormfin"] and int(rush * 30) != int((rush + dt) * 30): Fx.zap(game.world, p + Vector3.UP * 0.6 - forward(), p + Vector3(randf_range(-1, 1), randf_range(0.1, 1.4), randf_range(-1, 1)), 0.05); game.strike(p + forward() * 0.8 + Vector3.UP * 0.6, 1.5, 3 + plus(), forward(), form)
 	var hv := Vector3(velocity.x, 0, velocity.z); var acc: float = s.acc * (1.0 if is_on_floor() else 0.45) * (2.0 if dodge_t > 0 else (6.0 if rush > 0 else 1.0))
 	hv = hv.move_toward(want, acc * dt); velocity.x = hv.x; velocity.z = hv.z
 	if game.lock and is_instance_valid(game.lock) and form in Forms.SHOOTS and dodge_t <= 0: var ld := game.lock.centre() - p; yaw = lerp_angle(yaw, atan2(-ld.x, -ld.z), 1.0 - exp(-12.0 * dt))
@@ -141,8 +141,9 @@ func _physics_process(dt: float) -> void:
 	velocity.y = maxf(velocity.y, -26)
 	if q.get("jump", false) and air_t < 0.12 and dodge_t <= 0:
 		velocity.y = s.jump; air_t = 1.0; game.sfx("jump"); Fx.dust(game.world, p, 4, 0.5)
-	elif q.get("jump", false) and form == "galecrest" and not is_on_floor() and beats < 5 + game.stage(form) and energy > 0.1:
-		beats += 1; energy -= 0.10; velocity.y = 8.2; model.once("jump", 0.3); game.sfx("glide", -2); Fx.burst(game.world, p, {"n": 12, "c": Color(0.9, 1.0, 1.2, 0.7), "v": 3.0, "dir": Vector3.DOWN, "spread": 50.0, "size": 0.3, "life": 0.4})
+	elif q.get("jump", false) and form in ["galecrest", "blazecrest"] and not is_on_floor() and beats < 5 + game.stage(form) and energy > 0.1:
+		beats += 1; energy -= 0.10; velocity.y = 8.2; model.once("jump", 0.3); game.sfx("glide", -2); if form == "blazecrest": game.gust(p, 4.0)
+		Fx.burst(game.world, p, {"n": 12, "c": Color(0.9, 1.0, 1.2, 0.7), "v": 3.0, "dir": Vector3.DOWN, "spread": 50.0, "size": 0.3, "life": 0.4})
 	if q.get("dodge", false) and is_on_floor() and dodge_t <= 0 and atk_t <= 0:
 		dodge_t = 0.42; invuln = maxf(invuln, 0.38); model.once("dodge", 0.42); game.sfx("dodge"); Fx.dust(game.world, p, 5, 0.6)
 		if mv.length() > 0.1: yaw = atan2(-mv.x, -mv.z)
@@ -195,7 +196,7 @@ func _cling(q: Dictionary, mv: Vector3, dt: float) -> void:
 var _heading := Vector3.UP
 
 func _swim(q: Dictionary, mv: Vector3, dt: float) -> void:
-	var fast := form == "tidefin"; var top := 9.5 if fast else 4.2; var p := global_position; flame_t = 0
+	var fast := form in ["tidefin", "stormfin"]; var top := 9.5 if fast else 4.2; var p := global_position; flame_t = 0
 	if not _was_wet: _was_wet = true; game.sfx("splash"); _splash()
 	var hv := Vector3(velocity.x, 0, velocity.z).move_toward(mv * top, (26.0 if fast else 14.0) * dt)
 	if mv.length() > 0.08: yaw = lerp_angle(yaw, atan2(-mv.x, -mv.z), 1 - exp(-8 * dt))
@@ -241,12 +242,12 @@ func _attack() -> void:
 	# blows run together: one, two and, for Fenna, a spinning third that throws three bolts
 	combo = (combo + 1) % (3 if form == "fenna" else 2) if combo_t > 0 else 0; combo_t = 0.9; var clip: String = ["attack", "attack2", "attack3"][combo]; if not model.has_clip(clip): clip = "attack"
 	match form:
-		"fenna", "tidefin", "lumisprite":
-			var third := combo == 2; atk_t = 0.52 if third else 0.34; model.once(clip, 0.54 if third else 0.36); game.sfx("spit" if form == "tidefin" else "bolt")
+		"fenna", "tidefin", "lumisprite", "stormfin":
+			var third := combo == 2; atk_t = 0.52 if third else 0.34; model.once(clip, 0.54 if third else 0.36); game.sfx("spit" if form in ["tidefin", "stormfin"] else "bolt")
 			get_tree().create_timer(0.24 if third else 0.10).timeout.connect(func() -> void:
-				var up := 1.15 if form == "fenna" else 0.75 * big; if third: Fx.ring(game.world, global_position + Vector3.UP, Color(1, 0.85, 0.4), 1.6); game.sfx("shimmer", -14)
-				for i in (3 if third else 1): var d := forward().rotated(Vector3.UP, (i - 1) * 0.22 if third else 0.0); game.shoot(global_position + Vector3.UP * up + d * 0.6 * big, d, form, tgt if i == (1 if third else 0) else Vector3.INF, 1 + plus()))
-		"emberclaw", "galecrest": atk_t = 0.34; model.once(clip, 0.36); game.sfx("swing"); velocity += forward() * (4.0 if form == "emberclaw" else 7.0)
+				var up := 1.15 if form == "fenna" else (1.2 if form == "stormfin" else 0.75) * big; if third: Fx.ring(game.world, global_position + Vector3.UP, Color(1, 0.85, 0.4), 1.6); game.sfx("shimmer", -14)
+				for i in (3 if third else 1): var d := forward().rotated(Vector3.UP, (i - 1) * 0.22 if third else 0.0); game.shoot(global_position + Vector3.UP * up + d * 0.6 * big, d, form, tgt if i == (1 if third else 0) else Vector3.INF, (1 if form != "stormfin" else 3) + plus()))
+		"emberclaw", "galecrest", "blazecrest": atk_t = 0.34; model.once(clip, 0.36); game.sfx("swing"); velocity += forward() * (7.0 if form == "galecrest" else 4.0)
 		"stormtail":
 			atk_t = 0.32; model.once(clip, 0.34); game.sfx("swing"); velocity += forward() * 5.0; var za := global_position + Vector3.UP * 0.6 * big; Fx.zap(game.world, za, za + forward().rotated(Vector3.UP, randf_range(-0.4, 0.4)) * 2.2 * big, 0.05)
 		"clingtail":  # the tongue flicks out and back
@@ -266,11 +267,12 @@ func _melee(_dt: float) -> void:
 	if atk_t < (0.32 if heavy else 0.2):
 		atk_hit = true; var reach := (2.7 if heavy else (3.0 if form == "duskwarden" else 1.9)) * big; var c := global_position + forward() * reach * 0.6 + Vector3.UP * 0.7 * big
 		Fx.burst(game.world, c, {"n": 10, "c": S().color * 1.6, "v": 4.0, "size": 0.25, "life": 0.25})
-		game.strike(c, reach * 0.75, ({"stonehorn": 3, "magmaback": 4, "bramblemaw": 4, "prismgolem": 5, "karstback": 5, "duskwarden": 4, "thornroot": 3}.get(form, 2)) + plus() + game.stage(form), forward(), form)
+		game.strike(c, reach * 0.75, ({"stonehorn": 3, "magmaback": 4, "bramblemaw": 4, "prismgolem": 5, "karstback": 5, "duskwarden": 4, "thornroot": 3, "blazecrest": 5, "grovehorn": 7}.get(form, 2)) + plus() + game.stage(form), forward(), form)
 		if heavy: Fx.ring(game.world, Vector3(c.x, global_position.y + 0.15, c.z), Color(S().color * 1.3, 0.8), reach * 0.8); Fx.dust(game.world, Vector3(c.x, global_position.y, c.z), 8, big); game.shake(0.12 * big)
 
 func _special(q: Dictionary, dt: float) -> void:
-	if form in ["stonehorn", "karstback"] and q.get("special", false) and is_on_floor() and energy > 0.25: charge_t = 1.35 + 0.25 * game.stage(form); energy -= 0.25; game.sfx("charge"); return
+	if form == "grovehorn" and q.get("special", false) and game.at_bed(global_position): model.once("roar", 1.1); atk_t = 0.6; atk_hit = true; game.grown(); return
+	if form in ["stonehorn", "karstback", "grovehorn"] and q.get("special", false) and is_on_floor() and energy > 0.25: charge_t = 1.35 + 0.25 * game.stage(form); energy -= 0.25; game.sfx("charge"); return
 	if form == "burrowfang" and q.get("special", false) and is_on_floor() and energy > 0.2: _dig_in(); return
 	if q.get("special", false):
 		match form:
@@ -281,15 +283,15 @@ func _special(q: Dictionary, dt: float) -> void:
 			"thornroot":
 				if game.at_bed(global_position): model.once("roar", 1.1); atk_t = 0.6; atk_hit = true; game.grown()
 				elif energy > 0.35 and is_on_floor(): energy -= 0.35; model.once("jump", 0.4); game.root_pillar(global_position)
-			"stormtail":
+			"stormtail", "stormfin":
 				var i := game.rod_ahead(global_position, forward()) if energy > 0.05 else -1
 				if i >= 0: energy = maxf(0.0, energy - 0.12); zip = {"from": global_position, "to": game.world.rods[i].p + Vector3.UP * (RuinsWorld.ROD_TOP + 0.1), "t": 0.0, "rod": i}; velocity = Vector3.ZERO; game.sfx("blast", 0); model.once("jump", 0.4)
 				elif energy > 0.25: energy -= 0.25; rush = 0.34; invuln = maxf(invuln, 0.45); game.sfx("blast", -2)
 			"duskwarden": if energy > 0.3: energy -= 0.3; _shade_step()
 			"lumisprite": if energy > 0.35: energy -= 0.35; model.once("special", 0.7); game.flare(global_position + Vector3.UP)
-	if form == "emberclaw" and q.get("special_hold", q.get("special", false)) and energy > 0.02:
+	if form in ["emberclaw", "blazecrest"] and q.get("special_hold", q.get("special", false)) and energy > 0.02:
 		if flame_t <= 0: model.once("special", 0.7)
-		flame_t = 0.15; energy -= dt * 0.42 / (1.0 + 0.35 * game.stage("emberclaw"))
+		flame_t = 0.15; energy -= dt * 0.42 / (1.0 + 0.35 * game.stage(form))
 		game.sfx_loop("flame", 0.16)
 	if form == "frostmaw" and q.get("special_hold", q.get("special", false)) and energy > 0.02:
 		if flame_t <= 0: model.once("special", 0.7)
@@ -297,7 +299,7 @@ func _special(q: Dictionary, dt: float) -> void:
 	flame_t = maxf(0, flame_t - dt); var on := flame_t > 0 and form != "frostmaw"; var cold := flame_t > 0 and form == "frostmaw"
 	frost_fx.emitting = cold; frost_fx.position = forward() * 1.1 * size() + Vector3.UP * 0.75 * size(); frost_fx.rotation.y = yaw
 	if cold: game.frost(global_position + forward() * 2.6 + Vector3.UP * 0.6, 2.4, forward(), dt)
-	flame_fx.emitting = on; var f := forward(); flame_fx.position = f * 0.9 + Vector3.UP * 1.0; flame_fx.rotation.y = yaw; flame_light.position = f * 2.6 + Vector3.UP; flame_light.light_energy = lerpf(flame_light.light_energy, (3.0 + randf()) if on else 0.0, 0.3)
+	flame_fx.emitting = on; var f := forward(); flame_fx.position = f * 0.9 + Vector3.UP * 1.0 if form == "emberclaw" else (f * 1.0 + Vector3.UP * 1.25) * size(); flame_fx.rotation.y = yaw; flame_light.position = f * 2.6 + Vector3.UP; flame_light.light_energy = lerpf(flame_light.light_energy, (3.0 + randf()) if on else 0.0, 0.3)
 	if on: game.burn(global_position + f * 2.4 + Vector3.UP * 0.8, 2.3, f, dt)
 
 ## Stormtail as lightning, on its way to the top of a rod.
@@ -336,8 +338,8 @@ func _charge(q: Dictionary, dt: float) -> void:
 	var f := forward(); velocity = Vector3(f.x * 15.5, velocity.y - 34 * dt, f.z * 15.5); move_and_slide(); invuln = maxf(invuln, 0.1)
 	model.loop("charge", 1.5); model.rotation = Vector3(0, yaw, 0); step_acc += dt
 	if form == "karstback": roll += dt * 13.0; var hub := 0.86 * model.scale.x; model.basis = (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -roll)).scaled(Vector3.ONE * model.scale.x); model.position = Vector3.UP * hub - model.basis * Vector3(0, 0.80, 0.06)
-	if step_acc > 0.09: step_acc = 0; Fx.dust(game.world, global_position - f * 0.6, 5, 1.1)
-	game.strike(global_position + f * 1.5 + Vector3.UP, 1.5, (3 if form == "stonehorn" else 5) + game.stage(form), f, "charge")
+	if step_acc > 0.09: step_acc = 0; Fx.dust(game.world, global_position - f * 0.6, 5, 1.1); if form == "grovehorn" and int(charge_t * 6) % 2 == 0: Powers.row(game, global_position - f * 2.6, f.rotated(Vector3.UP, 1.4 if randf() < 0.5 else -1.4), 1, 3 + plus(), form, "thorn")
+	game.strike(global_position + f * 1.5 + Vector3.UP, 1.5, ({"stonehorn": 3, "grovehorn": 6}.get(form, 5)) + game.stage(form), f, "charge")
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i); var o := c.get_collider()
 		if o is Node and o.has_meta("kind") and o.get_meta("kind") == "cracked": game.wall_broken(); charge_t = 0; velocity = -f * 4 + Vector3.UP * 4; return

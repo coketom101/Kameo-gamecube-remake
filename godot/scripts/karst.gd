@@ -110,7 +110,7 @@ func damage(n: int, dir: Vector3, src: String) -> void:
 		game.sfx("clang", -4); Fx.burst(game.world, centre() - dir * 1.6, {"n": 10, "c": Color(1.0, 1.7, 2.0), "v": 6.0, "size": 0.2, "life": 0.3})
 		if told <= 0: told = 11.0; game.hud.say("The geode shell turns every blow. When it rolls, stand in front of a crystal pillar and jump aside.")
 		return
-	n *= 2 if Elements.of(src) in ["leaf", "water"] or src == "bomb" else 1; hp -= n
+	n *= 2 if Elements.has(src, ["leaf", "water"]) or src == "bomb" else 1; hp -= n
 	create_tween().tween_method(model.flash, 0.9, 0.0, 0.18); game.sfx("hit"); game.hitstop(0.04); Fx.burst(game.world, centre() + Vector3(randf_range(-1, 1), randf_range(0, 1.4), randf_range(-1, 1)), {"n": 18, "c": Elements.color(src) * 1.8, "v": 8.0, "size": 0.35, "life": 0.4})
 	if hp <= 0: _fall()
 

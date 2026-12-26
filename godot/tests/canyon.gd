@@ -75,7 +75,7 @@ func saves() -> void:
 
 func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
-	for id in Forms.S: if id not in ["fenna", "karstback"]: g.rescue(id, true)
+	for id in Forms.S: if id not in ["fenna", "karstback"] and not Bonds.is_fused(id): g.rescue(id, true)
 	if not want.is_empty() and "gate" not in want: g.flags["won"] = true; g.move_to("canyon"); cw = g.world as CanyonWorld; await tick(5)
 	for n in ["gate", "burrow", "plates", "helpers", "frost", "foes", "karst", "moves", "saves"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"

@@ -37,6 +37,12 @@ static func use(g: Game, id: String, user: Node3D, f: Vector3, ultra: bool, n: i
 		["stormtail", true]: thunder(g, at, 6.5, 11, 5 + n)
 		["duskwarden", false]: for i in 3: g.after(i * 0.16, func() -> void: if is_instance_valid(user): g.sfx("swing", 2); fan(g, user, f.rotated(Vector3.UP, (i - 1) * 0.2), 3, 0.34, 2 + n, id)); g.strike(user.global_position + f * 1.8 + Vector3.UP, 2.4, 2 + n, f, id)
 		["duskwarden", true]: whirl(g, at, Vector3.ZERO, 5.5, 3.6, 2 + n, id, Color(0.62, 0.58, 1.2), false); rain(g, at, 6.5, 14, 4 + n, id, "star")
+		["blazecrest", false]: g.sfx("flame", 2); dash(g, user, f, 4 + n); g.after(0.42, func() -> void: if is_instance_valid(user): g.sfx("blast", 0); wave(g, user.global_position, 5.5, 4 + n, id, Color(1.0, 0.55, 0.15), 6.0, true); g.gust(user.global_position, 6.0))
+		["blazecrest", true]: whirl(g, at, Vector3.ZERO, 4.2, 3.6, 3 + n, id, Color(1.7, 0.85, 0.25), true); rain(g, at, 7.0, 14, 4 + n, id, "star"); for i in 3: g.after(0.3 + i * 0.3, func() -> void: g.sfx("blast", -2); wave(g, at, 5.0 + i * 2.2, 4 + n, id, Color(1.0, 0.55, 0.15), 5.0, true))
+		["grovehorn", false]: g.sfx("quake", 0); wave(g, p, 6.0, 4 + n, id, c, 7.0); for k in 8: row(g, p, f.rotated(Vector3.UP, k * TAU / 8), 3, 4 + n, id, "thorn")
+		["grovehorn", true]: g.sfx("heal", 2); heal(g, p, 6); snare(g, p, 9.0, 3 + n); rain(g, at, 7.0, 10, 5 + n, id, "rock"); for i in 2: g.after(0.25 + i * 0.45, func() -> void: g.sfx("quake", 0); wave(g, p, 6.0 + i * 3.0, 5 + n, id, Color(0.62, 1.0, 0.42), 7.0)); for k in 10: row(g, p, f.rotated(Vector3.UP, k * TAU / 10), 5, 4 + n, id, "thorn")
+		["stormfin", false]: g.sfx("splash", 2); wave(g, p, 7.0, 4 + n, id, Color(0.35, 0.8, 1.0), 9.0); chain(g, p + Vector3.UP * 1.2, f, 6, 4 + n)
+		["stormfin", true]: whirl(g, at, Vector3.ZERO, 6.0, 4.0, 3 + n, id, Color(0.35, 0.75, 1.2), false); thunder(g, at, 7.0, 14, 5 + n); g.after(1.4, func() -> void: g.sfx("splash", 2); wave(g, at, 8.0, 5 + n, id, Color(0.35, 0.8, 1.0), 9.0))
 		["prismgolem", false]: g.sfx("crystal", 2); for k in 8: g.shoot(p + Vector3.UP * 1.1 + f.rotated(Vector3.UP, k * TAU / 8) * 1.2, f.rotated(Vector3.UP, k * TAU / 8), id, Vector3.INF, 3 + n, Color.from_hsv(k / 8.0, 0.55, 1.0))
 		["prismgolem", true]: rain(g, at, 7.0, 14, 5 + n, id, "crystal")
 

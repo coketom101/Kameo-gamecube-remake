@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, and for bonds: fuse blaze storm grove team tempest. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -46,6 +46,25 @@ func _initialize() -> void:
 			"forge": g.flags["q_forge"] = true; var f: Vector3 = vw.forge.p; await put(f.x - 3.0, f.z + 4.2, 0.0, "emberclaw", -0.12); p.yaw = atan2(-(f.x - p.position.x), -(f.z - p.position.z)); g.cam_yaw = p.yaw + 0.35; await rec(0.5); await rec(3.6, {"special_hold": true})
 			"mill": g.flags["q_mill"] = true; await put(11.5, -29.5, -0.55, "galecrest", 0.16); await rec(0.6); await rec(2.0, {"special": true, "hold": true}); await rec(2.8, {"hold": true}, -0.05)
 			"parade": g.flags["q_bell_done"] = true; vw.bloom(3, true); await put(0.5, 30, 0.0, "fenna", -0.05); g.throw("stonehorn"); g.throw("emberclaw"); g.throw("stormtail"); await rec(1.0); await rec(4.0, way(0.0))
+		quit(); return
+	if a[1] in ["fuse", "blaze", "storm", "grove", "team", "tempest"]:
+		for id: String in ["thornroot", "stormtail", "galecrest"]: g.rescue(id, true)
+		for id: String in g.unlocked: g.grow[id] = 8
+		g.flags.merge({"fusing": true, "bond_hint": true, "told_blazecrest": true, "told_grovehorn": true, "told_stormfin": true}); g.page = 4; g.hud.ban.modulate.a = 0; g.hud.msg_t = 0
+		for e: Node in g.enemies: if e is Thornling: e.queue_free()
+		g.enemies.assign(g.enemies.filter(func(e: Foe) -> bool: return e is not Thornling))
+		var crowd := func(z: float, hp: int) -> void: for x: float in [-6.0, -2.5, 1.0]: var e: Foe = foe.call("thornling", x, z, hp); e.t = 2.0
+		var as_ := func(id: String) -> void: g.bonds.fused = {"id": id, "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 0.9
+		match a[1]:
+			"fuse": await put(-3, 42, 0.0); g.throw("emberclaw", 0); g.throw("galecrest", 1); await rec(1.3); g.bonds.fill = 1.0; g.bonds.fuse(); await rec(3.2); g.bonds.fuse(); await rec(1.0)
+			"blaze":
+				await put(-3, 46, 0.0, "blazecrest"); as_.call("blazecrest"); crowd.call(35.0, 20); await rec(0.35, way(0.0, {"jump": true, "hold": true})); for i in 2: await rec(0.35, way(0.0, {"jump": true, "hold": true}))
+				await rec(1.6, way(0.0, {"hold": true, "special_hold": true})); p.energy = 1; await rec(2.8, {"ultra": true, "hold": true})
+			"storm": await put(-3, 42, 0.0, "stormfin"); as_.call("stormfin"); crowd.call(34.0, 34); await rec(0.4); for i in 3: await rec(0.4, {"attack": true})
+			"grove": await put(-3, 44, 0.0, "grovehorn"); as_.call("grovehorn"); crowd.call(33.0, 24); await rec(0.4); await rec(1.5, {"special": true}); p.energy = 1; p.pow_t = 0; await rec(2.6, {"ultra": true})
+			"team": await put(-3, 42, 0.0); g.throw("stonehorn", 0); g.throw("emberclaw", 1); crowd.call(33.0, 24); await rec(1.0); g.bonds.fill = 1.0; await rec(0.2); g.bonds.team(); await rec(3.0)
+			"tempest": await put(-3, 42, 0.0); g.throw("tidefin", 0); g.throw("stormtail", 1); crowd.call(33.0, 24); await rec(1.0); g.bonds.fill = 1.0; await rec(0.2); g.bonds.team(); await rec(3.4)
+		if a[1] == "storm": p.energy = 1; p.pow_t = 0; await rec(3.4, {"ultra": true})
 		quit(); return
 	if a[1] in ["night", "grow", "spark", "still", "volt", "dusk", "shade"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("ruins"); g.world.quality(1); g.flags.merge({"still_hint": true, "volt_hint": true, "dusk_hint": true}); g.hud.msg_t = 0

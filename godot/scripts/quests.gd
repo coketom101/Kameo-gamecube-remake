@@ -19,7 +19,7 @@ func _open(q: String) -> bool: return has(q) and not has(q + "_done")
 ## "!" when somebody has something new to ask, "?" when they are waiting for Fenna to come back.
 func mark(id: String) -> String:
 	match id:
-		"olm": return "!" if not has("q_tree") else ("?" if carried() > placed() else "")
+		"olm": return "!" if not has("q_tree") or (placed() >= 3 and not has("fusing")) else ("?" if carried() > placed() else "")
 		"tansy": return "!" if not has("q_garden") or (has("q_garden_done") and not has("q_seeds")) else ("?" if (has("q_garden_ready") and not has("q_garden_done")) or (_open("q_seeds") and has("q_seeds_ready")) else "")
 		"grumble": return "!" if not has("q_forge") or (has("q_forge_done") and not has("q_mill")) else ("?" if (_open("q_forge") and has("q_forge_ready")) or (_open("q_mill") and has("q_mill_ready")) else "")
 		"nib": return "!" if not has("q_nib") else ""
@@ -33,6 +33,7 @@ func log_() -> Array:
 		elif has(q): l.append([t, ready if has(q + "_ready") else todo, 1 if has(q + "_ready") else 0])
 	if has("q_tree_done"): l.append(["The Great Tree", GIFTS.q_tree, 2])
 	elif has("q_tree"): l.append(["The Great Tree", "Show Olm the Heartstone you carry." if carried() > placed() else ["Bring Olm the Heartstone of Whisperwood Glade.", "Find the Heartstone of Sunfall Canyon, through the west gate.", "Find the Heartstone of Moonfall Ruins, through the east gate.", ""][clampi(placed(), 0, 3)], 1 if carried() > placed() else 0])
+	if has("fusing"): var n := Bonds.FUSE.keys().filter(func(k: String) -> bool: return has("fused_" + k)).size(); l.append(["Two shapes, one heart", "All three fusions found." if n == 3 else "Fill the bond and fuse two creatures. %d of 3 found." % n, 2 if n == 3 else 0])
 	row.call("q_garden", "Thorns in the pumpkins", "Beat the three Thornlings in Tansy's garden, in the south west.", "Tell Tansy that the garden is safe.")
 	row.call("q_seeds", "The stubborn seeds", "Use Thornroot's Grow by the seed bed at the back of Tansy's garden.", "Show Tansy what has come up.")
 	row.call("q_forge", "The cold forge", "Light Grumble's forge with fire. Emberclaw's Flame would do it.", "Tell Grumble that the forge is burning.")
@@ -58,6 +59,8 @@ func _olm() -> Dictionary:
 		if n == 3: l.append(["talk", "I have waited sixty years to see her in blossom. Thank you, Fenna."]); l.append(["talk", "I will tell you something odd. Before the blight, when two creatures stood close beneath this tree, their lights would lean together until you could not say where one ended. Two shapes, one heart. I wonder if she remembers how."])
 		else: l.append(["talk", ["She is stirring already. The gate in the west leads to Sunfall Canyon. It should let you through now.", "Can you hear the bees? One stone is left. The gate in the east goes up to Moonfall Ruins, where it is always night."][n - 1]])
 		return _say("olm", l, func() -> void: _give_stone(n))
+	if placed() >= 3 and not has("fusing"):
+		return _say("olm", [["talk", "Remember what I said, about two lights leaning together? I sat up all night with it, and she let me see. Stonehorn and Thornroot. Emberclaw and Galecrest. Tidefin and Stormtail."], ["talk", "When your bond with them is full, do not send them out as two. Hold them both in one thought and let go."], ["cheer", "Two shapes, one heart! She has filled your bond so you can try it. It will not hold for ever, and that is as it should be."]], func() -> void: set_("fusing"); game.bonds.fill = 1.0; game.sfx("levelup", 0); game.hud.banner("Fusion", "With a full bond, %s turns two creatures into one." % ("the Fuse button" if game.touch_ui else "H"), Color(1, 0.78, 0.5)))
 	if placed() >= 3: return _say("olm", [["idle", "Sit with me a while. The petals never land in the same place twice."]] if game.level("fenna") > 3 else [["talk", "Those glimmer motes you collect are old lantern light. The more of it you carry, the stronger your own magic grows."]])
 	return _say("olm", [["talk", ["", "Sunfall Canyon lies through the western gate. Something heavy is said to sleep under it.", "The eastern gate goes up to Moonfall Ruins. Do not turn your back on the statues there."][placed()]], ["idle", "And talk to the others before you go. They all have their hands full, and they pay in useful things."]])
 func _give_stone(n: int) -> void:

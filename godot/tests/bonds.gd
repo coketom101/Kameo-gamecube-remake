@@ -1,0 +1,99 @@
+extends "res://tests/mechanics.gd"
+## The bond, team attacks and fusions: godot --headless --fixed-fps 60 -s tests/bonds.gd [-- name ...]
+func wait(f: Callable, n: int) -> bool:
+	for i in n:
+		if f.call(): return true
+		p.invuln = maxf(p.invuln, 0.5); await physics_frame
+	return f.call()
+func key(a: String, n := 3) -> void: Input.action_press(a); await tick(n); Input.action_release(a); await tick(2)
+func all_in() -> void: for page: Array in Forms.PAGES: for id: String in page: if id not in g.unlocked: g.unlocked.append(id)
+func alone() -> void: g.bonds.reset(true); g.state = "play"; await clear(); p.set_form("fenna", false); p.rush = 0
+func two(a: String, b: String) -> void: g.throw(a, 0); g.throw(b, 1); await tick(45)
+## Fuses and waits for the scene to end.
+func fused(id: String, form := "fenna") -> bool:
+	await alone(); await put(-2, 38, form); g.flags.fusing = true; g.bonds.fill = 1.0; if form == "fenna": await two(Bonds.FUSE[id][0], Bonds.FUSE[id][1])
+	var y := g.bonds.fuse(); await wait(func() -> bool: return g.state == "play", 260); return y and g.bonds.fused.get("id", "") == id
+
+func bond() -> void:
+	await alone(); await put(-2, 38); g.caught.thornling = 1; var e := still("thornling", -2, 33); await tick(5); await hit(e, 2); ok(g.bonds.fill > 0.03, "bolts that land fill the bond (%.2f)" % g.bonds.fill)
+	var was := g.bonds.fill; await clear(); e = still("cinderling", -2, 33); await tick(5); await hit(e, 2); ok(g.bonds.fill == was, "blows that bounce off a shell do not"); await clear()
+	e = still("thornling", -2, 32); e.hp = 60; was = g.bonds.fill; g.throw("stonehorn"); p.bot = {"move": Vector3.ZERO}; await wait(func() -> bool: return g.bonds.fill > was + 0.08, 900); ok(g.bonds.fill > was + 0.08, "and so do blows by a creature from the pouch")
+	g.flags.erase("bond_hint"); g.bonds.fill = 0.99; g.bonds.gain(0.05); ok(g.bonds.full() and "bond is full" in g.hud.msg.text, "Fenna hears about it the first time it is full")
+	await alone(); await put(-2, 38); await key("team"); ok(g.out.is_empty() and g.bonds.fill == 0, "nothing happens while it is empty")
+
+func team() -> void:
+	await alone(); await put(-2, 38); g.caught.thornling = 1; var e := still("thornling", -2, 32); e.hp = 30; var s := still("boulderling", 0, 32); s.hp = 60; await tick(5); await two("stonehorn", "emberclaw"); for c in g.out: c.cd = 99.0
+	var h := e.hp; var h2 := s.hp; g.bonds.fill = 1.0; await key("team"); ok(g.bonds.fill < 0.1 and g.hud.duo_l.n == "Meteor Fall" and g.hud.duo_t > 0, "a tap on Team spends the bond on Meteor Fall"); await tick(260)
+	ok(not is_instance_valid(e) or e.hp < h - 8, "it hits hard"); ok(not is_instance_valid(s) or s.hp < h2 - 8, "and stone gets through a stone shell")
+	await alone(); await put(-2, 38); g.throw("tidefin"); await tick(45); g.bonds.fill = 1.0; ok(g.bonds.partners() == [p, g.out[0]], "with one creature out Fenna is the other partner"); ok(g.bonds.team() and g.hud.duo_l.n == "Moon Tide", "light and water make Moon Tide"); await tick(120)
+	await alone(); await put(-2, 38, "emberclaw"); g.throw("stormtail"); await tick(45); g.bonds.fill = 1.0; ok(g.bonds.team() and g.hud.duo_l.n == "Firestorm", "the form she wears counts too"); await tick(120)
+	await alone(); await put(-2, 38); g.bonds.fill = 1.0; ok(g.bonds.team(), "with nobody out she throws two first"); await tick(75); ok(g.out.size() == 2 and g.bonds.fill < 0.1, "and they strike at once"); await tick(120)
+	var none := []; for a: String in Elements.COL: for b: String in Elements.COL: var ia: String = Elements.OF.find_key(a); var ib: String = Elements.OF.find_key(b); if Bonds.move(ia, ib) == "": none.append(a + b)
+	ok(none.is_empty(), "every pair of elements has a move of its own")
+	await alone(); await put(-2, 38); var bad := []; var ids := {"fire": "emberclaw", "leaf": "thornroot", "light": "galecrest", "stone": "stonehorn", "storm": "stormtail", "water": "tidefin", "prism": "prismgolem"}
+	for k: String in Bonds.MOVES.keys() + ["prism+fire"]:
+		var q := k.split("+"); await clear(); g.caught.thornling = 1; p.set_form("fenna", false); var t := still("thornling", -2, 32); t.hp = 400; g.bonds._strike(Bonds.move(ids[q[0]], ids[q[1]]), ids[q[0]], ids[q[1]], t.global_position, 6, Color.RED, Color.BLUE); await tick(150); if is_instance_valid(t) and t.hp > 388: bad.append("%s %d" % [k, 400 - t.hp])
+	ok(bad.is_empty(), "all of them hurt a Thornling %s" % str(bad))
+
+func fusing() -> void:
+	await alone(); await put(-2, 38); g.flags.erase("fusing"); g.bonds.fill = 1.0; ok(not g.bonds.fuse() and "Olm" in g.hud.msg.text and g.bonds.offer() == "", "before Olm has told her she cannot fuse")
+	g.flags.fusing = true; await two("emberclaw", "galecrest"); ok(g.bonds.offer() == "Fuse" and g.bonds.next() == "blazecrest", "then the button offers it"); await key("fuse", 2); ok(g.state == "fuse" and g.out.is_empty(), "the two become lights"); await tick(80); ok(g.out.size() == 1 and g.out[0].id == "blazecrest", "and the lights become Blazecrest"); await tick(110); ok(g.state == "play" and g.bonds.fill > 0.9, "play goes on")
+	ok(g.companion("blazecrest").model.stage == g.bonds.stage("blazecrest") and g.level("blazecrest") >= 6, "it is at least level 6 (%d)" % g.level("blazecrest")); ok(g.bonds.offer() == "Become", "now the button lets Fenna become it"); g.bonds.fuse(); await tick(5); ok(p.form == "blazecrest" and g.out.is_empty(), "she does"); ok(g.bonds.offer() == "Part", "and can part them"); g.bonds.fuse(); await tick(50); ok(p.form == "fenna" and g.out.size() == 2 and g.bonds.fused.is_empty(), "back come Emberclaw and Galecrest"); ok(g.bonds.fill > 0.3 and g.bonds.fill < 0.6, "with half of what was left in the bond")
+	ok(await fused("grovehorn", "stonehorn") and p.form == "grovehorn", "as Stonehorn she fuses with Thornroot herself"); g.bonds.fill = 0.12; await tick(60); ok(g.bonds.fused.warned, "a sound warns when the bond wears thin"); await tick(400); ok(p.form == "stonehorn" and g.companion("thornroot") != null, "when it runs out she is Stonehorn again and Thornroot is beside her")
+	ok(await fused("stormfin"), "Tidefin and Stormtail make Stormfin"); var gr: Dictionary = g.grow.duplicate(); g.feed("stormfin", g.out[0]); g.feed("stormfin", g.out[0]); ok(int(g.grow.get("tidefin", 0)) + int(g.grow.get("stormtail", 0)) == int(gr.get("tidefin", 0)) + int(gr.get("stormtail", 0)) + 2 and not g.grow.has("stormfin"), "glow it eats feeds its two halves")
+	g.recall(g.out[0]); await tick(3); ok(g.bonds.fused.is_empty(), "calling it back ends the fusion"); await fused("blazecrest", "emberclaw"); g.change(0); await tick(3); ok(p.form == "fenna" and g.bonds.fused.is_empty(), "and so does turning back into Fenna")
+	await alone(); await put(-2, 38); g.flags.fusing = true; g.bonds.fill = 1.0; ok(g.bonds.fuse(), "with nobody out she takes a pair from the pouch"); await wait(func() -> bool: return g.state == "play", 260); ok(g.out.size() == 1 and Bonds.is_fused(g.out[0].id), "and one new creature stands there"); ok(not g.pouch().any(func(i: String) -> bool: return Bonds.is_fused(i)), "fusions do not live in the pouch")
+
+func powers() -> void:
+	ok(Elements.gets("grovehorn", ["stone"]) and Elements.gets("grovehorn", ["leaf"]) and not Elements.gets("grovehorn", ["fire"]), "a fused creature carries both elements")
+	for id: String in Bonds.FUSE:
+		await fused(id); await clear(); g.bonds.reset(true); p.set_form(id, false); p.bot = {"move": Vector3.ZERO}; await tick(5); var got := []
+		for k: String in ["attack", "power", "ultra"]:
+			await clear(); g.caught.thornling = 1; p.energy = 1; p.pow_t = 0; p.ult_t = 0; p.atk_t = 0; p.global_position = g.world.ground(-2, 38) + Vector3.UP * 0.3; p.velocity = Vector3.ZERO; await tick(10); var e := still("thornling", -2, 35.4); e.hp = 200; await tick(4); face(e.global_position); g.bonds.fused = {"id": id, "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 1.0
+			await press({k: true}); await wait(func() -> bool: return not is_instance_valid(e) or e.hp < 200, 200); await tick(20); got.append(200 - (e.hp if is_instance_valid(e) else 0))
+		ok(got.all(func(n: int) -> bool: return n > 2), "%s: attack, power and ultimate all land %s" % [id, str(got)])
+		for c in ["idle", "walk", "run", "jump", "fall", "attack", "special", "roar", "hurt", "swim"]: if not p.model.has_clip(c) and not (c == "swim" and id in Forms.HEAVY): ok(false, "%s has no %s" % [id, c])
+	await alone(); await put(-2, 38); var c := Companion.new(); g.out.append(c); g.add_child(c); c.setup(g, "blazecrest", p.global_position + Vector3(1.5, 0.2, 0)); var r := still("rimeling", -2, 32); g.caught.rimeling = 1; r.hp = 6; await wait(func() -> bool: return not is_instance_valid(r) or r.state == "dead", 900); ok(not is_instance_valid(r) or r.state == "dead", "out of the pouch Blazecrest melts a Rimeling by itself")
+
+func flying() -> void:
+	await alone(); await put(-2, 38, "blazecrest"); g.bonds.fused = {"id": "blazecrest", "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 1.0; var y0 := p.global_position.y; var top := y0; await press({"jump": true, "hold": true})
+	for i in 5: p.bot = {"move": Vector3.ZERO, "hold": true}; await tick(18); await press({"jump": true, "hold": true}); top = maxf(top, p.global_position.y)
+	ok(top > y0 + 5.0, "Blazecrest climbs on its wings (%.1f m)" % (top - y0)); p.bot = {"move": Vector3.ZERO, "hold": true, "special": true, "special_hold": true}; await tick(20); ok(p.flame_t > 0 and not p.is_on_floor(), "and breathes fire in the air"); p.bot = {"move": Vector3.ZERO, "hold": true}; await tick(90); ok(p.gliding or p.is_on_floor(), "then glides down")
+
+func charging() -> void:
+	await alone(); await put(-2, 38, "grovehorn"); g.bonds.fused = {"id": "grovehorn", "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 1.0; var at := p.global_position; p.yaw = 0; await press({"special": true}); await tick(70); ok(p.global_position.distance_to(at) > 8, "Root Charge covers ground (%.1f m)" % p.global_position.distance_to(at))
+	var w: Array = g.world.d.cracked; await tick(60); p.charge_t = 0; if g.world.cracked: g.flags.erase("wall"); p.global_position = g.world.v3(w) + Vector3(0, 0.5, 5.5); p.velocity = Vector3.ZERO; p.energy = 1; await tick(20); face(g.world.v3(w)); await press({"special": true}); await tick(80); ok(g.flags.has("wall"), "it breaks cracked rock like Stonehorn")
+	g.move_to("ruins"); g.flags.erase("grown"); g.state = "play"; await tick(5); if not g.world.bed.is_empty(): p.set_form("grovehorn", false); p.global_position = g.world.bed.p + Vector3(0, 0.5, 2.5); p.velocity = Vector3.ZERO; p.energy = 1; g.world.bed.grown = false; await tick(20); await press({"special": true}); await tick(5); ok(g.flags.has("grown"), "and wakes seed beds like Thornroot")
+	p.set_form("stormfin", false); p.charge_t = 0; g.flags.erase("storm"); var rp: Vector3 = g.world.rods[0].p; p.global_position = g.world.ground(rp.x, rp.z + 7.0) + Vector3.UP * 0.3; p.velocity = Vector3.ZERO; p.energy = 1; await tick(20); face(rp); await press({"special": true}); await tick(40); ok(p.global_position.y > rp.y + 3.0 and g.world.rods[0].t > 0, "Stormfin rides the lightning rods like Stormtail"); g.move_to("glade"); g.state = "play"; await tick(5)
+
+func swimming() -> void:
+	await alone(); var pool: Vector3 = Vector3(38, 0, 14); p.set_form("stormfin", false); g.bonds.fused = {"id": "stormfin", "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 1.0
+	for q: Vector2 in [Vector2(38, 14), Vector2(36, 18), Vector2(34, 16), Vector2(30, 20), Vector2(38, 20)]: if g.world.wet(Vector3(q.x, 0, q.y)) and g.world.height(q.x, q.y) < -2.0: pool = Vector3(q.x, -0.8, q.y); break
+	p.global_position = pool; p.velocity = Vector3.ZERO; p.bot = {"move": Vector3.ZERO}; await tick(40); ok(p.swimming, "Stormfin swims"); var at := p.global_position; p.bot = {"move": Vector3(-1, 0, 0)}; await tick(50); ok(p.speed_now > 6.5 or p.global_position.distance_to(at) > 5, "fast (%.1f m/s)" % p.speed_now); p.global_position = pool; await press({"special": true}); await tick(60); ok(p.diving and p.global_position.y < -1.4, "and dives like Tidefin (%.1f)" % p.global_position.y)
+	p.set_form("fenna", false); g.bonds.reset(true); await tick(10); g.flags.fusing = true; g.bonds.fill = 1.0; for id: String in ["stormtail", "tidefin"]: g.unlocked.erase(id)
+	ok(not g.bonds.fuse() and g.state == "play", "a land creature is not made in the water"); await all_in()
+
+func touch() -> void:
+	await alone(); await put(-2, 38); g.touch_ui = true; var t := TouchPad.new(); g.hud.play.add_child(t); t.setup(g, g.hud); g.hud.touch = t; t.size = Vector2(1280, 720); g.flags.fusing = true; var names := func() -> Array: return t.buttons().map(func(b: Array) -> String: return b[3])
+	ok("Team!" not in names.call() and "Fuse" not in names.call(), "no Team or Fuse button while the bond fills"); g.bonds.fill = 1.0; await two("stonehorn", "thornroot"); ok("Team!" in names.call() and "Fuse" in names.call(), "both show up when it is full")
+	var bs := t.buttons(); var tight := []; for i in bs.size(): for j in i: if bs[i][1].distance_to(bs[j][1]) < bs[i][2] + bs[j][2] - 2: tight.append([bs[i][3], bs[j][3]])
+	ok(tight.is_empty(), "no two buttons overlap %s" % str(tight)); await key("fuse"); await wait(func() -> bool: return g.state == "play", 260); ok("Become" in names.call() and "Team!" not in names.call(), "then it reads Become"); await key("fuse"); ok("Part" in names.call() and "Slam" in names.call() and "Charge" in names.call(), "and as Grovehorn: Part, Slam, Charge")
+	for id: String in ["blazecrest", "stormfin"]: p.set_form(id, false); t.buttons()
+	g.touch_ui = false; t.queue_free(); g.hud.touch = null; await alone(); await put(-2, 38, "emberclaw"); g.flags.fusing = true; g.bonds.fill = 1.0; await key("team", 40); ok(g.state == "fuse", "holding the left stick fuses"); await wait(func() -> bool: return g.state == "play", 260); ok(p.form == "blazecrest", "as Emberclaw she becomes Blazecrest")
+
+func book() -> void:
+	await alone(); await put(-2, 38); g.flags.erase("fused_stormfin"); g.pause(true); g.hud.show_book(true); await process_frame; g.hud._book_pick("stormfin"); ok(g.hud.book_l.name.text == "?" and "Tidefin and Stormtail" in g.hud.book_l.grow.text, "the creature book hints at a fusion she has not made"); g.flags.fused_stormfin = true; g.hud.show_book(false); g.hud.show_book(true); g.hud.book_id = ""; g.hud._book_pick("stormfin"); ok(g.hud.book_l.name.text != "?" and "Thunder Spit" in g.hud.book_l.moves.text and "Storm and Water" in g.hud.book_l.lv.text, "and shows one she has"); g.hud.show_book(false); g.pause(false)
+
+func olm() -> void:
+	await alone(); g.move_to("village"); g.state = "play"; for f: String in ["won", "won2", "won3", "q_tree", "q_tree_done"]: g.flags[f] = true
+	g.flags.tree = 3; g.flags.erase("fusing"); g.bonds.fill = 0; await tick(5); ok(g.quests.mark("olm") == "!", "with the tree in blossom Olm has news"); var v := g.villager("olm"); p.global_position = g.world.ground(v.position.x + 1.3, v.position.z + 1.3) + Vector3.UP * 0.3; await tick(12); g.act_on(); for i in 20: if g.state == "talk": g.talk_next(); await tick(2)
+	ok(g.flags.has("fusing") and g.bonds.full(), "he teaches her to fuse and the tree fills the bond"); ok(g.quests.log_().any(func(r: Array) -> bool: return r[0] == "Two shapes, one heart"), "a task counts the three fusions")
+	g.throw("stonehorn"); g.throw("thornroot"); await tick(50); g.bonds.fuse(); await wait(func() -> bool: return g.state == "play", 260); ok(g.companion("grovehorn") != null, "under the tree Grovehorn is made"); g.travel("glade"); await wait(func() -> bool: return g.world.region == "glade" and g.state == "play", 400); ok(g.bonds.fused.is_empty() and g.out.is_empty(), "a waygate parts them")
+	await two("emberclaw", "galecrest"); g.bonds.fill = 1.0; g.bonds.fuse(); await wait(func() -> bool: return g.state == "play", 260); g.fainted(); await wait(func() -> bool: return g.state == "play", 400); ok(p.form == "fenna" and g.bonds.fused.is_empty(), "fainting ends it cleanly")
+	g.save_path = "user://bond_test.json"; g.flags.fused_blazecrest = true; g.save(); g.flags.erase("fused_blazecrest"); g.flags.erase("fusing"); g.load_game(); ok(g.flags.has("fused_blazecrest") and g.bonds.taught(), "the save remembers what she has learned"); DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path)); g.save_path = ""
+
+func _initialize() -> void:
+	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); await all_in(); var want := OS.get_cmdline_user_args()
+	for n in ["bond", "team", "fusing", "powers", "flying", "charging", "swimming", "touch", "book", "olm"]:
+		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"
+	print("BONDS %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)

@@ -19,13 +19,17 @@ const S := {
 	"thornroot": {"title": "Thornroot", "walk": 4.0, "run": 9.0, "acc": 34.0, "jump": 10.5, "grav": 28.0, "r": 0.48, "h": 1.7, "glide": false, "climb": false, "cam": 6.2, "eye": 1.5, "stride": 6.4, "color": Color(0.62, 0.95, 0.40), "atk": "Antler Toss", "spc": "Grow", "hint": "Wakes seed beds, and raises a pillar of roots under its own feet"},
 	"stormtail": {"title": "Stormtail", "walk": 4.8, "run": 10.8, "acc": 52.0, "jump": 11.5, "grav": 29.0, "r": 0.40, "h": 1.0, "glide": false, "climb": false, "cam": 5.4, "eye": 1.0, "stride": 6.6, "color": Color(1.0, 0.90, 0.40), "atk": "Shock Claws", "spc": "Spark Dash", "hint": "Leaps from rod to rod as lightning", "scale": 1.15},
 	"duskwarden": {"title": "Duskwarden", "walk": 3.4, "run": 7.4, "acc": 24.0, "jump": 9.4, "grav": 18.0, "r": 0.50, "h": 2.0, "glide": true, "climb": false, "cam": 7.2, "eye": 1.8, "stride": 6.0, "color": Color(0.66, 0.62, 1.0), "atk": "Moon Glaive", "spc": "Shade Step", "hint": "Steps through foes and hangs on the night air", "scale": 1.0, "boss": true},
+	"blazecrest": {"title": "Blazecrest", "walk": 4.8, "run": 11.0, "acc": 46.0, "jump": 11.5, "grav": 22.0, "r": 0.50, "h": 1.7, "glide": true, "climb": false, "cam": 7.0, "eye": 1.6, "stride": 7.0, "color": Color(1.0, 0.62, 0.22), "atk": "Sunfire Talons", "spc": "Sunfire Breath", "hint": "Flies on burning wings and breathes fire from the air"},
+	"grovehorn": {"title": "Grovehorn", "walk": 3.4, "run": 7.4, "acc": 20.0, "jump": 8.4, "grav": 33.0, "r": 0.80, "h": 2.0, "glide": false, "climb": false, "cam": 8.2, "eye": 1.9, "stride": 5.2, "color": Color(0.66, 0.92, 0.40), "atk": "Grove Slam", "spc": "Root Charge", "hint": "Breaks through cracked rock, wakes seed beds, and roots follow where it runs", "scale": 1.0},
+	"stormfin": {"title": "Stormfin", "walk": 4.6, "run": 10.4, "acc": 46.0, "jump": 11.0, "grav": 28.0, "r": 0.48, "h": 1.6, "glide": false, "climb": false, "cam": 6.8, "eye": 1.5, "stride": 6.6, "color": Color(0.45, 0.82, 1.0), "atk": "Thunder Spit", "spc": "Storm Surge", "hint": "Swims, dives, and rides the lightning rods"},
 }
-const HEAVY := ["stonehorn", "magmaback", "prismgolem", "bramblemaw", "karstback"]
-const SHOOTS := ["fenna", "tidefin", "lumisprite"]
+const HEAVY := ["stonehorn", "magmaback", "prismgolem", "bramblemaw", "karstback", "grovehorn"]
+const SHOOTS := ["fenna", "tidefin", "lumisprite", "stormfin"]
 ## Power: from level 3. Ultimate: from level 6, and it takes the whole energy ring.
 const POWER := {
 	"fenna": ["Wisp Fan", "Moonburst"], "stonehorn": ["Quake", "Rockfall"], "emberclaw": ["Fire Dash", "Inferno"], "tidefin": ["Tidal Ring", "Whirlpool"], "clingtail": ["Vine Snare", "Thorn Storm"],
 	"galecrest": ["Gale Ring", "Tornado"], "magmaback": ["Magma Geysers", "Eruption"], "lumisprite": ["Healing Light", "Starfall"], "bramblemaw": ["Head Slam", "Thornquake"], "prismgolem": ["Shard Ring", "Prism Storm"],
 	"burrowfang": ["Sand Burst", "Sinkhole"], "frostmaw": ["Ice Spikes", "Blizzard"], "karstback": ["Shell Spin", "Geode Quake"],
 	"thornroot": ["Briar Rows", "Great Bloom"], "stormtail": ["Chain Spark", "Thunderhead"], "duskwarden": ["Crescent Cut", "Moonfall"],
+	"blazecrest": ["Comet Dive", "Rising Sun"], "grovehorn": ["Living Wall", "Great Grove"], "stormfin": ["Charged Wave", "Maelstrom"],
 }

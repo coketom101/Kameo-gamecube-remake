@@ -114,7 +114,7 @@ func damage(n: int, dir: Vector3, src: String) -> void:
 		Fx.burst(game.world, centre() - dir, {"n": 10, "c": Color(0.5, 0.5, 1.2, 0.7), "v": 3.0, "size": 0.5, "life": 0.4})
 		if told <= 0: told = 10.0; game.hud.say("It goes straight through the shade. Light three of the braziers with fire: Emberclaw's breath, or a fire creature from the pouch.")
 		return
-	n *= 2 if Elements.of(src) == "storm" or src == "bomb" else 1; hp -= n
+	n *= 2 if Elements.has(src, ["storm"]) or src == "bomb" else 1; hp -= n
 	create_tween().tween_method(model.flash, 0.9, 0.0, 0.18); game.sfx("hit"); game.hitstop(0.04); Fx.burst(game.world, centre() + Vector3(randf_range(-0.8, 0.8), randf_range(-0.6, 1.4), randf_range(-0.8, 0.8)), {"n": 18, "c": Elements.color(src) * 1.8, "v": 8.0, "size": 0.35, "life": 0.4})
 	if hp <= 0: _fall()
 

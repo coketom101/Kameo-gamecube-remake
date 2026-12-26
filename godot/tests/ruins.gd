@@ -79,13 +79,13 @@ func book() -> void:
 
 func saves() -> void:
 	for f in ["won", "won2", "grown", "storm", "dusk"]: g.flags[f] = true
-	await fresh([]); await put(0, -28); p.safe = p.global_position; g.save_path = "user://ruins_test.json"; g.save(); var g2: Game = load("res://main.tscn").instantiate(); g2.save_path = g.save_path; root.add_child(g2); await tick(3); g2.load_game(); await tick(5)
+	await fresh(["won3"]); await put(0, -28); p.safe = p.global_position; g.save_path = "user://ruins_test.json"; g.save(); var g2: Game = load("res://main.tscn").instantiate(); g2.save_path = g.save_path; root.add_child(g2); await tick(3); g2.load_game(); await tick(5)
 	var w := g2.world as RuinsWorld; ok(w != null and w.bars[0] == null and w.bars[1] == null and w.heartstone.visible and w.lit() == 4 and g2.dusk.done and g2.player.global_position.distance_to(p.global_position) < 1.5, "a save brings Fenna back to the ruins with everything as it was"); g2.queue_free(); await tick(3); g.save_path = ""
 	var g3: Game = load("res://main.tscn").instantiate(); g3.save_path = ""; root.add_child(g3); await tick(3); g3.start_at("ruins"); await tick(5); ok(g3.world.region == "ruins" and "karstback" in g3.unlocked and "thornroot" not in g3.unlocked, "the title's Moonfall Ruins button starts there"); g3.queue_free(); await tick(3)
 
 func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
-	for id in Forms.S: if id not in ["fenna", "duskwarden"]: g.rescue(id, true)
+	for id in Forms.S: if id not in ["fenna", "duskwarden"] and not Bonds.is_fused(id): g.rescue(id, true)
 	if not want.is_empty() and "gate" not in want: g.flags["won"] = true; g.flags["won2"] = true; await fresh([])
 	for n in ["gate", "roots", "rods", "helpers", "foes", "dusk", "moves", "book", "saves"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"

@@ -70,11 +70,11 @@ func bell() -> void:
 	await clear(); g.pouch_auto(); await tick(40); ok(g.out.size() == 3, "one tap on Pouch throws three"); await clear()
 
 func tree() -> void:
-	for k: String in ["won", "won2", "won3"]: g.flags.erase(k)
+	for k: String in ["won", "won2", "won3", "fusing"]: g.flags.erase(k)
 	await fresh({"won": true}); g._hearts(); var h := p.max_hp; await say("olm"); ok(g.quests.mark("olm") == "?" and vw.blossoms.multimesh.visible_instance_count == 0, "Olm waits for the first Heartstone and the tree is bare of blossom")
 	for i in 3:
 		g.flags[["won", "won2", "won3"][i]] = true; await say("olm"); await tick(200); ok(g.quests.placed() == i + 1 and vw.stones[i].visible and vw.blossoms.multimesh.visible_instance_count == 300 * (i + 1), "Heartstone %d brings %d blossoms" % [i + 1, 300 * (i + 1)])
-	ok(p.max_hp == h + 2 and g.flags.has("q_tree_done"), "the last one gives a heart"); ok(g.quests.mark("olm") == "" and await say("olm") == 1, "and Olm is content")
+	ok(p.max_hp == h + 2 and g.flags.has("q_tree_done"), "the last one gives a heart"); ok(g.quests.mark("olm") == "!", "and Olm has something to teach"); await say("olm"); ok(g.flags.has("fusing"), "which is how to fuse"); ok(g.quests.mark("olm") == "" and await say("olm") == 1, "and then Olm is content")
 
 func tasks() -> void:
 	await fresh(); g.pause(true); g.hud.show_tasks(true); ok(g.hud.task_list.get_child_count() == 1, "the Tasks page starts empty"); g.pause(false); await tick(2)
@@ -95,7 +95,7 @@ func saves() -> void:
 
 func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(10); var want := OS.get_cmdline_user_args()
-	for id: String in Forms.S: if id != "fenna": g.rescue(id, true)
+	for id: String in Forms.S: if id != "fenna" and not Bonds.is_fused(id): g.rescue(id, true)
 	for k: String in ["won", "won2", "won3"]: g.flags[k] = true
 	for n in ["gates", "talk", "garden", "seeds", "forge", "mill", "nib", "bell", "tree", "tasks", "touch", "saves"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"

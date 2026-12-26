@@ -1,5 +1,14 @@
 # Changelog
 
+## Godot preview 7 (2026-12-26): Two shapes, one heart
+Team attacks and fused creatures. An original reconstruction: the three creatures, the moves and the idea of the bond are our own.
+- **The bond.** Hits fill a pink bar under the hearts, faster when a creature from the pouch lands them. A full bond buys one team attack or one fusion.
+- **Team attacks.** Two partners strike together, with a move for every pair of elements (21, and one more for the bosses' prism): Meteor Fall, Tempest, Firestorm, Spring Bloom and so on. The blow carries both elements, so either can break a shell. The partners are two creatures that are out, or Fenna's own form and one creature.
+- **Three fused creatures.** Emberclaw and Galecrest become Blazecrest, a gryphon that flies and breathes fire. Stonehorn and Thornroot become Grovehorn, a walking hill with a grove on its back. Tidefin and Stormtail become Stormfin, a storm sea dragon. Each has its own model, four shapes, an attack, a special, a Power and an Ultimate.
+- **Become or summon.** In one half's form Fenna becomes the fusion; otherwise it stands beside her, and a second press lets her step into it. It keeps what its halves could do in the world: cracked rock, seed beds, rods, diving, wind and flame. It lasts as long as the bond, 45 seconds, and glow it eats feeds its halves.
+- **Olm teaches it** once the Great Tree has its three Heartstones.
+- New keys: G for a team attack, H to fuse (or press and hold the left stick). Graphics quality moved to F9. On a phone the Team, Fuse, Become and Part buttons appear when they can be used.
+
 ## Godot preview 6 (2026-12-26): Rootholm, the village
 A place between the regions, with people in it. An original reconstruction: the village, its people and everything they say are our own.
 - **Rootholm** lies round the Great Tree in late afternoon light: cottages, a smithy, a mill on a hill, a market, a pond with a jetty. The glade's waygate now leads here, the west gate goes to the canyon and the east gate to the ruins.

@@ -3,8 +3,8 @@ extends Node3D
 ## Rules, camera, saving and flow. One region is loaded at a time; the waygates lead from one to the other.
 
 const KEYS := {"fwd": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "jump": [KEY_SPACE], "attack": [KEY_J], "special": [KEY_K], "dodge": [KEY_SHIFT],
-	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pouch": [KEY_Q], "page": [KEY_T], "lock": [KEY_TAB, KEY_R], "catch": [KEY_E], "power": [KEY_V], "ultra": [KEY_B], "book": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_G]}
-const PAD := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "special": JOY_BUTTON_B, "dodge": JOY_BUTTON_RIGHT_SHOULDER, "form0": JOY_BUTTON_DPAD_DOWN, "form1": JOY_BUTTON_DPAD_LEFT, "form2": JOY_BUTTON_DPAD_UP, "form3": JOY_BUTTON_DPAD_RIGHT, "pouch": JOY_BUTTON_LEFT_SHOULDER, "page": JOY_BUTTON_BACK, "lock": JOY_BUTTON_RIGHT_STICK, "catch": JOY_BUTTON_Y, "pause": JOY_BUTTON_START, "start": JOY_BUTTON_A}
+	"form0": [KEY_F, KEY_1], "form1": [KEY_Z, KEY_2], "form2": [KEY_X, KEY_3], "form3": [KEY_C, KEY_4], "pouch": [KEY_Q], "team": [KEY_G], "fuse": [KEY_H], "page": [KEY_T], "lock": [KEY_TAB, KEY_R], "catch": [KEY_E], "power": [KEY_V], "ultra": [KEY_B], "book": [KEY_M], "pause": [KEY_ESCAPE, KEY_P], "start": [KEY_ENTER, KEY_SPACE], "quality": [KEY_F9]}
+const PAD := {"jump": JOY_BUTTON_A, "attack": JOY_BUTTON_X, "special": JOY_BUTTON_B, "dodge": JOY_BUTTON_RIGHT_SHOULDER, "form0": JOY_BUTTON_DPAD_DOWN, "form1": JOY_BUTTON_DPAD_LEFT, "form2": JOY_BUTTON_DPAD_UP, "form3": JOY_BUTTON_DPAD_RIGHT, "pouch": JOY_BUTTON_LEFT_SHOULDER, "page": JOY_BUTTON_BACK, "lock": JOY_BUTTON_RIGHT_STICK, "catch": JOY_BUTTON_Y, "team": JOY_BUTTON_LEFT_STICK, "pause": JOY_BUTTON_START, "start": JOY_BUTTON_A}
 var save_path := "user://glade.json"
 var world: GladeWorld
 var player: Player
@@ -32,6 +32,8 @@ var golem: PrismGolem
 var karst: Karstback
 var dusk: Duskwarden
 var quests := Quests.new(self)
+var bonds := Bonds.new(self)
+var team_t := -1.0  # the left stick is down: a press is a team attack, holding it is a fusion
 var folk: Array[Villager] = []
 var chat := {}  # the conversation in progress
 var gate_cd := 0.0  # a waygate rests for a moment after someone has come through
@@ -92,6 +94,7 @@ func travel(id: String) -> void:
 	state = "travel"; player.velocity = Vector3.ZERO; if player.form != "fenna": player.set_form("fenna")
 	sfx("gate", 2); hud.flash(Color(0.4, 0.9, 1.0)); hud.fade(func() -> void: move_to(id); state = "play"; hud.title_card(world.title); save())
 func move_to(id: String) -> void:
+	bonds.reset()
 	for c in out.duplicate(): recall(c, false)
 	for l: Array in [enemies, bugs]: for n in l: if is_instance_valid(n): n.queue_free()
 	for b in bolts: b.n.queue_free()
@@ -257,10 +260,18 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("page"): turn_page()
 		if Input.is_action_just_pressed("lock"): toggle_lock()
 		if Input.is_action_just_pressed("catch"): act_on()
+		if Input.is_action_just_pressed("fuse"): bonds.fuse()
+		if Input.is_action_just_pressed("team"): team_t = 0.0
+		if team_t >= 0:
+			team_t += dt
+			if not Input.is_action_pressed("team"): team_t = -1.0; bonds.team()
+			elif team_t > 0.45: team_t = -1.0; bonds.fuse()
+		bonds.tick(dt)
 		_items(); _hint(); _wild(dt); _gates(dt); if world is CanyonWorld: _canyon(dt)
 		elif world is RuinsWorld: _ruins(dt)
 		elif world is VillageWorld: quests.tick(dt)
 	elif state == "talk": _talking()
+	elif state == "fuse": bonds.scene(dt)
 	elif state == "aim" or state == "vortex": _catching(dt)
 	elif state == "card" and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): close_card()
 	if foe_boss and foe_boss.state in ["sleep", "asleep"]: foe_boss = null
@@ -300,6 +311,11 @@ func _camera(dt: float) -> void:
 	if state == "talk" and is_instance_valid(chat.get("who")):  # past Fenna's shoulder to whoever is speaking
 		var o: Vector3 = chat.who.global_position; var ways := o - player.global_position; ways.y = 0; ways = ways.normalized() if ways.length() > 0.1 else player.forward(); var side: Vector3 = Vector3(-ways.z, 0, ways.x) * float(chat.side); var tall: float = Villager.WHO[chat.who.id].tall
 		var a2: Vector3 = player.global_position - ways * 1.5 + side * 1.15 + Vector3.UP * 1.75; a2.y = maxf(a2.y, world.height(a2.x, a2.z) + 1.2); var b2 := o + Vector3.UP * tall * 0.58; cam.look_at_from_position(cam.position.lerp(a2, 1 - exp(-5 * dt)), cam.position + (-cam.basis.z).lerp((b2 - cam.position).normalized(), 1 - exp(-7 * dt)) * 5.0); cam.fov = lerpf(cam.fov, 42.0, 1 - exp(-4 * dt)); cam_pos = player.global_position + Vector3.UP * 1.3; world.eye_at(cam.position, dt); return
+	if state == "fuse":  # circles the two lights, then what they have become
+		var c: Vector3 = bonds.show.c; var r: float = (4.6 if not bonds.show.done else 5.2) * (0.6 + 0.4 * Elements.SIZE[bonds.stage(bonds.show.id)]); var yw: float = bonds.show.yaw + 0.9 * smoothstep(0.0, 1.0, bonds.show.t) * (1.0 - smoothstep(2.0, 2.7, bonds.show.t)); var at_ := c + Vector3(sin(yw), 0.30, cos(yw)) * r; at_.y = maxf(at_.y, world.height(at_.x, at_.z) + 0.5); var look: Vector3 = c + Vector3.UP * 0.95 * (0.6 + 0.4 * Elements.SIZE[bonds.stage(bonds.show.id)])
+		var hq := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(look, at_, GladeWorld.SOLID)); if hq: at_ = look + (hq.position - look) * 0.92
+		cam.look_at_from_position(cam.position.lerp(at_, 1 - exp(-6 * dt)), look); cam.fov = lerpf(cam.fov, 52.0, 1 - exp(-6 * dt)); if shake_v > 0: cam.position += Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * shake_v * 0.4
+		cam_pos = player.global_position + Vector3.UP * 1.4; world.eye_at(cam.position, dt); return
 	if state == "aim" and is_instance_valid(cap.get("foe")):  # over Fenna's shoulder while the lantern takes hold
 		var f := player.forward(); var a := player.global_position - f * 2.3 + Vector3(-f.z, 0, f.x) * 0.95 + Vector3.UP * 1.75; cam_pos = cam_pos.lerp(player.global_position + Vector3.UP * 1.35, 1 - exp(-8 * dt)); cam.look_at_from_position(cam.position.lerp(a, 1 - exp(-7 * dt)), cap.foe.global_position + Vector3.UP * 0.8); cam.fov = lerpf(cam.fov, 48.0, 1 - exp(-6 * dt)); return
 	if lock and is_instance_valid(lock) and state == "play":
@@ -345,7 +361,7 @@ func nearest_cage(p: Vector3, r: float, f: Vector3) -> Vector3:
 
 func shoot(p: Vector3, f: Vector3, kind: String, tgt: Vector3, n_ := 1, tone := Color(0, 0, 0, 0)) -> void:
 	if kind == "fenna" and flags.has("q_forge_done"): n_ += 1  # the tempered lantern
-	var c: Color = tone if tone.a > 0 else Color(1.0, 0.85, 0.4) if kind == "fenna" else Color(0.4, 0.9, 1.0); var n := Node3D.new(); add_child(n); n.global_position = p
+	var c: Color = tone if tone.a > 0 else Color(1.0, 0.85, 0.4) if kind == "fenna" else (Color(0.75, 0.85, 1.4) if kind == "stormfin" else Color(0.4, 0.9, 1.0)); var n := Node3D.new(); add_child(n); n.global_position = p
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.9, 0.9); var mt := Fx.mat(true); mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; mt.albedo_color = Color(c.r * 2, c.g * 2, c.b * 2); q.material = mt; m.mesh = q; n.add_child(m)
 	var tr := Fx.particles({"n": 26, "once": false, "life": 0.4, "c": Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), "c2": c, "v": 0.6, "g": Vector3.ZERO, "size": 0.28, "r": 0.05}); n.add_child(tr)
 	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = 5; l.light_energy = 1.6; n.add_child(l)
@@ -358,7 +374,9 @@ func _bolts(dt: float) -> void:
 		b.t -= dt; var p: Vector3 = b.n.global_position; var e := nearest_enemy(p, 2.0 if b.get("cage", false) else 5.0, b.v.normalized())
 		if e: b.v = (b.v as Vector3).lerp((e.centre() - p).normalized() * 21, 1 - exp(-9 * dt))
 		var to: Vector3 = p + b.v * dt; var dead: bool = b.t <= 0
-		if e and e.centre().distance_to(to) < e.rad + 0.5: e.damage(b.d, b.v.normalized(), b.k); dead = true
+		if e and e.centre().distance_to(to) < e.rad + 0.5:
+			dead = true; var h0: int = e.hp; e.damage(b.d, b.v.normalized(), b.k); _felt(e, h0)
+			if b.k == "stormfin": Powers.chain(self, to, b.v.normalized(), 2, maxi(1, b.d / 2))
 		else:
 			var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, to, GladeWorld.SOLID))
 			if h:
@@ -385,10 +403,12 @@ func rescue(id: String, quiet := false) -> void:
 	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + ["Z", "X", "C"][maxi(0, Forms.PAGES[page].find(id))]], s.color); save()
 
 func strike(c: Vector3, r: float, n: int, dir: Vector3, kind: String) -> void:
-	if kind == "bomb" or Elements.OF.get(kind, "") == "fire": _kindle(c, r)
+	if kind == "bomb" or Elements.OF.has(kind) and Elements.has(kind, ["fire"]): _kindle(c, r)
 	for e in enemies.duplicate():
-		if is_instance_valid(e) and e.state != "dead" and e.centre().distance_to(c) < r + e.rad: e.damage(n, dir, kind)
+		if is_instance_valid(e) and e.state != "dead" and e.centre().distance_to(c) < r + e.rad: var h0: int = e.hp; e.damage(n, dir, kind); _felt(e, h0)
 	if kind != "": hit_cages(c, r + 0.0, n)
+## A blow that did something brings Fenna and her creatures closer.
+func _felt(e: Variant, before: int) -> void: if not is_instance_valid(e) or e.hp < before: bonds.gain(0.035 if not out.is_empty() else 0.022)
 func hit_cages(c: Vector3, r: float, n: int) -> void:
 	for k in world.cages.keys():
 		var b: Node3D = world.cages[k]
@@ -401,7 +421,7 @@ func _kindle(c: Vector3, r: float) -> void:
 func burn(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
 	_kindle(c, r)
 	for e in enemies.duplicate():
-		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.5: e.burn = 0.3; e.damage(1 + stage("emberclaw"), dir, "fire")
+		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.5: e.burn = 0.3; bonds.gain(0.012); e.damage(1 + maxi(stage("emberclaw"), bonds.stage("blazecrest") + 1 if player.form == "blazecrest" else 0), dir, "fire")
 	if is_instance_valid(world.ice) and Vector2(world.ice.position.x - c.x, (world.ice.position.z - c.z) * 0.45).length() < r:
 		sfx_loop("melt", 0.3)
 		if world.melt_ice(dt): flags.ice = true; sfx("melt"); hud.say("The ice wall is gone. A shrine lies behind the ridge."); save()
@@ -419,8 +439,8 @@ func enemy_down(e: Thornling, dropped := true) -> void:
 
 # ---- pouch, elements, growing and catching -------------------------------------------------------------------------
 
-func stage(id: String) -> int: return Elements.stage(int(grow.get(id, 0)))
-func level(id: String) -> int: return Elements.level(got.size(), Elements.MOTES) if id == "fenna" else Elements.level(int(grow.get(id, 0)))
+func stage(id: String) -> int: return bonds.stage(id) if Bonds.is_fused(id) else Elements.stage(int(grow.get(id, 0)))
+func level(id: String) -> int: return bonds.level(id) if Bonds.is_fused(id) else Elements.level(got.size(), Elements.MOTES) if id == "fenna" else Elements.level(int(grow.get(id, 0)))
 func pouch() -> Array: return unlocked.filter(func(i: String) -> bool: return i != "fenna") + caught.keys()
 func companion(id: String) -> Companion:
 	for c in out: if is_instance_valid(c) and c.id == id: return c
@@ -438,7 +458,7 @@ func pouch_auto() -> void:
 	for i in have:
 		score[i] = (1.0 if Forms.S.has(i) else 0.5) + level(i) * 0.15
 		for e in enemies:
-			if is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(player.global_position) < 18 and Elements.through(Elements.of(i), e.need()): score[i] += 1.0 if e.need().is_empty() else (2.0 if Elements.of(i) == "prism" else 3.0)
+			if is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(player.global_position) < 18 and Elements.gets(i, e.need()): score[i] += 1.0 if e.need().is_empty() else (2.0 if Elements.of(i) == "prism" else 3.0)
 	have.sort_custom(func(a: String, b: String) -> bool: return score[a] > score[b])
 	throw(have[0], 0); var rest := have.slice(1).filter(func(i: String) -> bool: return Elements.of(have[0]) != "prism" or Elements.of(i) != "prism")  # one giant, one helper
 	for i in mini(rest.size(), most_out() - 1): throw(rest[i], i + 1)
@@ -458,7 +478,7 @@ func throw_slot(i: int) -> void:
 func throw(id: String, side := -1) -> void:
 	var c := companion(id); if c: recall(c); return
 	if id == player.form: sfx("menumove"); hud.say("You are %s right now. Turn back into Fenna to throw it." % Elements.title(id)); return
-	if player.swimming and Elements.of(id) == "stone": hud.say("%s cannot swim." % Elements.title(id)); return
+	if player.swimming and Elements.has(id, ["stone"]): hud.say("%s cannot swim." % Elements.title(id)); return
 	while out.size() >= most_out(): recall(out[0])
 	if side < 0: side = out.size()
 	if player.form == "fenna": player.act("throw", 0.62)
@@ -510,6 +530,7 @@ func feed_trail(n: Node3D, id: String) -> void:
 	for b in bugs: if is_instance_valid(b) and b.state == "trail": b.eaten_by(n, id, i * 0.45); i += 1
 
 func feed(id: String, who: Node3D) -> void:
+	if Bonds.is_fused(id): var two: Array = Bonds.FUSE[id]; feed(two[0] if int(grow.get(two[0], 0)) <= int(grow.get(two[1], 0)) else two[1], who); return  # the half that needs it more
 	var was := stage(id); var lv := level(id); grow[id] = mini(int(grow.get(id, 0)) + 1, Elements.LEVELS[-1]); sfx("collect"); player.energy = 1.0
 	if stage(id) > was: evolve(id, who)
 	elif level(id) > lv: level_up(id, who)
@@ -731,6 +752,7 @@ func undermine() -> void:
 	flags.stakes = true; (world as CanyonWorld).fell_stakes(); sfx("break", 2); sfx("quake", -2); shake(0.7); hud.say("The stakes have nothing to stand on any more. The way north is open."); save()
 
 func fainted() -> void:
+	bonds.reset(true)
 	state = "faint"; sfx("enemydie"); hud.fade(func() -> void:
 		if boss and boss.state == "fight": boss.reset()
 		if foe_boss and foe_boss != boss: foe_boss.reset()

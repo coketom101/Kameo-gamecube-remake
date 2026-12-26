@@ -37,7 +37,7 @@ func _initialize() -> void:
 	if w.call("face"): put(3, 26, 0.0); await sim(30); g.cam_yaw = PI - 0.5; g.cam_pitch = -0.05; await sim(20); g.mouse_idle = 0; await shot(a[0], "face")
 	if w.call("vine"): put(0, -26.5, 0.0); await run(0.0, 85); g.cam_yaw = 0.7; await sim(20); await shot(a[0], "vine")
 	# mechanics
-	for id in Forms.S: if id != "fenna" and id not in g.unlocked: g.rescue(id, true)
+	for id in Forms.S: if id != "fenna" and id not in g.unlocked and not Bonds.is_fused(id): g.rescue(id, true)
 	g.page = 0
 	var foe := func(k: String, x: float, z: float) -> Thornling: g.spawn_foe(k, g.world.ground(x, z)); return g.enemies[-1]
 	if w.call("foes"): put(-2, 40, 0.0); for q in [["boulderling", -4.2], ["cinderling", -2], ["rimeling", 0.2]]: var e2: Thornling = foe.call(q[0], q[1], 34.5); e2.state = "rest"; e2.t = 99; e2.yaw = PI
@@ -68,6 +68,7 @@ func _initialize() -> void:
 	if w.call("fly"): g.cam_pitch = -0.05; await sim(12); await shot(a[0], "fly")
 	if w.call("bomb"): put(-2, 38, 0.2, "magmaback"); await sim(20); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(70); await shot(a[0], "bomb"); p.bot = {"move": Vector3.ZERO}; p.yaw = 0; await sim(28); await shot(a[0], "blast")
 	if w.call("gloom"): put(-54, -39.5, 0.0); await sim(30); await shot(a[0], "gloom"); g.throw("lumisprite"); await sim(90); await shot(a[0], "gloom_lit")
+	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("f_")): await fusions(a[0], w, foe)
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("r_")): await ruins(a[0], w, foe)
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("c_")): await canyon(a[0], w, foe)
 	if want.is_empty() or want.any(func(s: String) -> bool: return s.begins_with("v_")):  # Rootholm
@@ -126,3 +127,25 @@ func ruins(dir: String, w: Callable, foe: Callable) -> void:
 		await sim(20); await shot(dir, "r_flesh"); var k := g.dusk; for i in 900: p.invuln = 9; await sim(1); if k.state == "sweep" and k.t > 0.5: break
 		await shot(dir, "r_sweep")
 	if w.call("r_dusk"): put(-2, 34, PI - 0.4, "duskwarden"); await sim(24); await shot(dir, "r_dusk")
+
+## Team attacks and fused creatures.
+func fusions(dir: String, w: Callable, foe: Callable) -> void:
+	g.flags.fusing = true; var grown := int(OS.get_environment("GROW")) if OS.has_environment("GROW") else 8; for id: String in g.unlocked: g.grow[id] = grown
+	var crowd := func(z: float) -> void: for x: float in [-5.5, -2.0, 1.0]: var e: Thornling = foe.call("thornling", x, z); e.hp = 90
+	for id: String in Bonds.FUSE:
+		var pair: Array = Bonds.FUSE[id]
+		if w.call("f_fuse_" + id):
+			put(-3, 41, 0.0); g.throw(pair[0], 0); g.throw(pair[1], 1); await sim(50); g.bonds.fill = 1.0; g.bonds.fuse(); await sim(40); await shot(dir, "f_fuse_" + id + "0"); await sim(28); await shot(dir, "f_fuse_" + id + "1"); await sim(50); await shot(dir, "f_fuse_" + id + "2"); await sim(60)
+		for k: String in ["look", "run", "attack", "special", "power", "ultra"]:
+			if not w.call("f_%s_%s" % [id, k]): continue
+			for c in g.out.duplicate(): g.recall(c)
+			put(-3, 41, 0.0, id); g.bonds.fused = {"id": id, "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 0.8; p.energy = 1; p.pow_t = 0; p.ult_t = 0; if k in ["attack", "power", "ultra"]: crowd.call(34.0 if k != "attack" else 37.5)
+			await sim(14); p.invuln = 9
+			if k == "look": g.cam_yaw = PI - 0.6; g.cam_pitch = -0.08; g.mouse_idle = 0; await sim(30)
+			elif k == "run": g.cam_yaw = 0.8; await run(0.0, 40)
+			elif k == "special": p.bot = {"move": Vector3.ZERO, "special": true, "special_hold": true}; await sim(1); p.bot.special = false; g.cam_yaw = 0.6; await sim(28)
+			else: p.bot = {"move": Vector3.ZERO, k: true}; await sim(1); p.bot = {"move": Vector3.ZERO}; await sim({"attack": 11, "power": 36, "ultra": 60}[k])
+			await shot(dir, "f_%s_%s" % [id, k]); g.bonds.reset()
+	for q: Array in [["meteor", "stonehorn", "emberclaw"], ["tempest", "tidefin", "stormtail"], ["bloom", "thornroot", "galecrest"], ["wildfire", "emberclaw", "thornroot"]]:
+		if not w.call("f_team_" + q[0]): continue
+		put(-3, 41, 0.0); g.throw(q[1], 0); g.throw(q[2], 1); crowd.call(33.5); await sim(50); g.bonds.fill = 1.0; await sim(3); g.bonds.team(); await sim(26); await shot(dir, "f_team_%s0" % q[0]); await sim(62); await shot(dir, "f_team_%s1" % q[0]); await sim(60)
