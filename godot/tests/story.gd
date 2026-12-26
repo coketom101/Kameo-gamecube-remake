@@ -56,7 +56,8 @@ func freed() -> void:
 func stones() -> void:
 	for q: Array in [["glade", "won", 2], ["canyon", "won2", 2], ["ruins", "won3", 2]]:
 		await reset_(); g.flags.erase(q[1]); g.move_to(q[0]); g.state = "play"; await clear(); await tick(20); if q[0] == "canyon": p.set_form("karstback", false); await press({"special": true}); await tick(6); ok(p.charge_t > 0, "in the middle of a roll")
-		g.win(); ok(p.form == "fenna" and p.charge_t <= 0, "Fenna is herself again"); ok(g.flags.has(q[1]), "the %s stone counts at once" % q[0]); await tick(2); ok(on(), "and Fenna holds it up"); var r := await watch(); ok(r.shots == q[2] and r.lines == Story.WORDS["stone_" + q[0]] and r.inside == 0, "in %d shots" % r.shots); await clean("the stone"); ok("Heartstone recovered" in g.hud.ban_a.text, "then the news")
+		g.win(); ok(p.form == "fenna" and p.charge_t <= 0, "Fenna is herself again"); ok(g.flags.has(q[1]), "the %s stone counts at once" % q[0]); await tick(2); ok(on(), "and Fenna holds it up"); var gate := g.story.shots.size() > 1 and g.world.region != "ruins"; if gate: var sh: Dictionary = g.story.shots[1]; ok(not g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(sh.la, sh.a, GladeWorld.SOLID)) and not g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(sh.la, sh.b, GladeWorld.SOLID)), "nothing stands before the gate")
+		var r := await watch(); ok(r.shots == q[2] and r.lines == Story.WORDS["stone_" + q[0]] and r.inside == 0, "in %d shots" % r.shots); await clean("the stone"); ok("Heartstone recovered" in g.hud.ban_a.text, "then the news")
 
 func growing() -> void:
 	await reset_(); if g.world.region != "glade": g.move_to("glade"); g.state = "play"; await clear()

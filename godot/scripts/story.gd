@@ -9,7 +9,7 @@ const WORDS := {
 	"maw": ["That was never a flower.", "Three heads, and not one of them asleep."],
 	"golem": ["That heap of crystal was not lying there yesterday.", "It is looking for something to stand on."],
 	"karst": ["The floor of the Glowdeep is moving.", "No. The floor is a shell."],
-	"dusk": ["Every flame in the city has gone out.", "It wears the dark like a coat, and it has seen her."],
+	"dusk": ["Nobody has lit these braziers for a hundred years.", "It wears the dark like a coat, and it has seen her."],
 	"free_maw": "Without the thorns in it, it is only a flower that wanted some company.",
 	"free_golem": "The light inside it was never angry. It was lost.",
 	"free_karst": "It has carried a mountain for a hundred years. It would like to see the sky.",
@@ -76,7 +76,7 @@ func _frame(k: float) -> void:
 
 ## A creature that takes part in the scene and leaves with it.
 func actor(id: String, p: Vector3, yaw: float, clip := "idle", big := 1.0) -> CharModel:
-	var m := CharModel.make(Elements.model(id), game.stage(id) if Forms.S.has(id) else 0); game.add_child(m); m.global_position = game.world.ground(p.x, p.z) if absf(game.world.height(p.x, p.z) - p.y) < 3.0 else p; m.rotation.y = yaw; m.scale *= big; m.loop(clip); cast.append(m); return m
+	var m := CharModel.make(Elements.model(id), game.stage(id) if Forms.S.has(id) else 0); game.add_child(m); m.global_position = game.world.ground(p.x, p.z) if absf(game.world.height(p.x, p.z) - p.y) < 3.0 else p; m.rotation.y = yaw; m.scale *= big * (float(Forms.S[id].get("scale", 1.0)) * minf(Elements.SIZE[game.stage(id)], 1.5) if Forms.S.has(id) else 1.0); m.loop(clip); cast.append(m); return m
 
 ## Points round someone: `out` metres away at an angle from where they face, `up` metres above their feet.
 func round_(p: Vector3, yaw: float, ang: float, out: float, up: float) -> Vector3: var a := yaw + ang; return p + Vector3(-sin(a) * out, up, -cos(a) * out)
@@ -137,14 +137,14 @@ func friend(id: String, after: Callable) -> void:
 func heartstone(c: Color, after: Callable) -> void:
 	if not show: after.call(); return
 	var w := game.world; var W: Array = WORDS["stone_" + w.region]; var pl := game.player; _herself()
-	var p := pl.global_position; var yaw := pl.yaw; var s := MeshInstance3D.new(); s.mesh = w.prop("heartstone"); s.scale = Vector3.ONE * 0.28; game.add_child(s); s.global_position = p + Vector3.UP * 2.05; cast.append(s)
-	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = 7; l.light_energy = 2.0; s.add_child(l); s.create_tween().tween_property(s, "rotation:y", TAU * 2, 12.0)
+	var p := pl.global_position; var yaw := pl.yaw; var s := MeshInstance3D.new(); s.mesh = w.prop("heartstone"); s.scale = Vector3.ONE * 0.28; var tone: Color = VillageWorld.STONES[["glade", "canyon", "ruins"].find(w.region)]; var sm := (s.mesh.surface_get_material(0) as ShaderMaterial).duplicate() as ShaderMaterial; sm.set_shader_parameter("color", tone); sm.set_shader_parameter("glow", 1.5); s.material_override = sm; game.add_child(s); s.global_position = p + Vector3.UP * 2.05; cast.append(s)
+	var l := OmniLight3D.new(); l.light_color = tone; l.omni_range = 7; l.light_energy = 2.0; s.add_child(l); s.create_tween().tween_property(s, "rotation:y", TAU * 2, 12.0)
 	var list := [{"secs": 5.0, "a": round_(p, yaw, 0.7, 3.4, 0.7), "b": round_(p, yaw, -0.25, 2.8, 1.3), "la": p + Vector3.UP * 1.3, "lb": p + Vector3.UP * 1.55, "fov": 44.0, "text": W[0], "act": func() -> void: pl.act("cheer", 2.2)}]
 	var g: Array = w.gates.filter(func(q: Dictionary) -> bool: return q.need == w.won_flag)
 	if not g.is_empty():
 		var q: Vector3 = g[0].p; var to: Vector3 = g[0].out; var side := Vector3(-to.z, 0, to.x)
-		list.append({"secs": 4.6, "a": q + to * 8.0 + side * 3.0 + Vector3.UP * 1.4, "b": q + to * 6.0 + side * 1.2 + Vector3.UP * 1.7, "la": q + Vector3.UP * 1.9, "fov": 46.0, "text": W[1], "act": func() -> void: w.gates_awake(game.flags); game.sfx("gate", 2); Fx.ring(w, q + Vector3.UP * 1.6, Color(0.4, 0.9, 1.0), 4.0); Fx.sparkle(w, q + Vector3.UP * 1.8, Color(0.4, 0.9, 1.0), 70)})
-	else: list.append({"secs": 4.4, "a": round_(p, yaw, PI - 0.4, 3.6, 0.9), "b": round_(p, yaw, PI - 0.1, 4.6, 0.7), "la": p + Vector3.UP * 2.0, "lb": p + Vector3.UP * 3.6, "fov": 52.0, "text": W[1]})
+		list.append({"secs": 4.6, "a": q + to * 8.0 - side * 3.0 + Vector3.UP * 3.0, "b": q + to * 6.0 - side * 1.2 + Vector3.UP * 2.8, "la": q + Vector3.UP * 1.8, "fov": 46.0, "text": W[1], "act": func() -> void: w.gates_awake(game.flags); game.sfx("gate", 2); Fx.ring(w, q + Vector3.UP * 1.6, Color(0.4, 0.9, 1.0), 4.0); Fx.sparkle(w, q + Vector3.UP * 1.8, Color(0.4, 0.9, 1.0), 70)})
+	else: list.append({"secs": 4.4, "a": round_(p, yaw, PI - 0.4, 3.6, 0.9), "b": round_(p, yaw, PI - 0.1, 4.6, 0.7), "la": p + Vector3.UP * 1.7, "lb": p + Vector3.UP * 2.7, "fov": 52.0, "text": W[1]})
 	play(list, after)
 
 ## A creature grows into its next shape, when nothing is attacking.
