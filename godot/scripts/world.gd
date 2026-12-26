@@ -3,7 +3,7 @@ extends Node3D
 ## Whisperwood Glade: builds terrain, plants, water, light and the puzzle pieces from the generated layout.
 ## Other places extend this and replace the parts that differ (see canyon_world.gd).
 
-static func make(region_: String) -> GladeWorld: return CanyonWorld.new() if region_ == "canyon" else GladeWorld.new()
+static func make(region_: String) -> GladeWorld: return CanyonWorld.new() if region_ == "canyon" else (RuinsWorld.new() if region_ == "ruins" else GladeWorld.new())
 
 const SOLID := 1
 const BLOCK := 8  # invisible walls that stop bodies but not the camera
@@ -25,6 +25,12 @@ var pool := [42.0, 10.0, 23.0, 25.0]  # middle and half size of the water
 var files := ""  # what the layout's file names start with
 var mote_base := 0  # motes are saved by number, a hundred to a region
 var won_flag := "won"
+var deep := 0.0  # 0 in the sun, 1 in the dark of a cave: how much Fenna's own light is needed
+var lamps: Array = []  # [light, strength, phase]
+var gates: Array = []  # {p, to, need, asleep, veil, out}
+var braziers: Array = []
+var rods: Array = []
+var bed := {}
 var plates: Array = []
 var vents: Array = []
 var palisade: StaticBody3D
@@ -209,7 +215,7 @@ func _water() -> void:
 
 ## Texture, brightness and grain size of the canyon and cave props.
 const PROPS := {"pillar": ["canyon_rock", 2.0, 0.22], "spire": ["canyon_rock", 2.0, 0.22], "slab": ["canyon_rock", 2.0, 0.24], "canyon_arch": ["canyon_rock", 2.0, 0.17], "stone_gate": ["canyon_path", 1.45, 0.4], "stone_door": ["canyon_path", 1.4, 0.4], "plate": ["canyon_path", 1.45, 0.5], "aloe": ["detail", 1.7, 0.6], "deadbush": ["bark", 1.5, 0.8], "palisade": ["bark", 1.5, 0.5], "ribs": ["detail", 1.75, 0.4],
-	"stalagmite": ["cave_rock", 2.7, 0.35], "vent": ["cave_rock", 2.7, 0.4], "glowcap": ["detail", 1.8, 0.8], "crystal_a": ["cave_rock", 2.4, 0.5], "crystal_b": ["cave_rock", 2.4, 0.5], "crystal_c": ["cave_rock", 2.4, 0.5]}
+	"iron_gate": ["detail", 1.7, 0.5], "rod": ["detail", 1.75, 0.5], "ghost_tree": ["bark", 1.7, 0.6], "tangle": ["bark", 1.6, 0.6], "stalagmite": ["cave_rock", 2.7, 0.35], "vent": ["cave_rock", 2.7, 0.4], "glowcap": ["detail", 1.8, 0.8], "crystal_a": ["cave_rock", 2.4, 0.5], "crystal_b": ["cave_rock", 2.4, 0.5], "crystal_c": ["cave_rock", 2.4, 0.5]}
 var prop_tint := Color.WHITE  # the glade's grey rocks take on the colour of the region
 ## Mesh of a prop with game materials.
 func prop(id: String) -> Mesh:
@@ -347,11 +353,19 @@ func _puzzles() -> void:
 	_gate(); _caged(); _treasure()
 
 ## The waygate between regions. Its veil stays dim until it is awake.
-var veil: MeshInstance3D
-func _gate() -> void:
-	var gt := _piece("waygate", v3(d.gate)); for sx: float in [-1.95, 1.95]: var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 5, 1.2); _body(bx, Transform3D(Basis.IDENTITY, gt.position + Vector3(sx, 2, 0)), SOLID)
-	veil = MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(3.9, 4.0); q.material = Fx.mat(true); q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; q.material.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material.albedo_color = Color(0.4, 0.9, 1.0, 0.55); veil.mesh = q; veil.position = gt.position + Vector3(0, 1.8, 0); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(veil)
-func gate_awake(on: bool) -> void: (veil.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.4, 0.9, 1.0, 0.55) if on else Color(0.25, 0.4, 0.55, 0.16)
+func _gate(to := "canyon", need := "won", asleep := "The waygate is asleep. A Heartstone would wake it. One shines on the island in the pond, behind the cliff.") -> void: var s := v3(d.spawn) - v3(d.gate); s.y = 0; add_gate(v3(d.gate), 0.0, s.normalized(), to, need, asleep)
+func add_gate(p: Vector3, yaw: float, out: Vector3, to: String, need: String, asleep: String) -> void:
+	var gt := _piece("waygate", p, yaw); var b := Basis(Vector3.UP, yaw); for sx: float in [-1.95, 1.95]: var bx := BoxShape3D.new(); bx.size = Vector3(1.1, 5, 1.2); _body(bx, Transform3D(b, gt.position + b * Vector3(sx, 2, 0)), SOLID)
+	var veil := MeshInstance3D.new(); veil.rotation.y = yaw; gates.append({"p": p, "to": to, "need": need, "asleep": asleep, "veil": veil, "out": out})
+	var q := QuadMesh.new(); q.size = Vector2(3.9, 4.0); q.material = Fx.mat(true); q.material.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED; q.material.cull_mode = BaseMaterial3D.CULL_DISABLED; q.material.albedo_color = Color(0.4, 0.9, 1.0, 0.55); veil.mesh = q; veil.position = gt.position + Vector3(0, 1.8, 0); veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(veil)
+func gates_awake(flags: Dictionary) -> void: for g: Dictionary in gates: (g.veil.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.4, 0.9, 1.0, 0.55) if g.need == "" or flags.has(g.need) else Color(0.25, 0.4, 0.55, 0.16)
+
+func _lamp(p: Vector3, c: Color, r: float, e: float) -> OmniLight3D:
+	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = r; l.light_energy = e; l.omni_attenuation = 1.3; l.light_specular = 0.3; l.position = p; add_child(l); lamps.append([l, e, p.x + p.z]); return l
+func _flicker(p: Vector3) -> void:
+	for l: Array in lamps: var far: float = l[0].position.distance_to(p); l[0].visible = far < 46.0; l[0].light_energy = l[1] * (1.0 + 0.12 * sin(_t * 1.3 + l[2]))  # only the near ones cost anything
+## Fire lights whatever can burn near by; true when something new has caught.
+func kindle(_c: Vector3, _r: float) -> bool: return false
 
 func _caged() -> void:
 	for id: String in hold: var hp0 := ground(hold[id][0], hold[id][1]); d.cages[id] = [hp0.x, hp0.y, hp0.z]

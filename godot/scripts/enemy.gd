@@ -23,15 +23,26 @@ var bob := randf() * 9.0
 func setup(g: Game, p: Vector3, k := "thornling") -> void:
 	game = g; kind = k; hp = Elements.FOES[k].hp; home = p; goal = p; position = p + Vector3.UP * 0.3; collision_layer = 4; collision_mask = GladeWorld.SOLID | GladeWorld.BLOCK | 4
 	var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); var big := k == "thornguard"; s.radius = 0.72 if big else 0.42; s.height = 2.3 if big else 1.2; c.shape = s; c.position.y = s.height * 0.5 + 0.02; add_child(c)
-	model = CharModel.make(Elements.FOES[k].model); size = {"boulderling": 1.25, "thornguard": 1.22, "dustscale": 1.0, "gloomflit": 1.0}.get(k, 1.12); if big: aim = 1.4; rad = 0.9; guard = 4
+	model = CharModel.make(Elements.FOES[k].model); size = {"boulderling": 1.25, "thornguard": 1.22, "dustscale": 1.0, "gloomflit": 1.0, "stillstone": 1.12, "voltick": 1.15}.get(k, 1.12); if big: aim = 1.4; rad = 0.9; guard = 4
 	model.scale = Vector3.ONE * size; add_child(model); floor_max_angle = deg_to_rad(50); t = randf() * 2
 	for m: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): m.visibility_range_end = 55.0
+	if k == "stillstone": s.radius = 0.55; s.height = 2.1; c.position.y = 1.07; aim = 1.15; rad = 0.7; model.loop("stand")
+	if k == "voltick": aim = 0.55; rad = 0.75
 	flies = k == "gloomflit"; if flies: aim = 0.55; rad = 0.7
 	if k == "dustscale":
 		aim = 0.5; rad = 0.7; mound = Fx.particles({"n": 40, "once": false, "life": 0.7, "c": Color(0.60, 0.40, 0.22, 0.8), "c2": Color(0.48, 0.31, 0.17, 0.3), "add": false, "tex": "smoke", "v": 2.6, "dir": Vector3.UP, "spread": 55.0, "size": 0.8, "r": 0.4}); mound.local_coords = false; add_child(mound); _bury(true)
 	stars = Fx.particles({"n": 14, "once": false, "life": 0.8, "c": Color(2.0, 1.7, 0.6), "v": 0.8, "g": Vector3.ZERO, "size": 0.22, "r": 0.45}); stars.position.y = 1.65 * (1.8 if big else 1.0); stars.emitting = false; add_child(stars)
 
-func mark_y() -> float: return 1.35 if kind != "thornguard" else 1.75
+func mark_y() -> float: return 1.35 if kind not in ["thornguard", "stillstone"] else 1.75
+## A Stillstone is only a statue for as long as somebody sees it.
+var frozen := false
+func watched() -> bool: return kind == "stillstone" and open_t <= 0 and state in ["idle", "chase", "rest", "lunge"] and game.cam.global_position.distance_to(global_position) < 34 and game.cam.is_position_in_frustum(centre())
+## A Voltick shines for three seconds out of six. Touching it then is a bad idea.
+func charged() -> bool: return kind == "voltick" and state not in ["dazed", "dead", "held"] and fmod(bob, 6.0) < 3.0
+var _spark := 0.0
+func _volt(dt: float) -> void:
+	bob += dt; var on := charged(); for g in model.glow: g.set_shader_parameter("emit", lerpf(g.get_shader_parameter("emit"), 2.6 if on else 0.05, 0.12)); g.set_shader_parameter("tint", Color.WHITE if on else Color(0.35, 0.40, 0.45))
+	_spark -= dt; if on and _spark <= 0 and global_position.distance_to(game.player.global_position) < 24: _spark = randf_range(0.18, 0.5); var a := randf() * TAU; Fx.zap(game.world, centre() + Vector3.UP * 0.3, centre() + Vector3(cos(a), randf_range(-0.4, 0.7), sin(a)) * 1.1, 0.025)
 func blocking() -> bool: return guard > 0 and state in ["idle", "chase", "rest"]
 func catchable() -> bool: return state == "dazed"
 
@@ -48,13 +59,20 @@ func quarry() -> Node3D:
 func _physics_process(dt: float) -> void:
 	if state == "dead" or state == "held": return
 	var pl := quarry(); var d := (pl.global_position - global_position) if pl else Vector3(99, 0, 0); var dist := Vector2(d.x, d.z).length(); t -= dt; burn = maxf(0, burn - dt); open_t = maxf(0, open_t - dt)
+	if kind == "voltick": _volt(dt)
+	if watched():
+		if not frozen: frozen = true; model.anim.pause()
+		if state == "lunge": state = "rest"; t = 0.4
+		velocity = Vector3(0, velocity.y - 28 * dt, 0); move_and_slide(); if dist < 6 and not game.flags.has("still_hint"): game.flags.still_hint = true; game.hud.say("A Stillstone only moves when nobody is looking. Keep it in sight, and break it with stone or storm.")
+		return
+	if frozen: frozen = false; model.anim.play()
 	var want := Vector3.ZERO; var active := game.state == "play" and pl != null; var top: float = Elements.FOES[kind].speed
 	match state:
 		"idle":
 			if t <= 0: goal = home + Vector3(randf_range(-4, 4), 0, randf_range(-4, 4)); t = randf_range(2, 5)
 			var g := goal - global_position; g.y = 0
 			if g.length() > 0.5: want = g.normalized() * 1.5
-			if active and dist < (12.0 if kind == "thornguard" else 9.5) and absf(d.y) < 3: state = "chase"; game.sfx("roar", -14 if kind != "thornguard" else -4); if not roared: roared = true; model.once("roar", 0.9); state = "rest" if kind != "dustscale" else "chase"; t = 0.8; yaw = atan2(-d.x, -d.z)
+			if active and dist < (12.0 if kind in ["thornguard", "stillstone"] else 9.5) and absf(d.y) < 3: state = "chase"; game.sfx("roar", -14 if kind != "thornguard" else -4); if not roared: roared = true; model.once("roar", 0.9); state = "rest" if kind != "dustscale" else "chase"; t = 0.8; yaw = atan2(-d.x, -d.z)
 		"chase":
 			want = Vector3(d.x, 0, d.z).normalized() * top if game.state == "play" else Vector3.ZERO
 			if kind == "dustscale":  # comes on under the sand, then stops and bursts out
@@ -77,7 +95,7 @@ func _physics_process(dt: float) -> void:
 				if t <= 0: state = "rest"; t = 1.0
 			else:
 				if (t < 0.42 and t > 0.25) or kind == "dustscale" and t > 0.2: want = f * 6.0
-				if not hit_done and t < (0.36 if kind != "dustscale" else 0.7) and active and dist < 1.6 and absf(d.y) < 1.6: hit_done = true; pl.hurt(1, global_position)
+				if not hit_done and t < (0.36 if kind != "dustscale" else 0.7) and active and dist < 1.6 and absf(d.y) < 1.6: hit_done = true; pl.hurt(2 if kind == "stillstone" or charged() else 1, global_position)
 				if t <= 0: state = "rest"; t = 0.7 if kind != "dustscale" else 2.2
 		"rest", "hurt":
 			if t <= 0: state = "chase"
@@ -99,12 +117,17 @@ func _physics_process(dt: float) -> void:
 	elif flies: model.loop("run", 1.0 + hv.length() * 0.06)
 	elif hv.length() > 2.4: model.loop("run", hv.length() / 3.4)
 	elif hv.length() > 0.3: model.loop("walk", hv.length() / 1.4)
-	else: model.loop("idle", 0.6 if state == "dazed" else 1.0)
+	else: model.loop("idle" if kind != "stillstone" or state != "idle" else "stand", 0.6 if state == "dazed" else 1.0)
 
 func wake() -> void: state = "chase"; stars.emitting = false; hp = maxi(hp, 3)
 
 func damage(n: int, dir: Vector3, src: String) -> void:
 	if buried or state in ["dead", "held"] or (state == "hurt" and t > 0.2 and src == "charge") or (state == "dazed" and daze_t > 5.4 and not game.caught.has(kind)): return
+	if charged() and Elements.of(src) not in ["stone", "storm"]:  # whoever touches it now gets the charge
+		var who: Node3D = game.player if game.player.form == src and src not in Forms.SHOOTS else game.companion(src)
+		if who and who.global_position.distance_to(global_position) < 4.0 + 2.0 * float(who == game.player and game.player.size() > 2) and (who == game.player or Companion.GEAR[src][1] < 5):
+			Fx.zap(game.world, centre(), who.global_position + Vector3.UP * 0.8, 0.09); game.sfx("blast", -4); bob = 3.0; who.hurt(1, global_position); if not game.flags.has("volt_hint"): game.flags.volt_hint = true; game.hud.say("The Voltick is charged! Wait until it stops shining, use bolts, or hit it with stone.")
+			return
 	if blocking() and dir.length() > 0.5 and dir.dot(Vector3(-sin(yaw), 0, -cos(yaw))) < -0.35:  # the shield takes it
 		var crush: bool = src in ["bomb", "charge"] or Elements.of(src) == "prism" or n >= 8; guard = 0 if crush else guard - 1; velocity = dir * 3.0; game.guarded(self); if guard > 0: return
 		state = "hurt"; t = 1.6; model.once("hurt", 0.6); return
@@ -115,11 +138,11 @@ func damage(n: int, dir: Vector3, src: String) -> void:
 	else: hp -= n
 	model.once("hurt", 0.35); create_tween().tween_method(model.flash, 1.3, 0.0, 0.2); game.sfx("hit"); game.hitstop(0.05)
 	Fx.burst(game.world, global_position + Vector3.UP * 0.8, {"n": 16, "c": Color(2.0, 1.6, 0.7), "c2": Color(0.9, 0.2, 0.4), "v": 7.0, "size": 0.2, "life": 0.35})
-	velocity = (dir * (10.0 if src in ["stonehorn", "charge"] or n >= 8 else 5.0) + Vector3.UP * 4) * (0.45 if kind == "thornguard" else 1.0)
+	velocity = (dir * (10.0 if src in ["stonehorn", "charge"] or n >= 8 else 5.0) + Vector3.UP * 4) * (0.45 if kind == "thornguard" else (0.35 if kind == "stillstone" else 1.0))
 	if hp <= 0: die(); return
 	if state == "dazed": return
 	if buried: _bury(false)
-	if hp <= (4 if kind == "thornguard" else 2): state = "dazed"; daze_t = 6.0; stars.emitting = true; game.dazed(self); return
+	if hp <= (4 if kind in ["thornguard", "stillstone"] else 2): state = "dazed"; daze_t = 6.0; stars.emitting = true; game.dazed(self); return
 	state = "hurt"; t = 0.4 if kind != "thornguard" else 0.25
 
 func die() -> void:

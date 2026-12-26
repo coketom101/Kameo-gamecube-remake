@@ -49,6 +49,18 @@ static func burst(parent: Node, pos: Vector3, o: Dictionary) -> void:
 static func sparkle(parent: Node, pos: Vector3, c: Color, n := 26) -> void:
 	burst(parent, pos, {"n": n, "c": Color(c.r * 1.8, c.g * 1.8, c.b * 1.8), "c2": c, "v": 5.0, "damp": 5.0, "size": 0.22, "life": 0.7, "light": 2.0})
 
+## A crooked thread of lightning that is there for a blink.
+static func zap(parent: Node, a: Vector3, b: Vector3, w := 0.09, c := Color(1.6, 2.2, 3.2)) -> void:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var l := a.distance_to(b); if l < 0.05: return
+	var n := clampi(int(l * 1.2), 4, 14); var dir := (b - a) / l; var s := dir.cross(Vector3(0.3, 0.2, 0.93)).normalized(); var u := dir.cross(s); var q := a
+	for i in range(1, n + 1):
+		var e := b if i == n else a + dir * l * i / n + (s * randf_range(-1, 1) + u * randf_range(-1, 1)) * l * 0.055
+		for k: Vector3 in [s * w, u * w]: for v: Vector3 in [q - k, q + k, e + k, q - k, e + k, e - k]: st.add_vertex(v - a)
+		if i in [n / 3, n / 2] and l > 4.0: var g := e + (dir * 0.6 + s * randf_range(-1, 1) + u * randf_range(-1, 1)).normalized() * l * 0.16; for k2: Vector3 in [s * w * 0.6, u * w * 0.6]: for v2: Vector3 in [e - k2, e + k2, g]: st.add_vertex(v2 - a)
+		q = e
+	var m := MeshInstance3D.new(); m.mesh = st.commit(); var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.albedo_color = c; m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(m); m.global_position = a
+	var t := m.create_tween(); t.tween_property(sm, "albedo_color:a", 0.35, 0.06); t.tween_property(sm, "albedo_color:a", 1.0, 0.04); t.tween_property(sm, "albedo_color:a", 0.0, 0.16); t.tween_callback(m.queue_free)
+
 static var earth := Color(0.72, 0.62, 0.46)  # what the ground of this region is made of
 static func dust(parent: Node, pos: Vector3, n := 6, s := 0.6) -> void:
 	var big := maxf(0, s - 0.6)  # a giant's dust spreads out in a thin ring, so it never hides the giant

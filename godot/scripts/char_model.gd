@@ -7,6 +7,7 @@ const LOOK := {
 	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
 	"tidefin": {"rim": 0.5}, "clingtail": {"rim": 0.4}, "galecrest": {"rim": 0.4}, "lumisprite": {"rim": 0.6, "rimc": Color(1.0, 0.9, 0.7)}, "magmaback": {"rim": 0.35, "rimc": Color(1.0, 0.65, 0.4)}, "bramble": {"rim": 0.35}, "cinderling": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "rimeling": {"rim": 0.6},
 	"boulderling": {"rim": 0.28}, "bramblemaw": {"rim": 0.34}, "prismgolem": {"rim": 0.32}, "thornguard": {"rim": 0.30, "rimc": Color(1.0, 0.85, 0.6)}, "maw_body": {"rim": 0.3}, "maw_stone": {"rim": 0.3}, "maw_fire": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "maw_frost": {"rim": 0.6}, "burrowfang": {"rim": 0.36, "rimc": Color(1.0, 0.85, 0.6)}, "frostmaw": {"rim": 0.55}, "karstback": {"rim": 0.34}, "dustscale": {"rim": 0.34, "rimc": Color(1.0, 0.8, 0.55)}, "gloomflit": {"rim": 0.6, "rimc": Color(0.8, 0.6, 1.0)},
+	"thornroot": {"rim": 0.38, "emit": 0.35}, "stormtail": {"rim": 0.45, "rimc": Color(0.7, 0.85, 1.0), "emit": 1.4}, "duskwarden": {"rim": 0.55, "rimc": Color(0.6, 0.7, 1.0), "emit": 1.1}, "stillstone": {"rim": 0.30, "emit": 1.3}, "voltick": {"rim": 0.45, "emit": 1.3},
 }
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
@@ -20,6 +21,13 @@ static var _none: ShaderMaterial
 static func _hidden() -> ShaderMaterial:
 	if _none == null: _none = ShaderMaterial.new(); _none.shader = Shader.new(); _none.shader.code = "shader_type spatial;render_mode shadows_disabled;void vertex(){VERTEX=vec3(0.0);}void fragment(){discard;}"
 	return _none
+
+static var _ghost: Shader
+## The creature shader with a way to fade out grain by grain, only for those that need it.
+static func _ghostly() -> Shader:
+	if _ghost == null: _ghost = Shader.new(); _ghost.code = (load("res://shaders/creature.gdshader") as Shader).code.replace("uniform float flash = 0.0;", "uniform float flash = 0.0; uniform float fade = 0.0;").replace("void fragment() {", "void fragment() {\n\tif (fade > 0.0) { vec3 mg = vec3(0.06711056, 0.00583715, 52.9829189); if (fract(mg.z * fract(dot(FRAGCOORD.xy, mg.xy))) < fade) discard; }")
+	return _ghost
+func fade(v: float) -> void: for m in mats: m.set_shader_parameter("fade", v)
 
 static func make(id: String, stage_ := 0) -> CharModel:
 	var m := CharModel.new()
@@ -42,13 +50,13 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			elif "glow" in n and id in ["karstback", "gloomflit"]:
 				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.55 if id == "karstback" else 1.1); m.glow.append(sm)
 			else:
-				sm.shader = load("res://shaders/creature.gdshader")
+				sm.shader = load("res://shaders/creature.gdshader") if id != "duskwarden" else _ghostly()
 				if "clay" in n:
 					var st := 2 if "stage2" in n else (1 if "stage1" in n else 0)
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
 				sm.set_shader_parameter("rim_strength", look.rim)
 				if look.has("rimc"): sm.set_shader_parameter("rim_color", look.rimc)
-				if "glow" in n: sm.set_shader_parameter("emit", 1.6); m.glow.append(sm)
+				if "glow" in n: sm.set_shader_parameter("emit", look.get("emit", 1.6)); m.glow.append(sm)
 				m.mats.append(sm)
 			var hidden := ("stage1" in n and stage_ < 1) or ("stage2" in n and stage_ < 2)
 			if hidden:
@@ -60,7 +68,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 	m.anim.play("idle"); m._secondary(id)
 	return m
 
-const SWAY := {"fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]]}
+const SWAY := {"fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]], "stormtail": [["tail1", "tail3", 0.3]]}
 ## Weight the clips cannot know about: hair and tails trail behind the movement, and the head turns to look at things.
 func _secondary(id: String) -> void:
 	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")

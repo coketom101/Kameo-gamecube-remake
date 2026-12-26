@@ -68,6 +68,7 @@ func _initialize() -> void:
 	if w.call("fly"): g.cam_pitch = -0.05; await sim(12); await shot(a[0], "fly")
 	if w.call("bomb"): put(-2, 38, 0.2, "magmaback"); await sim(20); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(70); await shot(a[0], "bomb"); p.bot = {"move": Vector3.ZERO}; p.yaw = 0; await sim(28); await shot(a[0], "blast")
 	if w.call("gloom"): put(-54, -39.5, 0.0); await sim(30); await shot(a[0], "gloom"); g.throw("lumisprite"); await sim(90); await shot(a[0], "gloom_lit")
+	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("r_")): await ruins(a[0], w, foe)
 	if want.is_empty() or want.any(func(n: String) -> bool: return n.begins_with("c_")): await canyon(a[0], w, foe)
 	quit()
 
@@ -94,3 +95,22 @@ func canyon(dir: String, w: Callable, foe: Callable) -> void:
 		await shot(dir, "c_roll"); for i in 2500: p.invuln = 9; await sim(1); if k.state == "stun" and k.t > 0.6: break
 		put(k.global_position.x - 5, k.global_position.z + 1, -PI / 2, "stonehorn"); await sim(10); await shot(dir, "c_stun")
 	if w.call("c_karst"): g.rescue("karstback", true); put(2, 42, PI - 0.4, "karstback"); await sim(20); await shot(dir, "c_karst"); await sim(2); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3(0, 0, 1)}; await sim(24); await shot(dir, "c_kroll")
+
+## Moonfall Ruins.
+func ruins(dir: String, w: Callable, foe: Callable) -> void:
+	for id: String in Forms.PAGES[4]: if id not in g.unlocked: g.unlocked.append(id); g.grow[id] = 8
+	g.move_to("ruins"); if OS.has_environment("FAST"): g.world.quality(0)
+	g.page = 4; g.hud.card.visible = false; var rw := g.world as RuinsWorld
+	for q in [["r_spawn", 0, 51, 0.0], ["r_back", 0, 30, PI + 0.1], ["r_court", 1, 35, -0.1], ["r_garden", -22, 30, PI / 2 + 0.05], ["r_bath", 23, 26, -PI / 2], ["r_gate", 0.5, 18, 0.0], ["r_city", 0, 6, 0.0], ["r_west", -22, -8, PI / 2], ["r_east", 23, -10, -PI / 2], ["r_storm", 0, -14, 0.0], ["r_last", 0, -30, 0.0]]:
+		if w.call(q[0]): put(q[1], q[2], q[3]); await sim(24); await shot(dir, q[0])
+	if w.call("r_stag"): put(2, 30, PI - 0.5, "thornroot"); await sim(24); await shot(dir, "r_stag")
+	if w.call("r_grow"): put(0.8, 16.5, 0.05, "thornroot"); await sim(10); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3.ZERO}; await sim(130); await shot(dir, "r_grow")
+	if w.call("r_spark"): put(-1, -4, -2.2, "stormtail"); await sim(10); p.bot = {"move": Vector3.ZERO, "special": true}; await sim(1); p.bot = {"move": Vector3.ZERO}; await sim(12); await shot(dir, "r_spark0"); await sim(20); await shot(dir, "r_spark1")
+	if w.call("r_still"): put(4, 24, 0.3); var e: Thornling = foe.call("stillstone", 1.5, 18.5); e.yaw = PI; e.model.rotation.y = PI; await sim(16); await shot(dir, "r_still")
+	if w.call("r_volt"): put(4, 27, 0.4, "stormtail"); var e2: Thornling = foe.call("voltick", 2.0, 23.2); e2.bob = 0.2; await sim(20); await shot(dir, "r_volt")
+	if w.call("r_boss"):
+		g.flags.storm = true; rw.storm_open(true); put(0, -37, 0.0); await sim(40); await shot(dir, "r_versus"); await sim(230); await shot(dir, "r_shade")
+		for b: Dictionary in rw.braziers.slice(0, 3): rw.kindle(b.p + Vector3.UP, 0.5)
+		await sim(20); await shot(dir, "r_flesh"); var k := g.dusk; for i in 900: p.invuln = 9; await sim(1); if k.state == "sweep" and k.t > 0.5: break
+		await shot(dir, "r_sweep")
+	if w.call("r_dusk"): put(-2, 34, PI - 0.4, "duskwarden"); await sim(24); await shot(dir, "r_dusk")

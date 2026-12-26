@@ -30,6 +30,7 @@ var lock: Foe
 var boss: Bramblemaw
 var golem: PrismGolem
 var karst: Karstback
+var dusk: Duskwarden
 var gate_cd := 0.0  # a waygate rests for a moment after someone has come through
 var foe_boss: Node3D  # whichever boss is awake
 var darts: Array = []
@@ -42,7 +43,7 @@ var page := 0
 var _told := {}
 var quality := 2
 var touch_ui := false
-const TUNES := {"title": -9.0, "glade": -12.0, "quiet": -11.0, "canyon": -11.0, "deep": -10.0, "battle": -10.0, "boss": -7.0}
+const TUNES := {"title": -9.0, "glade": -12.0, "quiet": -11.0, "canyon": -11.0, "deep": -10.0, "ruins": -10.0, "battle": -10.0, "boss": -7.0}
 var tunes := {}
 var tune := ""
 var _heat := 0.0
@@ -77,6 +78,7 @@ func _people() -> void:
 	if world.region == "glade":
 		boss = Bramblemaw.new(); add_child(boss); boss.process_mode = Node.PROCESS_MODE_PAUSABLE; boss.setup(self, world.ground(GladeWorld.BOSS[0], GladeWorld.BOSS[1]))
 		golem = PrismGolem.new(); add_child(golem); golem.process_mode = Node.PROCESS_MODE_PAUSABLE; golem.setup(self, world.ground(GladeWorld.GOLEM[0], GladeWorld.GOLEM[1]))
+	elif world.region == "ruins": dusk = Duskwarden.new(); add_child(dusk); dusk.process_mode = Node.PROCESS_MODE_PAUSABLE; dusk.setup(self, world.ground(RuinsWorld.ARENA[0], RuinsWorld.ARENA[1]))
 	else: karst = Karstback.new(); add_child(karst); karst.process_mode = Node.PROCESS_MODE_PAUSABLE; karst.setup(self, world.ground(CanyonWorld.ARENA[0], CanyonWorld.ARENA[1]))
 
 ## Through a waygate: the old region goes, the new one comes, and what was done there before is done again.
@@ -89,10 +91,10 @@ func move_to(id: String) -> void:
 	for l: Array in [enemies, bugs]: for n in l: if is_instance_valid(n): n.queue_free()
 	for b in bolts: b.n.queue_free()
 	for q in darts: q.n.queue_free()
-	for b: Node in [boss, golem, karst, bomb]: if b and is_instance_valid(b): remove_child(b); b.queue_free()  # at once, or a boss wakes for a last frame
-	var follow := trail(); enemies.clear(); bugs.clear(); bolts.clear(); darts.clear(); respawn.clear(); boss = null; golem = null; karst = null; bomb = null; foe_boss = null; lock = null
-	_enter(id); _people(); restore(); world.quality(quality); gate_cd = 3.0
-	var g := world.v3(world.d.gate); var to := world.v3(world.d.spawn) - g; to.y = 0; player.global_position = g + to.normalized() * 3.4 + Vector3.UP * 0.5; player.velocity = Vector3.ZERO; player.safe = player.global_position; player.yaw = atan2(-to.x, -to.z); cam_yaw = player.yaw; cam_pos = player.global_position; player.reset_physics_interpolation(); for i in follow: spawn_bug(player.global_position).state = "trail"
+	for b: Node in [boss, golem, karst, dusk, bomb]: if b and is_instance_valid(b): remove_child(b); b.queue_free()  # at once, or a boss wakes for a last frame
+	var follow := trail(); enemies.clear(); bugs.clear(); bolts.clear(); darts.clear(); respawn.clear(); boss = null; golem = null; karst = null; dusk = null; bomb = null; foe_boss = null; lock = null
+	var was := world.region; _enter(id); _people(); restore(); world.quality(quality); gate_cd = 3.0
+	var from: Array = world.gates.filter(func(q: Dictionary) -> bool: return q.to == was); var gt: Dictionary = from[0] if not from.is_empty() else world.gates[0]; var to: Vector3 = gt.out; player.global_position = gt.p + to * 3.4 + Vector3.UP * 0.5; player.velocity = Vector3.ZERO; player.safe = player.global_position; player.yaw = atan2(-to.x, -to.z); cam_yaw = player.yaw; cam_pos = player.global_position; player.reset_physics_interpolation(); for i in follow: spawn_bug(player.global_position).state = "trail"
 
 ## Puts a freshly loaded region into the state the save says it is in.
 func restore() -> void:
@@ -105,6 +107,11 @@ func restore() -> void:
 		if flags.has("gloom"): world.moon.visible = false
 		if flags.has("wall") and world.cracked: world.cracked.queue_free(); world.cracked = null
 		if flags.has("ice") and world.ice: world.ice.queue_free(); world.ice = null
+	elif world.region == "ruins":
+		var rw := world as RuinsWorld
+		if flags.has("grown"): rw.grow(true)
+		if flags.has("storm"): rw.storm_open(true); for r: Dictionary in rw.rods: r.t = 999.0; r.fx.emitting = true
+		if flags.has("dusk"): dusk.finish(); rw.heartstone.visible = true; rw.kindle_all()
 	else:
 		var cw := world as CanyonWorld
 		if flags.has("stakes") and cw.palisade: cw.palisade.queue_free(); cw.palisade = null
@@ -112,12 +119,12 @@ func restore() -> void:
 		for i in cw.vents.size(): if flags.has("vent%d" % i): cw.shut_vent(i, true)
 		if flags.has("karst"): karst.finish(); cw.heartstone.visible = true
 	if flags.has(world.won_flag) and world.heartstone: world.heartstone.queue_free(); world.heartstone = null
-	world.gate_awake(flags.has("won") or world.region != "glade"); _hearts()
+	world.gates_awake(flags); _hearts()
 
 ## Hearts earned so far: four to start with, one for each boss, the moonseed and each region's full set of motes.
 func _hearts() -> void:
 	player.max_hp = 8
-	for k in ["maw", "golem", "gloom", "karst", "all0", "all100"]: if flags.has(k): player.max_hp += 2
+	for k in ["maw", "golem", "gloom", "karst", "dusk", "all0", "all100", "all200"]: if flags.has(k): player.max_hp += 2
 func motes_here() -> int: return got.filter(func(i: int) -> bool: return i >= world.mote_base and i < world.mote_base + 100).size()
 
 ## Which music fits: a boss, a fight close by, the high quiet plateau or the open glade. The tunes fade into each other.
@@ -201,17 +208,19 @@ func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED and state == "play": save(); pause(true); return
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and state == "play" and player and player.bot.is_empty(): pause(true)
 
-## Straight to the canyon with the glade's creatures already free, kept in a save of its own.
-func start_canyon() -> void:
-	save_path = "user://canyon.json" if save_path != "" else ""; if has_save(): start(false); return
-	for k in ["maw", "golem", "won"]: flags[k] = true
-	for id: String in Forms.PAGES[0] + Forms.PAGES[1] + Forms.PAGES[2]: if id not in unlocked: unlocked.append(id); grow[id] = 8
-	got.assign(range(5)); caught = {"thornling": 1, "boulderling": 1}; move_to("canyon"); player.hp = player.max_hp; start(true); save()
+## Straight to a later region with the creatures of the ones before it already free, kept in a save of its own.
+func start_canyon() -> void: start_at("canyon")
+func start_at(id_: String) -> void:
+	save_path = "user://%s.json" % id_ if save_path != "" else ""; if has_save(): start(false); return
+	var late := id_ == "ruins"; for k in ["maw", "golem", "won"] + (["stakes", "sungate", "vent0", "vent1", "karst", "won2"] if late else []): flags[k] = true
+	for i in (4 if late else 3): for id: String in Forms.PAGES[i]: if id not in unlocked: unlocked.append(id); grow[id] = 11 if late else 8
+	got.assign(range(9 if late else 5)); caught = {"thornling": 1, "boulderling": 1}; move_to(id_); player.hp = player.max_hp; start(true); save()
 
 func start(fresh: bool) -> void:
 	if not fresh: load_game()
 	state = "play"; if DisplayServer.get_name() != "headless" and not touch_ui: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if fresh and world.region == "canyon": sfx("menuselect"); hud.title_card(world.title); hud.say("Beyond the glade lies the canyon. A creature that digs is caged somewhere to the east."); return
+	if fresh and world.region == "ruins": sfx("menuselect"); hud.title_card(world.title); hud.say("The old city at night. A creature that makes things grow is caged in the garden to the west."); return
 	sfx("menuselect"); hud.title_card(world.title)
 	hud.say("Thorn cages are holding the glade's creatures. Break them open with Wisp Bolts (%s)." % ("the Bolt button" if touch_ui else "left click") + "" if fresh else "Welcome back, Fenna.")
 
@@ -240,6 +249,7 @@ func _process(dt: float) -> void:
 		if Input.is_action_just_pressed("lock"): toggle_lock()
 		if Input.is_action_just_pressed("catch"): try_catch()
 		_items(); _hint(); _wild(dt); _gates(dt); if world is CanyonWorld: _canyon(dt)
+		elif world is RuinsWorld: _ruins(dt)
 	elif state == "aim" or state == "vortex": _catching(dt)
 	elif state == "card" and (Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): close_card()
 	if foe_boss and foe_boss.state in ["sleep", "asleep"]: foe_boss = null
@@ -325,12 +335,12 @@ func shoot(p: Vector3, f: Vector3, kind: String, tgt: Vector3, n_ := 1, tone := 
 	var tr := Fx.particles({"n": 26, "once": false, "life": 0.4, "c": Color(c.r * 1.6, c.g * 1.6, c.b * 1.6), "c2": c, "v": 0.6, "g": Vector3.ZERO, "size": 0.28, "r": 0.05}); n.add_child(tr)
 	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = 5; l.light_energy = 1.6; n.add_child(l)
 	var dir := (tgt + Vector3.ZERO - p).normalized() if tgt != Vector3.INF else (f + Vector3.UP * 0.03).normalized()
-	bolts.append({"n": n, "v": dir * 21, "t": 1.1, "k": kind, "d": n_, "c": c})
+	bolts.append({"n": n, "v": dir * 21, "t": 1.1, "k": kind, "d": n_, "c": c, "cage": tgt != Vector3.INF and world.cages.values().any(func(q: Node3D) -> bool: return (q.position + Vector3.UP * 1.2).distance_to(tgt) < 0.1)})
 
 func _bolts(dt: float) -> void:
 	if get_tree().paused: return
 	for b in bolts.duplicate():
-		b.t -= dt; var p: Vector3 = b.n.global_position; var e := nearest_enemy(p, 5.0, b.v.normalized())
+		b.t -= dt; var p: Vector3 = b.n.global_position; var e := nearest_enemy(p, 2.0 if b.get("cage", false) else 5.0, b.v.normalized())
 		if e: b.v = (b.v as Vector3).lerp((e.centre() - p).normalized() * 21, 1 - exp(-9 * dt))
 		var to: Vector3 = p + b.v * dt; var dead: bool = b.t <= 0
 		if e and e.centre().distance_to(to) < e.rad + 0.5: e.damage(b.d, b.v.normalized(), b.k); dead = true
@@ -360,6 +370,7 @@ func rescue(id: String, quiet := false) -> void:
 	sfx("rescue"); shake(0.3); var s: Dictionary = Forms.S[id]; hud.banner("%s joins you!" % s.title, "%s. %s to transform." % [s.hint, "Tap the portrait" if touch_ui else "Press " + ["Z", "X", "C"][maxi(0, Forms.PAGES[page].find(id))]], s.color); save()
 
 func strike(c: Vector3, r: float, n: int, dir: Vector3, kind: String) -> void:
+	if kind == "bomb" or Elements.OF.get(kind, "") == "fire": _kindle(c, r)
 	for e in enemies.duplicate():
 		if is_instance_valid(e) and e.state != "dead" and e.centre().distance_to(c) < r + e.rad: e.damage(n, dir, kind)
 	if kind != "": hit_cages(c, r + 0.0, n)
@@ -368,7 +379,10 @@ func hit_cages(c: Vector3, r: float, n: int) -> void:
 		var b: Node3D = world.cages[k]
 		if Vector2(b.position.x - c.x, b.position.z - c.z).length() < r + 1.7 and absf(b.position.y - c.y) < 3 and not b.has_meta("cd"): b.set_meta("cd", 1); get_tree().create_timer(0.3).timeout.connect(func() -> void: if is_instance_valid(b): b.remove_meta("cd")); hit_cage(b, n)
 
+func _kindle(c: Vector3, r: float) -> void:
+	if world.kindle(c, r): sfx("flame", 2); var n: int = (world as RuinsWorld).lit(); if foe_boss == dusk and dusk and dusk.shade: label(c + Vector3.UP * 2.0, "%d of 3" % mini(n, 3), Color(1, 0.7, 0.3))
 func burn(c: Vector3, r: float, dir: Vector3, dt: float) -> void:
+	_kindle(c, r)
 	for e in enemies.duplicate():
 		if is_instance_valid(e) and e.state != "dead" and e.burn <= 0 and e.centre().distance_to(c) < r + e.rad - 0.5: e.burn = 0.3; e.damage(1 + stage("emberclaw"), dir, "fire")
 	if is_instance_valid(world.ice) and Vector2(world.ice.position.x - c.x, (world.ice.position.z - c.z) * 0.45).length() < r:
@@ -382,7 +396,7 @@ func wall_broken() -> void:
 func enemy_down(e: Thornling, dropped := true) -> void:
 	enemies.erase(e); if lock == e: lock = null
 	respawn.append({"k": e.kind, "p": e.home, "t": 80.0}); player.energy = 1.0; if player.hp < player.max_hp: player.hp += 1
-	if dropped: drop_glow(e.global_position + Vector3.UP * 0.8, {"thornling": 2, "gloomflit": 2, "thornguard": 6}.get(e.kind, 3))
+	if dropped: drop_glow(e.global_position + Vector3.UP * 0.8, {"thornling": 2, "gloomflit": 2, "thornguard": 6, "stillstone": 5}.get(e.kind, 3))
 
 # ---- pouch, elements, growing and catching -------------------------------------------------------------------------
 
@@ -446,7 +460,7 @@ func shell_broken(e: Foe) -> void: sfx("break", -4); shake(0.3); Fx.burst(world,
 func blocked(e: Foe) -> void:
 	sfx("land", -4); Fx.burst(world, e.centre(), {"n": 8, "c": Color(1.3, 1.3, 1.3), "v": 4.0, "size": 0.14, "life": 0.25})
 	var k := "need_" + e.kind; if _told.get(k, -99.0) > _t - 12: return
-	_told[k] = _t; var w: Array = e.need().map(func(n: String) -> String: return Elements.WHO[n]); var shell: String = {"boulderling": "stone shell", "maw_stone": "stone shell", "cinderling": "fire", "maw_fire": "fire", "rimeling": "ice", "maw_frost": "ice"}.get(e.kind, "crystals")
+	_told[k] = _t; var w: Array = e.need().map(func(n: String) -> String: return Elements.WHO[n]); var shell: String = {"boulderling": "stone shell", "maw_stone": "stone shell", "cinderling": "fire", "maw_fire": "fire", "rimeling": "ice", "maw_frost": "ice", "stillstone": "stone skin"}.get(e.kind, "crystals")
 	if e.kind == "gloomflit": hud.say("Blows go straight through a Gloomflit. It is made of dark, so only light can touch it: Fenna's bolts or Lumisprite."); return
 	hud.say("It bounces off the %s's %s. %s can get through: become one, or throw it from the pouch." % [Elements.FOES[e.kind].title, shell, " or ".join(PackedStringArray(w))])
 
@@ -558,7 +572,7 @@ func boss_won(b: Node3D) -> void:
 	_hearts(); player.hp = player.max_hp; grow[b.form] = maxi(int(grow.get(b.form, 0)), Elements.GROW[0]); after(1.2, func() -> void: sfx("victory", 6); player.act("cheer", 1.6); hud.banner("%s is beaten!" % b.title, "Fenna gains a heart.", Color(1, 0.6, 0.8)))
 	after(5.8, func() -> void:
 		rescue(b.form); Fx.sparkle(world, player.global_position + Vector3.UP, Elements.color(b.form), 70)
-		if b is Karstback and is_instance_valid(world.heartstone): world.heartstone.visible = true; sfx("shimmer", 2))
+		if (b is Karstback or b is Duskwarden) and is_instance_valid(world.heartstone): world.heartstone.visible = true; sfx("shimmer", 2))
 	save()
 
 func _items() -> void:
@@ -577,16 +591,18 @@ func win() -> void:
 	if flags.has(world.won_flag): return
 	var c := Color(0.5, 1, 0.6) if world.region == "glade" else Color(0.5, 0.9, 1.0)
 	flags[world.won_flag] = true; player.act("cheer", 1.6); sfx("victory", 6); Fx.sparkle(world, world.heartstone.position, c, 90); Fx.ring(world, world.heartstone.position, c, 7.0); world.heartstone.queue_free(); world.heartstone = null; sfx("heartstone", 0); shake(0.4); player.hp = player.max_hp
-	if world.region == "glade": hud.banner("Forest Heartstone recovered!", "The waygate beside the start of the glade has woken up. It leads to Sunfall Canyon.", c); world.gate_awake(true); sfx("gate")
-	else: hud.banner("Glowdeep Heartstone recovered!", "That is the end of this preview. Keep exploring if you like.", c)
+	if world.region == "glade": hud.banner("Forest Heartstone recovered!", "The waygate beside the start of the glade has woken up. It leads to Sunfall Canyon.", c); world.gates_awake(flags); sfx("gate")
+	elif world.region == "canyon": hud.banner("Glowdeep Heartstone recovered!", "A second waygate has woken in the hall. It leads to Moonfall Ruins.", c); world.gates_awake(flags); sfx("gate")
+	else: hud.banner("Moonfall Heartstone recovered!", "That is the end of this preview. Keep exploring if you like.", c)
 	save()
 
 ## Walking into a waygate.
 func _gates(dt: float) -> void:
-	gate_cd = maxf(0, gate_cd - dt); var g := world.v3(world.d.gate) - player.global_position; if absf(g.y) > 3 or Vector2(g.x, g.z).length() > 1.5: return
-	if gate_cd > 0: return
-	if world.region == "glade" and not flags.has("won"): gate_cd = 12.0; hud.say("The waygate is asleep. A Heartstone would wake it. One shines on the island in the pond, behind the cliff."); return
-	travel("canyon" if world.region == "glade" else "glade")
+	gate_cd = maxf(0, gate_cd - dt); if gate_cd > 0: return
+	for q: Dictionary in world.gates:
+		var g: Vector3 = q.p - player.global_position; if absf(g.y) > 3 or Vector2(g.x, g.z).length() > 1.5: continue
+		if q.need != "" and not flags.has(q.need): gate_cd = 12.0; hud.say(q.asleep); return
+		travel(q.to); return
 
 ## The canyon's own puzzles: the plates before the door and the hot vents.
 func _canyon(dt: float) -> void:
@@ -601,6 +617,36 @@ func _canyon(dt: float) -> void:
 	for i in cw.vents.size():
 		var v: Dictionary = cw.vents[i]; if v.shut: continue
 		var d: Vector3 = player.global_position - v.p; d.y = 0; if d.length() < 4.4 and player.invuln <= 0 and player.burrow <= 0: player.hurt(1, v.p)
+## The ruins: a gate the roots lift, and one that three charged rods open together.
+func _ruins(_dt: float) -> void:
+	var rw := world as RuinsWorld; var n := rw.charged()
+	if not flags.has("storm") and n == 3: flags.storm = true; for r: Dictionary in rw.rods: r.t = 999.0
+	if flags.has("storm") and rw.bars[1]: rw.storm_open(); sfx("gate", 4); sfx("blast", 0); shake(0.6); hud.say("The three rods hold the storm between them. The gate to the last court is open."); save()
+func grown() -> void:
+	if flags.has("grown"): return
+	flags.grown = true; (world as RuinsWorld).grow(); sfx("quake", 0); sfx("levelup", -6); shake(0.5); after(1.2, func() -> void: sfx("break", 0); hud.say("The roots carry the gate on their shoulders. The inner city is open.")); save()
+func at_bed(p: Vector3) -> bool: return not world.bed.is_empty() and not world.bed.grown and p.distance_to(world.bed.p) < 4.6
+func rod_lit(i: int) -> void:
+	(world as RuinsWorld).charge_rod(i); sfx("blast", 0); sfx("crystal", 0); shake(0.25); strike(world.rods[i].p + Vector3.UP * 0.8, 3.0, 4, Vector3.ZERO, "stormtail")
+	if not flags.has("storm"): label(world.rods[i].p + Vector3.UP * 5.6, "%d of 3" % (world as RuinsWorld).charged(), Color(0.75, 0.9, 1.0))
+## The rod a Spark Dash goes for: the best one in front, or -1.
+func rod_ahead(p: Vector3, f: Vector3) -> int:
+	var best := -1; var bs := 1e9
+	for i in world.rods.size():
+		var d: Vector3 = world.rods[i].p - p; d.y = 0; var l := d.length(); var s := l * (1.7 - d.normalized().dot(f))
+		if l > 1.6 and l < 21.0 and s < bs and d.normalized().dot(f) > 0.1: bs = s; best = i
+	return best
+## A pillar of roots that stands for a while, to reach what is too high to jump to.
+func root_pillar(p: Vector3) -> void:
+	for o in floes: if is_instance_valid(o) and o.has_meta("root"): o.queue_free()
+	floes = floes.filter(func(q: Variant) -> bool: return is_instance_valid(q) and not q.is_queued_for_deletion())
+	var b := StaticBody3D.new(); b.collision_layer = GladeWorld.SOLID; b.position = p - Vector3(0, 0.2, 0); b.set_meta("root", true); world.add_child(b); floes.append(b); var h := 3.6
+	var m := MeshInstance3D.new(); m.mesh = world.prop("tangle"); m.scale = Vector3(1.0, 0.03, 1.0); b.add_child(m); var top := h / 5.6
+	var cy := CylinderShape3D.new(); cy.radius = 1.05; cy.height = h; var cs := CollisionShape3D.new(); cs.shape = cy; cs.position.y = h * 0.5; cs.disabled = true; b.add_child(cs); var lid := MeshInstance3D.new(); lid.mesh = world.prop("bush"); lid.scale = Vector3(0.8, 0.18, 0.8); lid.position.y = 0.1; b.add_child(lid)
+	sfx("quake", -4); sfx("shimmer", -4); shake(0.3); Fx.dust(world, p, 24, 1.8); player.velocity = Vector3(0, 15.5, 0); player.air_t = 1.0
+	var t := b.create_tween(); t.tween_property(m, "scale:y", top, 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); t.parallel().tween_property(lid, "position:y", h - 0.12, 0.30).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); t.tween_callback(func() -> void: cs.disabled = false)
+	t.tween_interval(11.0); t.tween_property(m, "scale:y", 0.03, 0.9); t.parallel().tween_property(lid, "position:y", 0.0, 0.9); t.parallel().tween_property(cs, "position:y", -h * 0.5, 0.9); t.tween_callback(b.queue_free)
+
 func held_down(q: Dictionary) -> bool:
 	for n: Variant in [player] + out: if is_instance_valid(n) and Vector2(n.global_position.x - q.p.x, n.global_position.z - q.p.z).length() < 1.35 and absf(n.global_position.y - q.p.y) < 1.2: return true
 	return false
@@ -635,6 +681,8 @@ func fainted() -> void:
 
 var _hint_t := 0.0
 func _hints() -> Array:
+	if world.region == "ruins": return [["grown", [0, 0, 13], 8.0, "thornroot", "A barred gate, far too heavy to lift. In front of it lies a bed of old seeds. Something that makes things grow could wake them.", "Stand by the seed bed and use %s." % act("Grow")], ["storm", [0, 0, -8], 9.0, "stormtail", "Three lightning rods, all dead, and a gate beyond them with no lock.", "Use %s to leap onto a rod. All three have to be alight at the same time." % act("Spark")], ["storm", [0, 0, -19], 5.0, "", "This gate hums. It wants the storm that the three rods used to hold.", ""],
+		["dusk_seen", [0, 0, -31], 6.0, "", "Four cold braziers round a moon dial. Something is standing watch.", ""], ["bars_east", [25, 0, -10], 6.0, "", "The stone watchmen here only move when nobody is looking at them.", ""]]
 	if world.region == "glade": return [["ice", world.d.ice, 8.0, "emberclaw", "A wall of ice seals this gap. Flame would melt it.", "Hold %s to breathe flame on the ice." % act("Flame")], ["wall", world.d.cracked, 9.0, "stonehorn", "This rock is cracked right through. A heavy charge would break it.", "Use %s on the cracked rock." % act("Charge")], ["dive", [38, 0, 10], 9.0, "tidefin", "The cliff stands right in the pond. There must be a gap below the water.", "Use %s to dive, then swim under the arch." % act("Dive")]]
 	return [["stakes", [1.4, 0, 19.5], 9.0, "burrowfang", "Blighted stakes, packed too tight to squeeze through and too wet to burn. Something could dig under them.", "Use %s and dig right under the stakes." % act("Burrow")], ["sungate", [0, 0, -1], 7.0, "burrowfang", "Two stone plates in front of a shut door. Both have to be held down at once.", "Two plates, one door. Throw two creatures from the pouch and they will hold the plates down."],
 		["vent0", [2.2, 0, -47], 8.0, "frostmaw", "Scalding steam fills the tunnel. A freezing breath could shut the vent.", "Hold %s to freeze the vent shut." % act("Frost")], ["karst_seen", [26, 0, -48], 7.0, "karstback", "Something heavy is breathing in there.", ""]]
@@ -653,7 +701,7 @@ func load_game() -> void:
 	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path)); if not s is Dictionary: return
 	unlocked.assign(s.unlocked); got.clear(); for i in s.motes: got.append(int(i))
 	caught = s.get("caught", {}); grow = s.get("grow", {}); flags = s.flags; if got.size() >= 25: flags.all0 = true
-	for q in [["maw", "bramblemaw"], ["golem", "prismgolem"], ["karst", "karstback"]]: if flags.has(q[0]): grow[q[1]] = maxi(int(grow.get(q[1], 0)), Elements.GROW[0]); if q[1] not in unlocked: unlocked.append(q[1])
+	for q in [["maw", "bramblemaw"], ["golem", "prismgolem"], ["karst", "karstback"], ["dusk", "duskwarden"]]: if flags.has(q[0]): grow[q[1]] = maxi(int(grow.get(q[1], 0)), Elements.GROW[0]); if q[1] not in unlocked: unlocked.append(q[1])
 	if s.get("region", "glade") != world.region: move_to(s.region)
 	else: restore()
 	for i in int(s.get("glow", 0)): spawn_bug(player.global_position).state = "trail"

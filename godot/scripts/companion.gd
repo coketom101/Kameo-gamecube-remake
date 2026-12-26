@@ -6,7 +6,8 @@ const GEAR := {  # damage, reach, seconds between blows, run speed
 	"stonehorn": [3, 2.3, 1.3, 7.2], "emberclaw": [2, 1.9, 0.8, 9.5], "tidefin": [1, 9.0, 0.9, 6.4],
 	"clingtail": [2, 3.4, 1.0, 8.5], "galecrest": [2, 1.9, 0.9, 8.5], "magmaback": [4, 2.2, 1.6, 6.2], "lumisprite": [1, 8.0, 1.1, 7.2],
 	"thornling": [2, 1.6, 1.1, 6.8], "boulderling": [3, 1.7, 1.5, 6.0], "cinderling": [2, 1.6, 0.9, 7.6], "rimeling": [2, 1.6, 1.1, 6.6], "thornguard": [4, 2.6, 1.5, 6.0], "bramblemaw": [4, 2.6, 1.2, 7.0], "prismgolem": [5, 2.6, 1.6, 6.2],
-	"burrowfang": [2, 2.1, 0.95, 8.0], "frostmaw": [2, 2.1, 1.0, 7.8], "karstback": [5, 2.6, 1.7, 5.8], "dustscale": [2, 1.9, 0.9, 8.0], "gloomflit": [2, 1.8, 0.9, 8.4]}
+	"burrowfang": [2, 2.1, 0.95, 8.0], "frostmaw": [2, 2.1, 1.0, 7.8], "karstback": [5, 2.6, 1.7, 5.8], "dustscale": [2, 1.9, 0.9, 8.0], "gloomflit": [2, 1.8, 0.9, 8.4],
+	"thornroot": [3, 2.3, 1.1, 8.6], "stormtail": [2, 2.0, 0.8, 10.2], "duskwarden": [5, 3.0, 1.5, 7.4], "stillstone": [4, 2.0, 1.5, 6.0], "voltick": [2, 1.8, 1.0, 6.8]}
 var game: Game
 var id := ""
 var model: CharModel
@@ -47,7 +48,7 @@ func hurt(_n: int, from := Vector3.INF) -> void:  # companions are only knocked 
 func _choose() -> void:
 	foe = null; bug = null; var ranged := id in ["tidefin", "lumisprite"]; var best := 15.0
 	for e in game.enemies:
-		if not is_instance_valid(e) or e.state in ["dead", "held", "asleep"] or (e.state == "dazed" and not game.caught.has(e.kind)) or (e.shelled() and not Elements.through(Elements.of(id), e.need())): continue
+		if not is_instance_valid(e) or not e.touchable() or (e is Thornling and e.charged() and Elements.of(id) not in ["stone", "storm"] and GEAR[id][1] < 5) or e.state in ["dead", "held", "asleep"] or (e.state == "dazed" and not game.caught.has(e.kind)) or (e.shelled() and not Elements.through(Elements.of(id), e.need())): continue
 		if not ranged and e.centre().y - global_position.y > 2.6 * Elements.SIZE[game.stage(id)] + 0.6: continue
 		var d := e.centre().distance_to(game.player.global_position) * 0.6 + e.centre().distance_to(global_position) * 0.4 - (6.0 if e == game.lock else 0.0) - (3.0 if e.shelled() else 0.0)
 		if e.centre().distance_to(game.player.global_position) < 15 and d < best: best = d; foe = e
@@ -109,6 +110,21 @@ func _job() -> Variant:
 			var k := (game.out.find(self) + i) % 2; var q: Dictionary = w.plates[k]; if Vector2(pl.x - q.p.x, pl.z - q.p.z).length() < 1.35: continue
 			var taken := false; for c in game.out: if c != self and is_instance_valid(c) and Vector2(c.global_position.x - q.p.x, c.global_position.z - q.p.z).length() < 1.3: taken = true
 			if not taken: return q.p
+	if id == "thornroot" and game.at_bed(pl + (w.bed.p - pl).limit_length(3.0) if not w.bed.is_empty() else pl):
+		var bd: Vector3 = w.bed.p - global_position; bd.y = 0; if bd.length() < 2.6: model.once("roar", 1.0); game.grown(); return null
+		return w.bed.p - bd.normalized() * 1.8
+	if id == "stormtail" and not w.rods.is_empty() and not game.flags.has("storm") and absf(pl.z + 7.0) < 13 and absf(pl.x) < 14:
+		var near_i := -1; var nd := 99.0
+		for i in w.rods.size(): var l: float = w.rods[i].p.distance_to(global_position); if w.rods[i].t <= 0 and l < nd: nd = l; near_i = i
+		if near_i >= 0:
+			if nd < 2.6 and cd <= 0: cd = 0.5; model.once("special", 0.5); Fx.zap(game.world, global_position + Vector3.UP * 0.7, w.rods[near_i].p + Vector3.UP * 4.4); game.rod_lit(near_i)
+			return w.rods[near_i].p + (global_position - w.rods[near_i].p).normalized() * 1.6
+	if Elements.of(id) == "fire" and game.dusk and game.foe_boss == game.dusk and game.dusk.shade:
+		var best := {}; var bl := 40.0
+		for b: Dictionary in w.braziers: if b.t <= 0 and b.p.distance_to(global_position) < bl: bl = b.p.distance_to(global_position); best = b
+		if not best.is_empty():
+			if bl < 2.7 and cd <= 0: cd = 0.6; model.once("special", 0.6); Fx.burst(game.world, global_position + Vector3.UP, {"n": 30, "c": Color(2.6, 1.5, 0.5), "c2": Color(1.5, 0.3, 0.05), "v": 8.0, "dir": (best.p - global_position).normalized() + Vector3.UP * 0.5, "spread": 14.0, "size": 0.7, "life": 0.5}); game.strike(best.p + Vector3.UP * 1.2, 0.5, 1, Vector3.ZERO, id)
+			return best.p + (global_position - best.p).normalized() * 1.9
 	if id == "burrowfang" and is_instance_valid(w.palisade) and w.palisade.position.distance_to(pl) < 8.0:
 		if w.palisade.position.distance_to(global_position) < 3.4: model.once("charge", 0.8); game.undermine(); return null
 		return w.palisade.position + (pl - w.palisade.position).normalized() * 1.8

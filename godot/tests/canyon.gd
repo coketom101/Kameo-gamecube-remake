@@ -9,7 +9,7 @@ func wait(f: Callable, n: int) -> bool:
 
 func gate() -> void:
 	ok(g.world.region == "glade", "starts in the glade"); await put(-10, 53.5); g.flags.erase("won"); g.gate_cd = 0; p.global_position = g.world.v3(g.world.d.gate) + Vector3.UP * 0.3; await tick(20); ok(g.world.region == "glade", "the waygate sleeps until the Heartstone is back")
-	g.flags["won"] = true; g.world.gate_awake(true); g.gate_cd = 0; p.global_position = g.world.v3(g.world.d.gate) + Vector3.UP * 0.3
+	g.flags["won"] = true; g.world.gates_awake(g.flags); g.gate_cd = 0; p.global_position = g.world.v3(g.world.d.gate) + Vector3.UP * 0.3
 	ok(await wait(func() -> bool: return g.world.region == "canyon" and g.state == "play", 400), "then it leads to the canyon"); cw = g.world as CanyonWorld; await tick(30); ok(p.is_on_floor() and p.global_position.y > -1, "Fenna stands on the canyon floor")
 	g.gate_cd = 0; p.global_position = g.world.v3(g.world.d.gate) + Vector3.UP * 0.3; ok(await wait(func() -> bool: return g.world.region == "glade" and g.state == "play", 400), "and back again"); ok(g.boss != null and g.karst == null, "with the glade's bosses back in place"); g.move_to("canyon"); cw = g.world as CanyonWorld; await tick(20)
 

@@ -16,6 +16,7 @@ func need() -> Array: return Elements.FOES[kind].need
 func shelled() -> bool: return open_t <= 0 and not need().is_empty()
 func mark_y() -> float: return 1.35  # how far above centre() its badges float
 func catchable() -> bool: return false
+func touchable() -> bool: return true  # false for a shade that blows pass through
 func damage(_n: int, _dir: Vector3, _src: String) -> void: pass
 
 ## Damage left after the shell has had its say; 0 means it bounced off.

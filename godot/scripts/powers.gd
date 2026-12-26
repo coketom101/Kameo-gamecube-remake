@@ -31,6 +31,12 @@ static func use(g: Game, id: String, user: Node3D, f: Vector3, ultra: bool, n: i
 		["frostmaw", true]: whirl(g, p, f * 1.5, 6.0, 4.0, 2 + n, id, Color(0.8, 0.95, 1.0), true); rain(g, at, 6.5, 12, 3 + n, id, "ice")
 		["karstback", false]: g.sfx("whirl", 2); for i in 3: g.after(i * 0.2, func() -> void: if is_instance_valid(user): wave(g, user.global_position, 3.4 + i * 0.6, 3 + n, id, c, 7.0))
 		["karstback", true]: for i in 3: g.after(i * 0.3, func() -> void: g.sfx("quake", 0); wave(g, p, 5.0 + i * 2.4, 4 + n, id, Color(0.5, 0.9, 1.0), 6.0)); for k in 8: row(g, p, f.rotated(Vector3.UP, k * TAU / 8), 4, 4 + n, id, "crystal")
+		["thornroot", false]: for k in 3: row(g, p, f.rotated(Vector3.UP, (k - 1) * 0.36), 6, 3 + n, id, "thorn")
+		["thornroot", true]: g.sfx("heal", 2); heal(g, p, 4); wave(g, p, 7.0, 4 + n, id, Color(1.0, 0.62, 0.80), 6.0); snare(g, p, 8.0, 2 + n); rain(g, at, 6.0, 10, 3 + n, id, "thorn")
+		["stormtail", false]: chain(g, p + Vector3.UP * 0.8, f, 5, 3 + n)
+		["stormtail", true]: thunder(g, at, 6.5, 11, 5 + n)
+		["duskwarden", false]: for i in 3: g.after(i * 0.16, func() -> void: if is_instance_valid(user): g.sfx("swing", 2); fan(g, user, f.rotated(Vector3.UP, (i - 1) * 0.2), 3, 0.34, 2 + n, id)); g.strike(user.global_position + f * 1.8 + Vector3.UP, 2.4, 2 + n, f, id)
+		["duskwarden", true]: whirl(g, at, Vector3.ZERO, 5.5, 3.6, 2 + n, id, Color(0.62, 0.58, 1.2), false); rain(g, at, 6.5, 14, 4 + n, id, "star")
 		["prismgolem", false]: g.sfx("crystal", 2); for k in 8: g.shoot(p + Vector3.UP * 1.1 + f.rotated(Vector3.UP, k * TAU / 8) * 1.2, f.rotated(Vector3.UP, k * TAU / 8), id, Vector3.INF, 3 + n, Color.from_hsv(k / 8.0, 0.55, 1.0))
 		["prismgolem", true]: rain(g, at, 7.0, 14, 5 + n, id, "crystal")
 
@@ -39,6 +45,26 @@ static func near(g: Game, p: Vector3, r: float) -> Foe:
 	var best: Foe = null; var bd := r
 	for e in g.enemies: if is_instance_valid(e) and e.state not in ["dead", "held", "asleep"] and e.centre().distance_to(p) < bd: bd = e.centre().distance_to(p); best = e
 	return best
+
+## Lightning that jumps from one foe to the next.
+static func chain(g: Game, from: Vector3, f: Vector3, jumps: int, dmg: int) -> void:
+	g.sfx("blast", -4); var hit: Array = []; var a := from
+	for i in jumps:
+		var best: Foe = null; var bd := 11.0 if i == 0 else 8.0
+		for e in g.enemies: if is_instance_valid(e) and e not in hit and e.state not in ["dead", "held", "asleep"] and e.centre().distance_to(a) < bd: bd = e.centre().distance_to(a); best = e
+		if best == null: break
+		hit.append(best); var b := best.centre(); var s := a; a = b
+		g.after(i * 0.09, func() -> void: Fx.zap(g.world, s, b, 0.10); Fx.burst(g.world, b, {"n": 22, "c": Color(1.4, 1.9, 2.8), "c2": Color(0.5, 0.8, 1.6), "v": 7.0, "size": 0.35, "life": 0.4, "light": 5.0}); g.sfx("crystal", -4); if is_instance_valid(best) and best.state != "dead": best.damage(dmg, f, "stormtail"))
+	if hit.is_empty(): for k in 3: Fx.zap(g.world, from, from + f.rotated(Vector3.UP, (k - 1) * 0.5) * 6.0 - Vector3.UP * 0.6, 0.07)
+## Bolts out of the sky, aimed at whatever is still standing there.
+static func thunder(g: Game, p: Vector3, r: float, n: int, dmg: int) -> void:
+	for i in n:
+		g.after(0.12 + i * 0.16, func() -> void:
+			var t := p + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).limit_length(1) * r; t.y = g.world.height(t.x, t.z)
+			var foes := g.enemies.filter(func(e: Variant) -> bool: return is_instance_valid(e) and e.state not in ["dead", "asleep"] and e.global_position.distance_to(p) < r + 3.0)
+			if not foes.is_empty() and i % 4 != 3: t = foes[i % foes.size()].global_position
+			for k in 2: Fx.zap(g.world, t + Vector3(randf_range(-3, 3), 15, randf_range(-3, 3)), t, 0.16 - 0.06 * k)
+			g.sfx("blast", -4); g.shake(0.25); Fx.burst(g.world, t + Vector3.UP * 0.3, {"n": 30, "c": Color(1.5, 2.0, 3.0), "c2": Color(0.5, 0.8, 1.6), "v": 9.0, "size": 0.45, "life": 0.45, "light": 9.0}); Fx.ring(g.world, t + Vector3.UP * 0.15, Color(0.8, 1.1, 1.8), 2.8); g.strike(t + Vector3.UP * 0.7, 1.7, dmg, Vector3.ZERO, "stormtail"))
 
 static func fan(g: Game, user: Node3D, f: Vector3, n: int, spread: float, dmg: int, id: String) -> void:
 	for i in n: var d := f.rotated(Vector3.UP, (i - (n - 1) * 0.5) * spread); g.shoot(user.global_position + Vector3.UP * 1.1 + d * 0.6, d, id, Vector3.INF, dmg)

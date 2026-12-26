@@ -1,7 +1,7 @@
 class_name Forms
 extends Object
 ## Movement numbers carried over from the C++ version (src/game/creatures.cpp).
-const PAGES := [["stonehorn", "emberclaw", "tidefin"], ["clingtail", "galecrest", "magmaback"], ["lumisprite", "bramblemaw", "prismgolem"], ["burrowfang", "frostmaw", "karstback"]]  # three at a time, like face buttons
+const PAGES := [["stonehorn", "emberclaw", "tidefin"], ["clingtail", "galecrest", "magmaback"], ["lumisprite", "bramblemaw", "prismgolem"], ["burrowfang", "frostmaw", "karstback"], ["thornroot", "stormtail", "duskwarden"]]  # three at a time, like face buttons
 const S := {
 	"fenna": {"title": "Fenna", "walk": 4.0, "run": 7.4, "acc": 40.0, "jump": 10.5, "grav": 28.0, "r": 0.34, "h": 1.6, "glide": true, "climb": true, "cam": 4.9, "eye": 1.35, "stride": 5.6, "color": Color(0.45, 0.8, 1.0), "atk": "Wisp Bolt", "spc": "-", "hint": "Glides and climbs ivy"},
 	"stonehorn": {"title": "Stonehorn", "walk": 3.5, "run": 6.5, "acc": 18.0, "jump": 7.4, "grav": 34.0, "r": 0.72, "h": 1.7, "glide": false, "climb": false, "cam": 6.8, "eye": 1.7, "stride": 5.0, "color": Color(1.0, 0.75, 0.4), "atk": "Horn Swipe", "spc": "Boulder Charge", "hint": "Charges through cracked rock", "scale": 0.92},
@@ -16,6 +16,9 @@ const S := {
 	"burrowfang": {"title": "Burrowfang", "walk": 3.8, "run": 7.6, "acc": 30.0, "jump": 8.0, "grav": 30.0, "r": 0.52, "h": 1.1, "glide": false, "climb": false, "cam": 5.6, "eye": 1.1, "stride": 5.0, "color": Color(1.0, 0.72, 0.35), "atk": "Claw Rake", "spc": "Burrow", "hint": "Digs under walls and bursts out below foes", "scale": 1.12},
 	"frostmaw": {"title": "Frostmaw", "walk": 3.8, "run": 7.4, "acc": 28.0, "jump": 8.4, "grav": 30.0, "r": 0.52, "h": 1.3, "glide": false, "climb": false, "cam": 5.8, "eye": 1.2, "stride": 5.0, "color": Color(0.60, 0.88, 1.0), "atk": "Icicle Bite", "spc": "Frost Breath", "hint": "Freezes water into floes and shuts steam vents", "scale": 1.05},
 	"karstback": {"title": "Karstback", "walk": 2.6, "run": 5.4, "acc": 16.0, "jump": 6.6, "grav": 36.0, "r": 0.80, "h": 1.7, "glide": false, "climb": false, "cam": 7.2, "eye": 1.6, "stride": 4.0, "color": Color(0.50, 0.92, 1.0), "atk": "Shell Slam", "spc": "Geode Roll", "hint": "Rolls through anything, and nothing gets through its shell", "scale": 0.82, "boss": true},
+	"thornroot": {"title": "Thornroot", "walk": 4.0, "run": 9.0, "acc": 34.0, "jump": 10.5, "grav": 28.0, "r": 0.48, "h": 1.7, "glide": false, "climb": false, "cam": 6.2, "eye": 1.5, "stride": 6.4, "color": Color(0.62, 0.95, 0.40), "atk": "Antler Toss", "spc": "Grow", "hint": "Wakes seed beds, and raises a pillar of roots under its own feet"},
+	"stormtail": {"title": "Stormtail", "walk": 4.8, "run": 10.8, "acc": 52.0, "jump": 11.5, "grav": 29.0, "r": 0.40, "h": 1.0, "glide": false, "climb": false, "cam": 5.4, "eye": 1.0, "stride": 6.6, "color": Color(1.0, 0.90, 0.40), "atk": "Shock Claws", "spc": "Spark Dash", "hint": "Leaps from rod to rod as lightning", "scale": 1.15},
+	"duskwarden": {"title": "Duskwarden", "walk": 3.4, "run": 7.4, "acc": 24.0, "jump": 9.4, "grav": 18.0, "r": 0.50, "h": 2.0, "glide": true, "climb": false, "cam": 7.2, "eye": 1.8, "stride": 6.0, "color": Color(0.66, 0.62, 1.0), "atk": "Moon Glaive", "spc": "Shade Step", "hint": "Steps through foes and hangs on the night air", "scale": 1.0, "boss": true},
 }
 const HEAVY := ["stonehorn", "magmaback", "prismgolem", "bramblemaw", "karstback"]
 const SHOOTS := ["fenna", "tidefin", "lumisprite"]
@@ -24,4 +27,5 @@ const POWER := {
 	"fenna": ["Wisp Fan", "Moonburst"], "stonehorn": ["Quake", "Rockfall"], "emberclaw": ["Fire Dash", "Inferno"], "tidefin": ["Tidal Ring", "Whirlpool"], "clingtail": ["Vine Snare", "Thorn Storm"],
 	"galecrest": ["Gale Ring", "Tornado"], "magmaback": ["Magma Geysers", "Eruption"], "lumisprite": ["Healing Light", "Starfall"], "bramblemaw": ["Head Slam", "Thornquake"], "prismgolem": ["Shard Ring", "Prism Storm"],
 	"burrowfang": ["Sand Burst", "Sinkhole"], "frostmaw": ["Ice Spikes", "Blizzard"], "karstback": ["Shell Spin", "Geode Quake"],
+	"thornroot": ["Briar Rows", "Great Bloom"], "stormtail": ["Chain Spark", "Thunderhead"], "duskwarden": ["Crescent Cut", "Moonfall"],
 }

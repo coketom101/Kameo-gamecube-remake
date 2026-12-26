@@ -26,7 +26,7 @@ func bolt_cage(id: String) -> void:
 		var c: Vector3 = g.world.cages[id].position; face(c.x, c.z); await press({"attack": true}); await tick(40)
 	ok(id in g.unlocked, "three bolts free " + id)
 func _initialize() -> void:
-	g = load("res://main.tscn").instantiate(); g.save_path = "user://route_test.json"; DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path)); root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}
+	g = load("res://main.tscn").instantiate(); g.save_path = "user://route_test_%d.json" % OS.get_process_id(); DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path)); root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}
 	g.hud.title.visible = false; g.hud.play.visible = true; g.start(true); await tick(20)
 	ok(p.is_on_floor(), "Fenna stands at the spawn point")
 	# movement
@@ -70,4 +70,4 @@ func _initialize() -> void:
 	ok(await go(53.6, 10, {"t": 8.0}), "reaches the island"); await tick(20); ok(g.flags.has("won"), "takes the Forest Heartstone")
 	ok(g.got.size() >= 6, "motes collected on the way: %d" % g.got.size())
 	g.save(); var g2: Game = load("res://main.tscn").instantiate(); g2.save_path = g.save_path; root.add_child(g2); await tick(3); g2.load_game(); print("   save: ", g2.unlocked, g2.flags, g2.got, " / ", g.got, " ice ", g2.world.ice); ok(g2.unlocked.size() == 4 and g2.flags.has("won") and g2.got.size() == g.got.size() and g2.world.ice == null, "progress survives save and load")
-	print("ROUTE %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(g.save_path)); print("ROUTE %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)

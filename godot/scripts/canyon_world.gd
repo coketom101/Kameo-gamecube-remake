@@ -7,11 +7,10 @@ const DOOR := -9.0
 const SUN := Color(1.0, 0.80, 0.52)
 const LIGHTS := [Color(0.35, 0.85, 1.0), Color(0.72, 0.48, 1.0), Color(0.35, 1.0, 0.65)]
 const ARENA := [38, -44]
-var deep := 0.0  # 0 in the sun, 1 inside the cave
+const GATE2 := [51.0, -46.0, PI / 2]  # the way on to the ruins
 var doors: Array[Node3D] = []
 var door_body: StaticBody3D
 var pillars: Array = []  # the crystal pillars Karstback can be made to run into
-var lamps: Array = []
 var pool_mat: ShaderMaterial
 
 func _init() -> void:
@@ -49,7 +48,7 @@ func _mix(k: float) -> void:
 func eye_at(p: Vector3, dt: float) -> void:
 	var want := smoothstep(DOOR - 1.0, DOOR - 9.0, p.z) if p.y < 17 else 0.0
 	if absf(want - deep) > 0.002: _mix(want if absf(want - deep) > 0.6 else move_toward(deep, want, dt * 0.9))
-	for l: Array in lamps: var far: float = l[0].position.distance_to(p); l[0].visible = far < 46.0; l[0].light_energy = l[1] * (1.0 + 0.12 * sin(_t * 1.3 + l[2]))  # only the near ones cost anything
+	_flicker(p)
 
 func _terrain() -> void: super(); _roof()
 
@@ -82,9 +81,6 @@ func _woods(_a: PackedFloat32Array, _m: int, _V: PackedVector3Array) -> void: pa
 func _water() -> void:
 	var pm := PlaneMesh.new(); pm.size = Vector2(22, 22); pm.subdivide_width = 20; pm.subdivide_depth = 20; pool_mat = ShaderMaterial.new(); pool_mat.shader = load("res://shaders/water.gdshader"); pool_mat.set_shader_parameter("noise_tex", noise); pool_mat.set_shader_parameter("deep_tint", Vector3(0.01, 0.17, 0.13)); pool_mat.set_shader_parameter("own_light", Vector3(0.01, 0.17, 0.12)); pm.material = pool_mat
 	var mi := MeshInstance3D.new(); mi.mesh = pm; mi.position = Vector3(pool[0], 0, pool[1]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); _lamp(Vector3(pool[0], 1.6, pool[1]), Color(0.3, 1.0, 0.75), 12.0, 1.5)
-
-func _lamp(p: Vector3, c: Color, r: float, e: float) -> OmniLight3D:
-	var l := OmniLight3D.new(); l.light_color = c; l.omni_range = r; l.light_energy = e; l.omni_attenuation = 1.3; l.light_specular = 0.3; l.position = p; add_child(l); lamps.append([l, e, p.x + p.z]); return l
 
 func _plants() -> void:
 	var g := {}
@@ -131,7 +127,7 @@ func _grass() -> void:
 			_field(tuft, xs, cu, 60.0)
 
 func _puzzles() -> void:
-	_gate(); _caged(); _treasure(); heartstone.visible = false; _stakes(); _sun_gate()
+	_gate("glade", "", ""); add_gate(ground(GATE2[0], GATE2[1]), GATE2[2], Vector3(-1, 0, 0), "ruins", "won2", "A second waygate, still asleep. The Heartstone of the Glowdeep would wake it."); _caged(); _treasure(); heartstone.visible = false; _stakes(); _sun_gate()
 	for q in [[2.2, -50.0], [15.0, -53.0]]: _vent(q[0], q[1])
 	for i in 4: var a := i * TAU / 4 + 0.6; _pillar(i, ground(ARENA[0] + cos(a) * 8.2, ARENA[1] + sin(a) * 8.2))
 

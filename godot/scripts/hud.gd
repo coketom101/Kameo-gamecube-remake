@@ -34,7 +34,8 @@ var book := Control.new(); var book_l := {}; var book_id := "fenna"; var book_bt
 var cred := Control.new()
 const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.12, -1.2, 3.1], "emberclaw": [1.12, -0.55, 1.75], "tidefin": [0.80, -0.55, 1.65], "bramble": [0.80, -0.1, 3.0], "cinderling": [0.90, -0.1, 3.3], "rimeling": [0.88, -0.1, 3.3], "boulderling": [0.78, -0.1, 3.0],
 	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9],
-	"burrowfang": [0.66, -0.75, 2.0], "frostmaw": [0.82, -0.85, 2.1], "karstback": [1.0, -1.35, 2.7], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1]}
+	"burrowfang": [0.66, -0.75, 2.0], "frostmaw": [0.82, -0.85, 2.1], "karstback": [1.0, -1.35, 2.7], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1],
+	"thornroot": [1.52, -0.62, 2.1], "stormtail": [0.88, -0.66, 1.75], "duskwarden": [1.92, -0.2, 2.6], "stillstone": [1.45, -0.1, 2.9], "voltick": [0.55, -0.45, 2.4]}
 
 func setup(g: Game) -> void:
 	game = g; layer = 5; body = load("res://assets/fonts/fredoka-latin-600-normal.woff2"); fancy = load("res://assets/fonts/berkshire-swash-latin-400-normal.woff2")
@@ -211,14 +212,16 @@ func end_versus() -> void:
 func _title() -> void:
 	var a := Label.new(); _lab(a, 118, fancy, Color(1, 0.93, 0.70)); a.text = "Shapebloom"; a.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); a.offset_left = -600; a.offset_right = 600; a.offset_top = 96; a.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(a); a.add_theme_color_override("font_outline_color", Color(0.10, 0.22, 0.12, 0.95))
 	var b := Label.new(); _lab(b, 32, body); b.text = "Fenna and the Great Tree"; b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); b.offset_left = -600; b.offset_right = 600; b.offset_top = 244; b.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; title.add_child(b)
-	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -170; v.offset_right = 170; v.offset_top = -330; v.offset_bottom = -30; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
+	var v := VBoxContainer.new(); v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); v.offset_left = -347; v.offset_right = 347; v.offset_top = -330; v.offset_bottom = -30; v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 12); title.add_child(v)
 	var sv := game.has_save()
-	if sv: v.add_child(_btn("Continue", func() -> void: _begin(false)))
-	v.add_child(_btn("New game" if sv else "Play", func() -> void: _begin(true)))
-	v.add_child(_btn("Sunfall Canyon", func() -> void: if game.state == "title": title.visible = false; play.visible = true; game.start_canyon()))
-	v.add_child(_btn("Credits", func() -> void: show_credits(true)))
+	if sv: v.add_child(_mid("Continue", func() -> void: _begin(false)))
+	v.add_child(_mid("New game" if sv else "Play", func() -> void: _begin(true)))
+	var h := HBoxContainer.new(); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_theme_constant_override("separation", 14); v.add_child(h)
+	for q: Array in [["Sunfall Canyon", "canyon"], ["Moonfall Ruins", "ruins"]]: h.add_child(_btn(q[0], func() -> void: if game.state == "title": title.visible = false; play.visible = true; game.start_at(q[1])))
+	v.add_child(_mid("Credits", func() -> void: show_credits(true)))
 	(v.get_child(0) as Button).grab_focus.call_deferred()
 
+func _mid(t: String, f: Callable) -> Button: var b := _btn(t, f); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; return b
 func _begin(fresh: bool) -> void:
 	if game.state != "title": return
 	title.visible = false; play.visible = true; game.start(fresh)
