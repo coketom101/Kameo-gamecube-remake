@@ -53,7 +53,7 @@ func setup(g: Game) -> void:
 	_lab(card, 58, fancy); card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); card.offset_left = -500; card.offset_right = 500; card.offset_top = 130; card.offset_bottom = 220; card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; card.modulate.a = 0; play.add_child(card)
 	ban.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP); ban.offset_left = -500; ban.offset_right = 500; ban.offset_top = 150; ban.modulate.a = 0; play.add_child(ban)
 	_lab(ban_a, 48, fancy); _lab(ban_b, 24, body); for l in [ban_a, ban_b]: l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ban.add_child(l)
-	ban_b.autowrap_mode = TextServer.AUTOWRAP_WORD; ban_b.custom_minimum_size.x = 760; ban_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ban_b.autowrap_mode = TextServer.AUTOWRAP_WORD; ban_b.custom_minimum_size.x = 620; ban_b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if game.touch_ui: _safe_area(); touch = TouchPad.new(); play.add_child(touch); touch.setup(game, self)
 	_card_ui(); _evo_ui(); _title(); menu.visible = false; play.visible = false; _pause_ui(); _book_ui(); _credits_ui(); _chat_ui(); _tasks_ui()
 
@@ -147,7 +147,7 @@ func _bond() -> void:
 ## Two partners slide in from the sides with the name of what they do together.
 var duo_t := 0.0
 var duo_l := {}
-func duo(a: String, b: String, nm: String, secs := 1.5) -> void: duo_l = {"a": a, "b": b, "n": nm, "s": secs}; duo_t = secs
+func duo(a: String, b: String, nm: String, secs := 1.5) -> void: duo_l = {"a": a, "b": b, "n": nm, "s": secs}; duo_t = secs; msg_t = minf(msg_t, 0.2)  # a hint must not cover the names
 func _duo() -> void:
 	if duo_t <= 0: return
 	var k: float = duo_l.s - duo_t; var i := clampf(k / 0.22, 0, 1); i = 1 - pow(1 - i, 3); var o := clampf(duo_t / 0.25, 0, 1); var S := disc.size; var y := S.y * 0.80; var ca := Elements.color(duo_l.a); var cb := Elements.color(duo_l.b); disc.draw_set_transform(Vector2.ZERO)
@@ -198,7 +198,7 @@ func _marks() -> void:
 		var f: Dictionary = Elements.FOES[e.kind]; var r := clampf(150.0 / d, 9, 17)
 		if e.shelled(): var nd: Array = e.need(); for i in nd.size(): _glyph(p + Vector2((i - (nd.size() - 1) * 0.5) * r * 2.9, 0), r, nd[i])
 		if boss_ or e == game.lock: var w := r * 5; var q := p + Vector2(-w / 2, r * 2); disc.draw_rect(Rect2(q - Vector2(2, 2), Vector2(w + 4, 9)), Color(0.04, 0.08, 0.1, 0.85)); disc.draw_rect(Rect2(q, Vector2(w * clampf(float(e.hp) / f.hp, 0, 1), 5)), Color(1, 0.45, 0.4) if not e.shelled() else Color(0.7, 0.75, 0.8))
-		if e.catchable() and not game.touch_ui: _text(p + Vector2(-60, 4), "E  Catch", 22, Color(1, 0.93, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 120)
+		if e.catchable() and not game.touch_ui and game.can_catch() == e: _text(p + Vector2(-60, 4), "E  Catch", 22, Color(1, 0.93, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 120)
 	var v := game.who_near() if game.state == "play" else null
 	if v and not game.touch_ui and not cam.is_position_behind(v.global_position): _text(at.call(v.global_position + Vector3.UP * Villager.WHO[v.id].tall * 0.45) + Vector2(-60, 0), "E  Talk", 22, Color(1, 0.93, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 120)
 	if game.lock and is_instance_valid(game.lock) and not cam.is_position_behind(game.lock.centre()):

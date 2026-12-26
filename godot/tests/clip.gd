@@ -61,7 +61,7 @@ func _initialize() -> void:
 				await put(-3, 46, 0.0, "blazecrest"); as_.call("blazecrest"); crowd.call(35.0, 20); await rec(0.35, way(0.0, {"jump": true, "hold": true})); for i in 2: await rec(0.35, way(0.0, {"jump": true, "hold": true}))
 				await rec(1.6, way(0.0, {"hold": true, "special_hold": true})); p.energy = 1; await rec(2.8, {"ultra": true, "hold": true})
 			"storm": await put(-3, 42, 0.0, "stormfin"); as_.call("stormfin"); crowd.call(34.0, 34); await rec(0.4); for i in 3: await rec(0.4, {"attack": true})
-			"grove": await put(-3, 44, 0.0, "grovehorn"); as_.call("grovehorn"); crowd.call(33.0, 24); await rec(0.4); await rec(1.5, {"special": true}); p.energy = 1; p.pow_t = 0; await rec(2.6, {"ultra": true})
+			"grove": await put(-3, 42, 0.0, "grovehorn"); as_.call("grovehorn"); crowd.call(36.0, 40); await rec(0.4); await rec(2.4, {"ultra": true}); for i in 2: await rec(0.6, {"attack": true})
 			"team": await put(-3, 42, 0.0); g.throw("stonehorn", 0); g.throw("emberclaw", 1); crowd.call(33.0, 24); await rec(1.0); g.bonds.fill = 1.0; await rec(0.2); g.bonds.team(); await rec(3.0)
 			"tempest": await put(-3, 42, 0.0); g.throw("tidefin", 0); g.throw("stormtail", 1); crowd.call(33.0, 24); await rec(1.0); g.bonds.fill = 1.0; await rec(0.2); g.bonds.team(); await rec(3.4)
 		if a[1] == "storm": p.energy = 1; p.pow_t = 0; await rec(3.4, {"ultra": true})

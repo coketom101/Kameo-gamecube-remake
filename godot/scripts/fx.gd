@@ -42,7 +42,9 @@ static func burst(parent: Node, pos: Vector3, o: Dictionary) -> void:
 	parent.add_child(p); p.global_position = pos; p.emitting = true
 	parent.get_tree().create_timer(p.lifetime + 0.4).timeout.connect(p.queue_free)
 	if o.has("light"):
-		var l := OmniLight3D.new(); l.light_color = o.get("c", Color.WHITE); l.omni_range = 6; l.light_energy = o.light
+		# particle colours go far above 1; as light that would bleach the ground white, so keep the hue and cap the strength
+		var c: Color = o.get("c", Color.WHITE); var top := maxf(maxf(c.r, c.g), maxf(c.b, 0.01))
+		var l := OmniLight3D.new(); l.light_color = Color(pow(c.r / top, 1.5), pow(c.g / top, 1.5), pow(c.b / top, 1.5)); l.omni_range = 6; l.light_energy = minf(float(o.light) * 0.6 * minf(top, 1.6), 4.5)
 		parent.add_child(l); l.global_position = pos + Vector3.UP * 0.5
 		var t := l.create_tween(); t.tween_property(l, "light_energy", 0.0, 0.45); t.tween_callback(l.queue_free)
 
