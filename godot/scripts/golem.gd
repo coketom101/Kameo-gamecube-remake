@@ -34,7 +34,7 @@ func centre() -> Vector3: return global_position + Vector3.UP * (aim if state !=
 func eye() -> Vector3: return global_position + Vector3.UP * 4.2
 
 ## Where the camera stands and looks for the face-off.
-func view() -> Array: var f := Vector3(-sin(yaw), 0, -cos(yaw)); return [global_position + f * 6.6 + Vector3(f.z, 0, -f.x) * 2.0 + Vector3.UP * 1.9, global_position + Vector3.UP * 3.0, 60.0]
+func view() -> Array: var f := Vector3(-sin(yaw), 0, -cos(yaw)); return [global_position + f * 7.6 + Vector3(f.z, 0, -f.x) * 2.0 + Vector3.UP * 2.0, global_position + Vector3.UP * 3.9, 60.0]
 
 func wake() -> void:
 	state = "versus"; var d := game.player.global_position - global_position; yaw = atan2(-d.x, -d.z); if self not in game.enemies: game.enemies.append(self)

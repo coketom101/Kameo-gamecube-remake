@@ -91,7 +91,7 @@ func flying() -> void:
 	ok(top > 4, "Soar throws it %.1f m up" % top)
 
 func bombing() -> void:
-	await clear(); await put(-2, 38, "magmaback"); var e := still("cinderling", -2, 34); g.caught["cinderling"] = 1; await tick(3); e.state = "rest"; (e as Thornling).t = 9; await press({"special": true}); ok(g.bomb != null, "Magmaback lays a bomb"); await tick(110)
+	await clear(); await put(-2, 38, "magmaback"); var e := still("cinderling", -2, 34); g.caught["cinderling"] = 1; await tick(3); e.state = "rest"; (e as Thornling).t = 9; face(e.global_position); await press({"special": true}); ok(g.bomb != null, "Magmaback lays a bomb"); await tick(110)
 	ok(g.bomb == null and (not is_instance_valid(e) or e.hp < 6), "the blast hurts a foe right through its shell"); g.caught.clear()
 	if g.world.cracked: await put(-33.5, -39.5, "magmaback"); face(Vector3(-33.5, 0, -46)); await tick(2); await press({"special": true}); await tick(120); ok(g.world.cracked == null, "and breaks the cracked wall")
 
