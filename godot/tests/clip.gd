@@ -5,13 +5,15 @@ var g: Game
 var p: Player
 var dir := ""
 var k := 0
+var zoom := 0.0  # a narrower lens for close looks
 var fps := float(OS.get_environment("FPS")) if OS.has_environment("FPS") else 24.0
 func rec(secs: float, b := {}, turn := 0.0) -> void:
 	for i in int(secs * fps):
 		var o := b.duplicate(); if not o.has("move"): o.move = Vector3.ZERO
 		p.bot = o; for key in ["attack", "special", "jump", "power", "ultra"]: b.erase(key)
 		if turn != 0.0: g.cam_yaw += turn / fps
-		g.mouse_idle = 0; p.invuln = 99; await process_frame; await RenderingServer.frame_post_draw
+		g.mouse_idle = 0; p.invuln = 99; await process_frame; if zoom > 0: g.cam.fov = zoom
+		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%04d.jpg" % [dir, k], 0.93); k += 1
 func way(yaw: float, extra := {}) -> Dictionary:
 	var b := {"move": Vector3(-sin(yaw), 0, -cos(yaw))}; b.merge(extra); return b
@@ -92,7 +94,7 @@ func _initialize() -> void:
 		g.enemies.assign(g.enemies.filter(func(e: Foe) -> bool: return e is not Thornling))
 		var crowd := func(z: float, hp: int) -> void: for x: float in [-6.0, -3.0, 0.0]: var e: Foe = foe.call("thornling", x, z, hp); e.t = 2.0
 		var be := func(id: String, z: float, pitch := -0.14) -> void: await put(-3, z, 0.0, id, pitch); g.bonds.fused = {"id": id, "by": "player", "from": "fenna", "warned": true}; g.bonds.fill = 0.9; g.hud.ban.modulate.a = 0; g.hud.msg_t = 0; p.energy = 1; p.pow_t = 0; p.ult_t = 0; p.ward_t = 0
-		var show := func(id: String, secs: float) -> void: await be.call(id, 41.0, -0.08); g.cam_yaw = PI - 0.75; await rec(secs, {}, 0.5)
+		var show := func(id: String, secs: float) -> void: await be.call(id, 41.0, -0.08); g.cam_yaw = PI - 0.75; zoom = 27.0; await rec(secs, {}, 0.5); zoom = 0.0; g.cam.fov = 60.0
 		match a[1]:
 			"x_book":
 				await put(-3, 42, 0.0); g.bonds.fill = 1.0; g.pause(true); g.hud.show_book(true); g.hud._mix_mode(true); g.hud.mix_l = []; await rec(0.5)
@@ -103,8 +105,9 @@ func _initialize() -> void:
 				await be.call(Mix.of(["galecrest", "tidefin"]), 47.0); crowd.call(33.0, 20); for i in 3: await rec(0.35, way(0.0, {"jump": true, "hold": true}))
 				await rec(1.2, way(0.0, {"hold": true})); await rec(2.6, {"ultra": true, "hold": true})
 			"x_powers":
-				var id := Mix.of(["stonehorn", "frostmaw", "emberclaw"]); await be.call(id, 42.0)
-				for i in Forms.moves(id).size(): crowd.call(35.0, 30); p.energy = 1; p.pow_t = 0; await rec(0.3); Powers.cast(g, Forms.moves(id)[i], p, p.forward(), 2); await rec(1.5)
+				for q: Array in [["emberclaw", "thornroot", "Fire Pillars"], ["tidefin", "lumisprite", "Water Jet"], ["frostmaw", "stormtail", "Ice Ring"], ["karstback", "emberclaw", "Geode Beam"], ["galecrest", "burrowfang", ""]]:
+					var id := Mix.of([q[0], q[1]]); await be.call(id, 42.0); g.cam_yaw = 0.55; crowd.call(35.5, 30); var ms := Forms.moves(id); var m: Dictionary = ms[-1]; for x: Dictionary in ms: if x.n == q[2]: m = x
+					await rec(0.25); g.label(p.global_position + Vector3.UP * 2.6, m.n, Elements.color(id)); Powers.cast(g, m, p, p.forward(), 2); await rec(1.6)
 			"x_king": await be.call(Mix.of(["bramblemaw", "stormtail", "prismgolem"]), 43.0); crowd.call(34.0, 40); await rec(0.5); await rec(0.6, {"attack": true}); await rec(3.2, {"ultra": true})
 			"x_new1": for id: String in ["forgefang", "briardrake"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.4, {"ultra": true})
 			"x_new2": for id: String in ["auroramane", "bastionback", "stormwarden"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.0, {"ultra": true})
