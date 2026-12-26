@@ -183,10 +183,22 @@ func fuse(these: Array = []) -> bool:
 	_begin(id, l, from, by, pl.form, 1.0, c0); return true
 
 ## The lights go up from where each one stood and wind together over c.
+## How much further back the camera stands for a big fusion.
+static func room(id: String) -> float: return clampf(Forms.s(id).cam / 5.6, 1.0, 1.7)
+## How far the camera swings round a fusion: the first swing with no tree or wall in the way, or the one with the fewest.
+func _open(id: String, c: Vector3) -> float:
+	var best := 0.9; var least := INF; var r := 5.2 * room(id); var sp := game.get_world_3d().direct_space_state; var from := c + Vector3.UP * 1.2
+	for turn_: float in [0.9, -0.9, 0.4, -0.4, 1.6, -1.6, 2.3, -2.3, 3.1]:
+		var bad := 0.0
+		for k: float in [0.0, 0.35, 0.7, 1.0]:
+			var a: float = game.cam_yaw + turn_ * k; var to := c + Vector3(sin(a), 0.30, cos(a)) * r; var side := Vector3(cos(a), 0, -sin(a)) * 0.9
+			for o: Vector3 in [Vector3.ZERO, side, -side]: if sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + o, GladeWorld.SOLID)): bad += 0.4 + k
+		if bad < least - 0.01: least = bad; best = turn_
+	return best
 func _begin(id: String, who: Array, from: Array, by: String, was: String, then: float, c := Vector3.INF) -> void:
 	var g := game; var pl := g.player; if c == Vector3.INF: c = from[0]
 	c.y = maxf(c.y, g.world.height(c.x, c.z)) if absf(c.y - g.world.height(c.x, c.z)) < 2.0 else pl.global_position.y
-	show = {"id": id, "c": c, "t": 0.0, "by": by, "from": was, "done": false, "yaw": g.cam_yaw, "was": pl.yaw, "then": then}; var up := Vector3.UP * 0.9; var side := Vector3(-pl.forward().z, 0, pl.forward().x)
+	show = {"id": id, "c": c, "t": 0.0, "by": by, "from": was, "done": false, "yaw": g.cam_yaw, "was": pl.yaw, "then": then, "turn": _open(id, c)}; var up := Vector3.UP * 0.9; var side := Vector3(-pl.forward().z, 0, pl.forward().x)
 	var at := from.map(func(p: Vector3) -> Vector3: return p + up); for i in range(1, at.size()): if at[i].distance_to(at[0]) < 0.8: at[i] = at[0] + side.rotated(Vector3.UP, i) * 1.6
 	for q: String in who: var k := g.companion(q); if k: g.recall(k, false)
 	var cs := who.map(func(q: String) -> Color: return Elements.color(q)); for i in at.size(): Fx.sparkle(g.world, at[i], cs[i], 50); Fx.ring(g.world, at[i], cs[i], 2.2)

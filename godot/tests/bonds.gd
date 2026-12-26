@@ -81,6 +81,14 @@ func gifts() -> void:
 	await on.call("briardrake"); await press({"special": true}); await tick(25); ok(g.bolts.size() == 3, "Briardrake breathes three elements at once (%d)" % g.bolts.size())
 
 ## Any two or three creatures: names, bodies, gifts, a third that joins later, and parting again.
+func view() -> void:
+	await alone(); var seen := 0; var all := 0; g.flags.fusing = true  # the camera's swing round a fusion, from many places on the path
+	for z: float in [46.0, 42.0, 38.0, 34.0]:
+		for yaw: float in [0.0, 1.5, 3.0]:
+			await put(-3, z); g.cam_yaw = yaw; await tick(2); var c := p.global_position; var id := "karstback+emberclaw+galecrest"; var a: float = yaw + g.bonds._open(id, c)
+			all += 1; if g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3.UP * 1.2, c + Vector3(sin(a), 0.30, cos(a)) * 5.2 * Bonds.room(id), GladeWorld.SOLID)).is_empty(): seen += 1
+	ok(seen == all, "the camera finds a clear side to show a fusion from (%d of %d)" % [seen, all]); ok(Bonds.room("bastionback") > 1.3 and Bonds.room("stonehorn+tidefin") >= 1.0, "and stands further back for a giant")
+
 func mixes() -> void:
 	var all := Mix.PART.keys(); var n := Mix.count(); ok(n > 1000, "%d different fusions can be made" % n); ok(Mix.of(["burrowfang", "magmaback"]) == "forgefang" and Mix.of(["galecrest", "frostmaw", "emberclaw"]) == "blazecrest+frostmaw", "the eight great pairs keep the body they share"); ok(Mix.of(["stonehorn", "tidefin"]) != Mix.of(["tidefin", "stonehorn"]) and Mix.of(["stonehorn", "tidefin", "galecrest"]) == Mix.of(["stonehorn", "galecrest", "tidefin"]), "it matters who leads"); ok(Mix.of(["stonehorn"]) == "" and Mix.of(["stonehorn", "stonehorn"]) == "" and Mix.of(["stonehorn", "tidefin", "frostmaw", "karstback"]) == "", "one, two of a kind or four do not fuse")
 	var titles := {}; var twice := []; var ids := {}; for a: String in all: for b: String in all: if a != b: ids[Mix.of([a, b])] = true; for c: String in all: if c != a and c != b: ids[Mix.of([a, b, c])] = true
@@ -151,6 +159,6 @@ func olm() -> void:
 
 func _initialize() -> void:
 	g = load("res://main.tscn").instantiate(); g.save_path = ""; root.add_child(g); await tick(5); p = g.player; p.bot = {"move": Vector3.ZERO}; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); await tick(10); await all_in(); var want := OS.get_cmdline_user_args()
-	for n in ["bond", "team", "fusing", "powers", "flying", "charging", "gifts", "mixes", "moves", "swimming", "touch", "book", "olm"]:
+	for n in ["bond", "team", "fusing", "powers", "flying", "charging", "gifts", "view", "mixes", "moves", "swimming", "touch", "book", "olm"]:
 		if want.is_empty() or n in want: print("-- " + n); await call(n); g.state = "play"
 	print("BONDS %s (%d failed)" % ["PASSED" if fails == 0 else "FAILED", fails]); quit(fails)
