@@ -86,7 +86,7 @@ func view() -> void:
 	for z: float in [46.0, 42.0, 38.0, 34.0]:
 		for yaw: float in [0.0, 1.5, 3.0]:
 			await put(-3, z); g.cam_yaw = yaw; await tick(2); var c := p.global_position; var id := "karstback+emberclaw+galecrest"; var a: float = yaw + g.bonds._open(id, c)
-			all += 1; if g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3.UP * 1.2, c + Vector3(sin(a), 0.30, cos(a)) * 5.2 * Bonds.room(id), GladeWorld.SOLID)).is_empty(): seen += 1
+			all += 1; if g.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c + Vector3.UP * 1.2, c + Vector3(sin(a), 0.30, cos(a)) * 5.2 * Bonds.room(id) * (0.6 + 0.4 * Elements.SIZE[g.bonds.stage(id)]), GladeWorld.SOLID)).is_empty(): seen += 1
 	ok(seen == all, "the camera finds a clear side to show a fusion from (%d of %d)" % [seen, all]); ok(Bonds.room("bastionback") > 1.3 and Bonds.room("stonehorn+tidefin") >= 1.0, "and stands further back for a giant")
 
 func mixes() -> void:

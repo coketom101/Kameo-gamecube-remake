@@ -187,10 +187,10 @@ func fuse(these: Array = []) -> bool:
 static func room(id: String) -> float: return clampf(Forms.s(id).cam / 5.6, 1.0, 1.7)
 ## How far the camera swings round a fusion: the first swing with no tree or wall in the way, or the one with the fewest.
 func _open(id: String, c: Vector3) -> float:
-	var best := 0.9; var least := INF; var r := 5.2 * room(id); var sp := game.get_world_3d().direct_space_state; var from := c + Vector3.UP * 1.2
-	for turn_: float in [0.9, -0.9, 0.4, -0.4, 1.6, -1.6, 2.3, -2.3, 3.1]:
+	var best := 0.9; var least := INF; var r: float = 5.2 * room(id) * (0.6 + 0.4 * Elements.SIZE[stage(id)]); var sp := game.get_world_3d().direct_space_state; var from := c + Vector3.UP * 1.2
+	for turn_: float in [0.9, -0.9, 0.6, -0.6, 0.3, -0.3, 1.6, -1.6, 2.3, -2.3, 3.1]:
 		var bad := 0.0
-		for k: float in [0.0, 0.35, 0.7, 1.0]:
+		for k: float in [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]:
 			var a: float = game.cam_yaw + turn_ * k; var to := c + Vector3(sin(a), 0.30, cos(a)) * r; var side := Vector3(cos(a), 0, -sin(a)) * 0.9
 			for o: Vector3 in [Vector3.ZERO, side, -side]: if sp.intersect_ray(PhysicsRayQueryParameters3D.create(from, to + o, GladeWorld.SOLID)): bad += 0.4 + k
 		if bad < least - 0.01: least = bad; best = turn_

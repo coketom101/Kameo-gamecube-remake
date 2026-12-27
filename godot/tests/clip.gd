@@ -111,7 +111,7 @@ func _initialize() -> void:
 			"x_king": await be.call(Mix.of(["bramblemaw", "stormtail", "prismgolem"]), 43.0); crowd.call(34.0, 40); await rec(0.5); await rec(0.6, {"attack": true}); await rec(3.2, {"ultra": true})
 			"x_new1": for id: String in ["forgefang", "briardrake"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.4, {"ultra": true})
 			"x_new2": for id: String in ["auroramane", "bastionback", "stormwarden"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.0, {"ultra": true})
-			"x_many": for l: Array in [["clingtail", "magmaback"], ["emberclaw", "lumisprite"], ["burrowfang", "stormtail"], ["duskwarden", "thornroot"], ["tidefin", "prismgolem"], ["stonehorn", "galecrest"], ["frostmaw", "emberclaw", "thornroot"], ["lumisprite", "duskwarden", "frostmaw"], ["magmaback", "galecrest", "tidefin"], ["karstback", "clingtail", "stormtail"]]: await show.call(Mix.of(l), 0.8)
+			"x_many": for l: Array in [["clingtail", "magmaback"], ["emberclaw", "lumisprite"], ["burrowfang", "stormtail"], ["duskwarden", "thornroot"], ["tidefin", "prismgolem"], ["stonehorn", "galecrest"], ["frostmaw", "emberclaw", "thornroot"], ["lumisprite", "duskwarden", "frostmaw"], ["magmaback", "galecrest", "tidefin"], ["karstback", "clingtail", "stormtail"]].slice(int(OS.get_environment("SKIP"))): await show.call(Mix.of(l), 0.8)
 		quit(); return
 	if a[1] in ["night", "grow", "spark", "still", "volt", "dusk", "shade"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("ruins"); g.world.quality(1); g.flags.merge({"still_hint": true, "volt_hint": true, "dusk_hint": true}); g.hud.msg_t = 0
