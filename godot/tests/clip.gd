@@ -35,12 +35,14 @@ func _initialize() -> void:
 	if a[1] in ["canyon", "dust", "dig", "plates", "frost", "floe", "karst", "roll"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("canyon"); g.world.quality(1); g.flags.merge({"hint_stakestrue": true, "hint_sungatefalse": true, "hint_sungatetrue": true, "hint_vent0true": true, "hint_karst_seenfalse": true})
 		for id: String in ["burrowfang", "frostmaw", "magmaback", "clingtail"]: g.rescue(id, true)
-	if a[1] in ["stroll", "olm", "forge", "mill", "parade"]:
+	if a[1] in ["stroll", "olm", "forge", "mill", "parade", "wear"]:
 		g.move_to("village"); g.world.quality(1); g.flags["won"] = true; g.flags["won2"] = true; g.flags["won3"] = true; g.flags.merge({"glow_hint": true, "hint_q_forge_readytrue": true, "hint_mill_ontrue": true}); var vw := g.world as VillageWorld
 		for id: String in ["thornroot", "stormtail", "magmaback", "galecrest"]: g.rescue(id, true)
 		g.hud.msg_t = 0; g.hud.ban.modulate.a = 0
 		match a[1]:
 			"stroll": await put(0.6, 47, 0.0, "fenna", -0.02); await rec(6.5, way(0.0, {"hold": true}))
+			"wear":  # her three outfits, close up
+				await put(0.6, 30, 0.0, "fenna", -0.02); p.yaw = PI; zoom = 26.0; await rec(1.4, {}, 0.12); g.next_outfit(); g.hud.msg_t = 0; await rec(1.4, {}, 0.12); g.next_outfit(); g.hud.msg_t = 0; await rec(1.4, {}, 0.12); zoom = 0.0
 			"olm":
 				g.flags["q_tree"] = true; g.flags["tree"] = 2; vw.bloom(2, true); var o := g.villager("olm").position; await put(o.x - 1.2, o.z + 2.4, 0.4); await rec(0.4); g.act_on(); await rec(2.6); g.talk_next(); await rec(1.8)
 				for i in 9: if g.state == "talk": g.talk_next()
@@ -196,6 +198,11 @@ func _initialize() -> void:
 		"roll":
 			grown.call("karstback"); g.grow.karstback = 8; await put(1, 44, 0.05, "karstback"); g.page = 3; for q in [["thornling", 0, 38], ["thornling", 1.6, 36]]: foe.call(q[0], q[1], q[2], 40)
 			await rec(0.4); await rec(1.3, way(0.05, {"special": true})); await rec(0.4); g.grow.karstback = 38; p.remodel(); p.energy = 1; p.ult_t = 0; await rec(2.4, {"ultra": true})
+		"zoo":  # the creatures one by one, close up
+			g.enemies.clear(); for id: String in ["stonehorn", "emberclaw", "galecrest", "frostmaw", "gloomflit", "thornroot", "duskwarden", "grovehorn"]:
+				if id not in g.unlocked: g.unlocked.append(id)
+				await put(-2, 38, 0.0, id, -0.06); p.yaw = PI - 0.6; zoom = 48.0 if id in ["stonehorn", "duskwarden", "grovehorn"] else 32.0; await rec(1.2, {}, 0.25)
+			zoom = 0.0
 		"guard":
 			g.enemies.clear(); await put(-2, 40, 0.0); var tg: Foe = foe.call("thornguard", -2.6, 33.5); await rec(1.3)
 			for i in 6: if is_instance_valid(tg): p.yaw = atan2(-(tg.global_position.x - p.global_position.x), -(tg.global_position.z - p.global_position.z)); await rec(0.45, {"attack": true})
