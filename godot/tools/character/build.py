@@ -20,7 +20,7 @@ import shapes  # noqa: E402
 import surface  # noqa: E402
 from forge import smooth, unit, weld  # noqa: E402
 
-SIZE = {"skin": 2048, "cloth": 2048, "hair": 1024, "eye": 512}
+SIZE = {"skin": 2048, "cloth": 2048, "hair": 1024, "eye": 512}  # a figure may ask for others with its own SIZE
 SHARE = {"eyelet", "lace", "vein", "leaflet", "rib", "cap"}  # many of the same: they all use the first one's picture
 
 
@@ -141,7 +141,7 @@ def paint(fig, own, size):
         i = p.f[tri]
         at = lambda x: (x[i] * bc[..., None]).sum(1)
         t = Texels()
-        t.name, t.p, t.n, t.q, t.c = p.name, at(p.v), unit(at(p.normals())), at(p.q), at(p.c[:, :3])
+        t.mat, t.name, t.p, t.n, t.q, t.c = getattr(p, "mat", {}), p.name, at(p.v), unit(at(p.normals())), at(p.q), at(p.c[:, :3])
         t.w = {"arm": (at(p.W[:, arm])).sum(1)}
         t.deep = at(p.deep[:, None].astype(float))[:, 0] > 0.5 if hasattr(p, "deep") else np.zeros(len(px), bool)
         col, h, r, m, rim = getattr(L, p.look)(t)
@@ -241,8 +241,9 @@ def png(path, x):
 
 def main(name):
     human.pack(shapes.USED) if os.path.isdir(human.RAW) else None
-    mod = importlib.import_module(name)
-    fig = mod.make()
+    mod = importlib.import_module(name if os.path.exists(os.path.join(HERE, name + ".py")) else "people")
+    fig = mod.make(name) if hasattr(mod, "WHO") else mod.make()
+    SIZE.update(getattr(fig, "SIZE", {}))
     sets = {}
     for p in fig.parts:
         sets.setdefault(p.tex, []).append(p)
@@ -266,21 +267,23 @@ def main(name):
         a = np.where(on, a, 1)
         a = gaussian_filter(a, 1.0)
         k = ((0.50 if s == "skin" else 0.30) + (0.50 if s == "skin" else 0.70) * np.clip(a, 0, 1) ** 0.9)[..., None]
-        tint = np.array([1.06, 0.80, 0.72]) if s == "skin" else np.array([1.0, 1.0, 1.0])
+        tint = np.array([1.06, 0.80, 0.72]) if s == "skin" and not hasattr(fig, "HAIR") else np.array([1.0, 1.0, 1.0])
         A = A * (k + (1 - k) * k * (tint - 1) * -0.0) * (1 - (1 - k) * (1 - tint))
         A, M, H, D = grow(on, A, M, H, D)
         png(base + s + "_a.png", A)
         png(base + s + "_n.png", relief(H, D))
         png(base + s + "_m.png", M)
-    A, H, r, m, rim = surface.hair(SIZE["hair"])
+    A, H, r, m, rim = surface.hair(SIZE["hair"], getattr(fig, "HAIR", surface.COPPER))
     png(base + "hair_a.png", A)
     n = relief(H, np.full(H.shape, SIZE["hair"] / 4 / 0.075))
     png(base + "hair_n.png", n)
     png(base + "hair_m.png", np.stack([np.broadcast_to(x, H.shape) for x in (rim, r, m)], -1))
-    A, H, r, m, rim = surface.eye(SIZE["eye"])
+    A, H, r, m, rim = surface.eye(SIZE["eye"], getattr(fig, "IRIS", surface.GREEN))
     png(base + "eye_a.png", A)
     png(base + "eye_n.png", np.broadcast_to([0.5, 0.5, 1.0], A.shape))
     png(base + "eye_m.png", np.stack([np.broadcast_to(x, H.shape) for x in (rim, r, m)], -1))
+    if hasattr(fig, "finish"):
+        fig.finish()
     meshes = []
     for s, parts in sets.items():
         n, X = 0, {k: [] for k in ("v", "n", "uv", "c", "W", "f")}
@@ -302,7 +305,7 @@ def main(name):
         if s == "hair":
             X["c"][:, :3] *= (0.25 + 0.75 * ao["hair"].clip(0, 1) ** 0.8)[:, None]
         if s == "glow":
-            X["c"][:, :3] = [1.0, 0.86, 0.45]
+            X["c"][:, :3] = getattr(fig, "GLOW", [1.0, 0.86, 0.45])
         meshes.append(({"glass": "glass", "glow": "lamp_glow"}.get(s, "set_" + s), X))
     glb.save(os.path.join(OUT, name + ".glb"), fig.B, fig.F.parent, fig.F.J, meshes, list(fig.shapes))
     print("%s: %d triangles, %d bones, shapes %s" % (name, sum(len(m["f"]) for _, m in meshes), len(fig.B), list(fig.shapes)))

@@ -604,8 +604,8 @@ def above(c, floor):
     return c
 
 
-def fingers(c, curl):
-    """Closes the hands by so many degrees at each joint."""
+def fingers(c, curl, grip=None):
+    """Closes the hands by so many degrees at each joint. grip: the same for a right hand that holds a tool."""
     sk = c.sk
     if "fing1_l" not in sk:
         return c
@@ -615,5 +615,5 @@ def fingers(c, curl):
         side = p["thumb1"] - p["hand"]
         side = unit(side - d * (side @ d)) * (1 if l == "l" else -1)  # across the palm, towards the thumb
         for b in ("fing1_", "fing2_"):
-            c.r[:, sk.at[b + l]] = axis(side, np.full(len(c.r), -curl))
+            c.r[:, sk.at[b + l]] = axis(side, np.full(len(c.r), -(curl if grip is None or l == "l" else max(curl, grip))))
     return c

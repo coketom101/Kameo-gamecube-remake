@@ -35,4 +35,12 @@ FENNA_FACES = {
     "fierce": {U + "eyebrows-left-down": 1.0, U + "eyebrows-right-down": 1.0, U + "eye-left-slit": 0.35, U + "eye-right-slit": 0.35, U + "mouth-compression": 0.5, "mouth/mouth-angles-up": -0.6},
     "wow": {U + "eyebrows-left-up": 1.0, U + "eyebrows-right-up": 1.0, U + "eye-left-opened-up": 0.6, U + "eye-right-opened-up": 0.6, U + "mouth-open": 0.3},
 }
-USED = sorted(set(FENNA) | {k for f in FENNA_FACES.values() for k in f})
+
+def folk(sex="male", fat=1.0, age="young", muscle="average"):
+    """An upright animal's body under its clothes; its head is our own."""
+    b = M + "universal-%s-%s-%smuscle-" % (sex, age, muscle)
+    return {M + "caucasian-%s-%s" % (sex, age): 1.0, b + "maxweight": fat, b + "averageweight": 1 - fat, "breast/breast-point-decr": 0.0}
+
+
+FOLK = {"olm": folk("male", 0.75, "old"), "tansy": folk("female", 0.8), "grumble": folk("male", 1.0, "young", "max"), "nib": folk("male", 0.35), "pearl": folk("female", 0.35)}
+USED = sorted({k for f in FOLK.values() for k in f} | set(FENNA) | {k for f in FENNA_FACES.values() for k in f})

@@ -6,8 +6,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sculpt"))
-from bake import fbm, noise  # noqa: E402
-from forge import smooth  # noqa: E402
+from bake import fbm, noise, strands  # noqa: E402
+from forge import smooth, unit  # noqa: E402
 
 
 def mix(a, b, k):
@@ -229,8 +229,143 @@ class Look:
         return np.tile([0.72, 0.88, 0.97], (len(t.p), 1)), 0.0, 0.35, 0.2, 1.0
 
 
-def hair(size):
-    """Four strips of copper locks side by side: along the picture's height from root to tip."""
+    # ---- surfaces that take their colours from the part (t.mat) ----
+    def fur(self, t):
+        """col(p): colour; flow(p): the way the hair lies; long: how coarse it is."""
+        m, p = t.mat, t.p
+        d = np.asarray(m["flow"](p), float)
+        d = unit(d - t.n * (d * t.n).sum(1, keepdims=True))
+        k = m.get("long", 1.0)
+        s1 = strands(f32(p), f32(d), 95 / k, 0.034 * k)
+        s2 = strands(f32(p + 3.1), f32(d), 260 / k, 0.020 * k, 9)
+        s = 0.55 * s1 + 0.45 * s2
+        col = np.asarray(m["col"](p + (d * (s1[:, None] - 0.5)) * 0.016 * k), float)  # ragged where colours meet
+        lum = col.max(1, keepdims=True)
+        col = col * (1 - 0.15 * smooth(0.80, 1.0, lum))  # white fur keeps some room for light
+        big = fbm(f32(p * 13), 2)
+        tone = 0.74 + 0.42 * s + 0.16 * (big - 0.5)
+        dark = np.asarray(m.get("root", [0.80, 0.72, 0.68]))
+        col = col * (dark + (1 - dark) * np.clip(tone, 0, 1.2)[:, None]) * (0.90 + 0.16 * s[:, None])
+        if "bare" in m:  # naked skin: nose, paws, inside of ears
+            b = np.clip(m["bare"](p), 0, 1)
+            pores = np.abs(noise(f32(p * 330)) - 0.5) * 2
+            col = mix(col, np.asarray(m["skin"]) * (0.94 + 0.10 * pores[:, None]), b)
+            s = s * (1 - b) + 0.22 * pores * b
+        else:
+            b = np.zeros(len(p))
+        if "line" in m:  # where the lips meet
+            col = mix(col, [0.17, 0.07, 0.07], np.exp(-(m["line"](p) / 0.0024) ** 2) * 0.92)
+        return col, 0.0018 * k * s, 0.74 - 0.14 * s - 0.14 * b, 0.0, 1.0
+
+    def lid(self, t):
+        """An eyelid: fur, with a dark rounded edge."""
+        col, h, r, me, rim = self.fur(t)
+        k = 1 - smooth(0.10, 0.24, t.q[:, 0])
+        return mix(col, t.mat["edge"], k), h * (1 - k), r - 0.35 * k, me, 0.4
+
+    def fabric(self, t):
+        """a, b: light and dark of the cloth; plus stripes, checks, a border (trim: colour, edge(p, q))."""
+        m, p = t.mat, t.p
+        size = m.get("weave", 0.0024)
+        w = np.sin((p[:, 0] + p[:, 2]) * 2 * np.pi / size) * np.sin(p[:, 1] * 2 * np.pi / size)
+        big = fbm(f32(p * [8, 5, 8]), 3)
+        col = mix(m["b"], m["a"], smooth(0.22, 0.78, big))
+        h = 0.00022 * w * (size / 0.0024) + 0.0016 * fbm(f32(p * 26), 2) * m.get("soft", 1.0)
+        if "print" in m:
+            c, k = m["print"](p, t.q)
+            col = mix(col, c, np.clip(k, 0, 1))
+        if "folds" in m:
+            f = m["folds"](p, t.q)
+            h = h + 0.0024 * f
+            col = col * (1 + 0.08 * np.clip(f, -1, 1))[:, None]
+        r = np.full(len(p), m.get("rough", 0.85))
+        rim = np.full(len(p), 0.8)
+        if "trim" in m:
+            c, edge = m["trim"]
+            k = np.clip(edge(p, t.q), 0, 1)
+            st = bump(k, 0.5, 0.25) * 0
+            col = mix(col, c, smooth(0.45, 0.55, k)) * (1 - 0.35 * bump(k, 0.5, 0.06))[:, None]
+            h = h + 0.0012 * smooth(0.4, 0.6, k) + 0.0 * st
+        return col * (1 + 0.05 * w[:, None]), h, r, 0.0, rim
+
+    def knit(self, t):
+        m = t.mat
+        a, b = t.q[:, 0] * m.get("rows", 60), t.q[:, 1] * m.get("cols", 24)
+        v = np.abs((b % 1) - 0.5) * 2
+        s = (a + 0.55 * v) % 1
+        k = np.sin(np.pi * s) ** 0.7 * np.sin(np.pi * np.clip(v, 0.04, 1)) ** 0.5
+        c = m["a"] if "band" not in m else np.where((m["band"](t.q) > 0.5)[:, None], m["b"], m["a"])
+        col = np.asarray(c) * (0.62 + 0.44 * k[:, None]) * (0.92 + 0.14 * fbm(f32(t.p * 40), 2))[:, None]
+        return col, 0.0026 * k, 0.92, 0.0, 0.9
+
+    def straw(self, t):
+        """Plaited straw in rounds: q = (from the middle out, round)."""
+        m = t.mat
+        a, b = t.q[:, 0] * m.get("rounds", 16), t.q[:, 1] * m.get("cols", 150)
+        i = np.floor(a)
+        z = ((b + 0.5 * (i % 2) + 0.35 * (a % 1)) % 1)
+        k = np.sin(np.pi * z) ** 0.6 * np.sin(np.pi * (a % 1)) ** 0.6
+        n = noise(f32(np.stack([np.floor(b + 0.5 * (i % 2)) * 3.7, i * 5.1, i * 0], 1)))
+        col = mix(m["b"], m["a"], np.clip(0.25 + 0.75 * n, 0, 1)) * (0.60 + 0.46 * k[:, None])
+        return col, 0.0022 * k, 0.70, 0.0, 0.7
+
+    def bark(self, t):
+        m, p = t.mat, t.p
+        g = strands(f32(p), f32(np.tile([0.0, 1.0, 0.0], (len(p), 1)) if "along" not in m else np.tile(m["along"], (len(p), 1))), 110, 0.07)
+        n = fbm(f32(p * 30), 3)
+        col = mix(m["b"], m["a"], np.clip(0.75 * g + 0.4 * (n - 0.3), 0, 1))
+        return col, 0.0022 * g + 0.0012 * n, 0.74 - 0.10 * g, 0.0, 0.6
+
+    def hide(self, t):
+        """Leather in the part's own colours, with a stitched edge where edge(p, q) is 0.5."""
+        m = t.mat
+        col, h, r, me, rim = self._leather(t, m["b"], m["a"])
+        if "edge" in m:
+            k = m["edge"](t.p, t.q)
+            st = bump(k, 0.5, 0.10) * (np.sin(t.p @ np.array([1.0, 0.7, 0.4]) * 2 * np.pi / 0.0075) > -0.15)
+            col = mix(col * (1 - 0.3 * smooth(0.6, 1.0, k))[:, None], [0.88, 0.72, 0.48], st * 0.85)
+            h = h + 0.0006 * st + 0.0008 * smooth(0.7, 0.9, k)
+        return col, h, r, me, rim
+
+    def oilskin(self, t):
+        m, p = t.mat, t.p
+        n = fbm(f32(p * 9), 3)
+        cr = np.abs(fbm(f32(p * [30, 18, 30]), 3) - 0.5) * 2
+        col = mix(m["b"], m["a"], smooth(0.15, 0.7, n)) * (0.90 + 0.14 * cr[:, None])
+        h = 0.0028 * cr + 0.0012 * n
+        if "seam" in m:
+            k = np.clip(m["seam"](p, t.q), 0, 1)
+            st = k * (np.sin(p[:, 1] * 2 * np.pi / 0.008) > -0.1)
+            col = mix(col, np.asarray(m["b"]) * 0.6, k * 0.6)
+            h = h - 0.0010 * k + 0.0004 * st
+        if "folds" in m:
+            f = m["folds"](p, t.q)
+            h = h + 0.0024 * f
+            col = col * (1 + 0.08 * np.clip(f, -1, 1))[:, None]
+        return col, h, 0.34 + 0.14 * (1 - cr), 0.0, 0.9
+
+    def steel(self, t):
+        m, p = t.mat, t.p
+        n = fbm(f32(p * 60), 3)
+        dent = np.abs(noise(f32(p * 42)) - 0.5) * 2
+        col = mix(m["b"], m["a"], smooth(0.2, 0.75, n))
+        return col, 0.0012 * dent + 0.0004 * n, 0.36 + 0.18 * n, 0.8, 0.8
+
+    def plain(self, t):
+        """Horn, buttons, noses, petals: even colour from root (b) to tip (a), smooth."""
+        m, p = t.mat, t.p
+        k = np.clip(t.q[:, 0], 0, 1)
+        n = fbm(f32(p * 50), 2)
+        g = strands(f32(p), f32(np.tile([0.3, 1.0, 0.2], (len(p), 1))), 120, 0.02) if m.get("grain") else n
+        col = mix(m["b"], m["a"], k) * (0.90 + 0.18 * g[:, None])
+        return col, m.get("deep", 0.0004) * g, m.get("rough", 0.4), m.get("metal", 0.0), m.get("rim", 0.8)
+
+
+COPPER = ([0.42, 0.115, 0.03], [0.80, 0.32, 0.085], [1.0, 0.60, 0.24])
+
+
+def hair(size, tones=COPPER):
+    """Four strips of locks side by side: along the picture's height from root to tip. tones: root, middle, tip."""
     v, u = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
     k = np.floor(u * 4)
     x = (u * 4) % 1
@@ -239,13 +374,16 @@ def hair(size):
     s = 0.40 * big + 0.36 * mid + 0.24 * fine
     s = np.clip((s - 0.5) * 2.6 + 0.5, 0, 1)
     tone = np.clip(0.18 + 0.62 * v + 0.75 * (s - 0.5), 0, 1)[..., None]
-    a, b, c = np.array([0.42, 0.115, 0.03]), np.array([0.80, 0.32, 0.085]), np.array([1.0, 0.60, 0.24])
+    a, b, c = (np.array(x) for x in tones)
     col = np.where(tone < 0.55, a + (b - a) * (tone / 0.55), b + (c - b) * ((tone - 0.55) / 0.45))
     h = 0.0060 * big + 0.0040 * mid + 0.0016 * fine
     return col, h, 0.42 + 0.16 * (1 - s), 0.0, 1.0
 
 
-def eye(size):
+GREEN = ([0.02, 0.24, 0.22], [0.10, 0.62, 0.50], [0.45, 0.70, 0.30])
+
+
+def eye(size, tones=GREEN):
     """The iris in the lower left three quarters, plain colours for lashes and brows at the right."""
     v, u = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
     x, y = (u / 0.75 - 0.5) * 2, (v / 0.75 - 0.5) * 2
@@ -260,8 +398,9 @@ def eye(size):
     fib = np.clip((fib - 0.5) * 2.4 + 0.5, 0, 1)
     k = np.clip(r / I, 0, 1)
     low = 0.5 + 0.5 * np.clip(y / 0.36, -1, 1)
-    iris = np.array([0.02, 0.24, 0.22]) + (np.array([0.10, 0.62, 0.50]) - np.array([0.02, 0.24, 0.22])) * (0.25 + 0.55 * fib + 0.2 * low)[..., None]
-    iris = iris + np.array([0.45, 0.70, 0.30]) * (np.exp(-((k - 0.52) / 0.13) ** 2) * fib * 0.55)[..., None] + np.array([0.25, 0.55, 0.45]) * (smooth(0.35, 1.0, low) * smooth(0.35, 0.8, k) * (1 - smooth(0.86, 0.97, k)) * 0.55)[..., None]
+    d0, d1, d2 = (np.array(x) for x in tones)
+    iris = d0 + (d1 - d0) * (0.25 + 0.55 * fib + 0.2 * low)[..., None]
+    iris = iris + d2 * (np.exp(-((k - 0.52) / 0.13) ** 2) * fib * 0.55)[..., None] + (d1 * 0.9) * (smooth(0.35, 1.0, low) * smooth(0.35, 0.8, k) * (1 - smooth(0.86, 0.97, k)) * 0.55)[..., None]
     iris = iris * (1 - 0.85 * smooth(0.82, 0.98, k))[..., None] * (1 - 0.45 * smooth(0.15, -0.3, y))[..., None]
     pup = 1 - smooth(0.38, 0.43, k)
     iris = iris * (1 - pup[..., None]) + np.array([0.01, 0.02, 0.03]) * pup[..., None]

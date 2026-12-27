@@ -5,6 +5,7 @@ from scipy.ndimage import gaussian_filter1d
 
 import shapes
 from figure import Figure
+from person import Person
 from forge import Skin, Part, ball, frames, grid, outwards, smooth, spline, tube, unit
 
 Y = np.array([0, 1.0, 0])
@@ -16,7 +17,7 @@ EXTRA = [("hair_l1", "head", (0.105, 1.36, 0.05)), ("hair_l2", "hair_l1", (0.125
 HAIRLINE = ([0, 30, 55, 75, 95, 130, 180], [0.088, 0.084, 0.062, 0.030, 0.0, -0.07, -0.085])  # round the head, metres above its middle
 
 
-class Fenna:
+class Fenna(Person):
     def __init__(self, more={}):
         shape = dict(shapes.FENNA)
         for k, v in more.items():
@@ -41,64 +42,6 @@ class Fenna:
         self.wings()
 
     # ---- helpers ----
-    def put(self, p, look, tex=None, bone=None, dens=1.0, name=""):
-        """Adds a part. bone: one bone, {bone: share}, or None for the weights of the skin below."""
-        p.look, p.dens, p.name = look, dens, name or look
-        p.tex = tex or p.tex
-        if isinstance(bone, str):
-            bone = {bone: 1.0}
-        if bone:
-            p.W = np.zeros((len(p.v), len(self.B)))
-            for b, w in bone.items():
-                p.W[:, self.B.index(b)] = w
-        elif p.W is None:
-            p.W = self.skin.at(p.v)
-        self.parts.append(p)
-        return p
-
-    def w(self, W, *n):
-        return W[:, [self.B.index(x) for x in n]].sum(1)
-
-    def cut(self, group, keep, look, **k):
-        """A piece of the free body or of its tights, with the free body's own flat map as chart."""
-        H = self.F.H
-        on = H.g == group
-        f, fuv = H.f[on], H.fuv[on]
-        t, tu = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]), np.concatenate([fuv[:, [0, 1, 2]], fuv[:, [0, 2, 3]]])
-        key, inv = np.unique(np.stack([t.ravel(), tu.ravel()], 1), axis=0, return_inverse=True)
-        p = Part(self.F.v[key[:, 0]], inv.reshape(-1, 3), self.F.W[key[:, 0]], look=look, uv=H.uv[key[:, 1]])
-        p.src = key[:, 0]
-        m = keep(p)
-        return p.take(m[p.f].any(1))
-
-    def along(self, p, a, b):
-        """How far along the limb from joint a to joint b."""
-        J = self.F.J
-        d = J[b] - J[a]
-        return ((p - J[a]) @ d) / (d @ d)
-
-    def petal(self, root, down, out, long, wide, curl=0.0, cup=0.25, n=12, m=6, tip=0.0, stem=0.25, fold=0.0, point=False):
-        """A leaf: root, where it grows to, which way its face looks. q = (along, across)."""
-        down, out = unit(np.asarray(down, float)), np.asarray(out, float)
-        s = unit(np.cross(down, out))
-        out = np.cross(s, down)
-        t = np.linspace(0, 1, n + 1)
-        a = np.cumsum(np.r_[0, np.full(n, long / n)])
-        turn = curl * t
-        cx = np.r_[0, np.cumsum(np.cos((turn[1:] + turn[:-1]) / 2) * long / n)]
-        cz = np.r_[0, np.cumsum(np.sin((turn[1:] + turn[:-1]) / 2) * long / n)]
-        w = wide * (stem + (1 - stem) * np.sin(np.pi * np.clip(t * 0.72 + 0.10, 0, 1)) ** 0.8) * (1 - smooth(0.62, 1.0, t) ** 1.25 * (1 - tip)) 
-        if point:
-            w = w * smooth(-0.02, 0.32, t) ** 0.7
-        x = np.linspace(-1, 1, m + 1)
-        P = np.asarray(root, float) + cx[:, None, None] * down + cz[:, None, None] * out + (w[:, None] * x)[..., None] * s
-        P = P + ((w[:, None] * (-cup * x * x + fold * (1 - np.abs(x)) * 0.35)))[..., None] * out
-        p = grid(P)
-        if (p.normals() @ out).sum() < 0:
-            p.f = p.f[:, ::-1].copy()
-        return p
-
-    # ---- the figure ----
     def body(self):
         F = self.F
         J = F.J
@@ -237,40 +180,6 @@ class Fenna:
                 n_ = unit(nn[j] + fr)
                 along = unit(d - n_ * (d @ n_))
                 self.put(self.petal(p.v[j] + n_ * (0.003 + 0.003 * (k == 2)), along + n_ * 0.16, n_, ln, 0.038, curl=-0.42, cup=0.30, n=9, m=5, point=True), "leafblue", dens=1.0, name="shoulder", bone={"arm_" + l: 0.55, "clav_" + l: 0.45})
-
-    def smooth_loop(self, c, n, points=0):
-        if points:
-            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
-            c = np.stack([np.interp(np.linspace(0, s[-1], points + 1), s, c[:, i]) for i in range(3)], 1)
-        c = c[:-1].copy()
-        for _ in range(n):
-            c = (np.roll(c, 1, 0) + 2 * c + np.roll(c, -1, 0)) / 4
-        return np.r_[c, c[:1]]
-
-    def circle(self, c, a, b, n):
-        t = np.linspace(0, 2 * np.pi, n + 1)
-        return np.asarray(c) + np.stack([np.sin(t) * a, np.cos(t) * b, t * 0], 1)
-
-    def ring(self, p, y, n=48):
-        """The outline of a part at a height, evenly spaced, starting at the back."""
-        sel = p.v[np.abs(p.v[:, 1] - y) < 0.022]
-        c = sel[:, [0, 2]].mean(0)
-        a = np.arctan2(sel[:, 0] - c[0], sel[:, 2] - c[1])
-        r = np.hypot(sel[:, 0] - c[0], sel[:, 2] - c[1])
-        t = np.linspace(-np.pi, np.pi, n + 1)
-        R = []
-        for x in t:
-            d = np.abs((a - x + np.pi) % (2 * np.pi) - np.pi)
-            w = np.exp(-(d / 0.10) ** 2)
-            R.append((r * w).sum() / w.sum())
-        R = np.array(R)
-        R[-1] = R[0]
-        return np.stack([c[0] + np.sin(t) * R, np.full(n + 1, y), c[1] + np.cos(t) * R], 1)
-
-    def front(self, p, y):
-        m = (np.abs(p.v[:, 1] - y) < 0.03) & (np.abs(p.v[:, 0]) < 0.03) & (p.v[:, 2] > 0)
-        w = np.exp(-((p.v[m, 1] - y) / 0.012) ** 2 - (p.v[m, 0] / 0.012) ** 2)
-        return (p.v[m, 2] * w).sum() / w.sum()
 
     def skirt(self):
         """Two rows of leaves. Near the belt they go with the hips, lower down with the thighs."""
@@ -426,18 +335,6 @@ class Fenna:
             t = np.linspace(0, 1, 12)
             self.put(tube(b, 0.0026 + 0.0046 * np.sin(np.pi * (0.22 + 0.74 * t)) ** 1.0 * (1 - 0.5 * t), 0.0026 * (1 - 0.6 * t), unit(b - (c + [0, 0, -0.04])), 6), "brow", "eye", bone="head")
 
-    def brow_on(self, b):
-        """Lays a curve onto the skin of the face."""
-        F = self.F
-        v = F.v[F.H.span("body")]
-        for i, x in enumerate(b):
-            m = np.hypot(v[:, 0] - x[0], v[:, 1] - x[1]) < 0.012
-            m &= v[:, 2] > 0
-            if m.any():
-                w = np.exp(-(np.hypot(v[m, 0] - x[0], v[m, 1] - x[1]) / 0.006) ** 2)
-                b[i, 2] = (v[m, 2] * w).sum() / w.sum() + 0.0022
-
-    # ---- hair ----
     def scalp(self):
         F = self.F
         body = F.H.span("body")
@@ -450,14 +347,6 @@ class Fenna:
         from scipy.spatial import cKDTree
         d = unit(v - self.mid)
         self._t, self._r = cKDTree(d), np.linalg.norm(v - self.mid, axis=1)
-
-    def skull(self, d, h):
-        """The point on the head in direction d, h above the skin. Below the ears it goes on as a cylinder."""
-        d = unit(np.asarray(d, float))
-        dd, i = self._t.query(d, 60)
-        w = np.exp(-(dd / 0.16) ** 2) + 1e-6
-        r = (self._r[i] * w).sum(-1) / w.sum(-1)
-        return self.mid + d * (r + h)[..., None]
 
     def lock(self, az0, pol0, az1, y1, wide, lift=0.012, flip=0.03, n=16, thick=0.36, shade=1.0, wave=0.0, bone="", hug=1.0):
         """One lock: from (azimuth, angle from the crown) round the head to azimuth az1 and down to height y1. Azimuth 0 is the front."""

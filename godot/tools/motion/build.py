@@ -103,7 +103,11 @@ def beast(sk, old, src, walk, run, body=0.8, low=False):
     return c
 
 
-STAFF = {"olm": ("work",), "pearl": ("work", "cheer")}  # who leans on something, and when they do not
+STAFF = {"olm": (), "pearl": ()}  # who leans on something, and when they do not
+
+
+HOLD = {"olm": 66, "pearl": 66, "tansy": 62, "grumble": 58}  # right hands closed round a tool
+FIST = qmul(axis(np.array([0, 1.0, 0]), np.array([38.0])), axis(np.array([1.0, 0, 0]), np.array([-90.0])))  # knuckles ahead, thumb up
 
 
 def upright(c, idle, side):
@@ -115,7 +119,7 @@ def upright(c, idle, side):
         r = c.r[:, i] * np.sign((c.r[:, i] * idle.r[:1, i]).sum(-1, keepdims=True) + 1e-9)
         c.r[:, i] = unit(idle.r[:1, i] * (1 - sway) + r * sway)
     R, _ = c.fk()
-    c.r[:, sk.at["hand_" + side]] = part(qinv(R[:, sk.at["fore_" + side]]), 1.0)
+    c.r[:, sk.at["hand_" + side]] = qmul(qinv(R[:, sk.at["fore_" + side]]), np.repeat(FIST, len(R), 0))
 
 
 def step(c, high):
@@ -149,7 +153,7 @@ def mirror(c):
     return d
 
 
-FIRST = {"fenna"}  # remade since: their hand-written poses belong to the skeleton of the first model
+FIRST = {"fenna", "olm", "tansy", "grumble", "nib", "pearl"}  # remade since: their hand-written poses belong to the skeleton of the first model
 CURL = {"run": 48, "charge": 55, "attack": 55, "attack2": 55, "attack3": 40, "climb": 45, "back": 40, "left": 45, "right": 45, "dodge": 40, "walk": 14, "idle": 10, "throw": 30, "fall": 6, "glide": 0, "swim": 0, "cast": 0, "special": 0, "roar": 6, "wave": 0, "cheer": 45}
 
 
@@ -190,12 +194,15 @@ def clips(name, sk, acts):
         for n, c in out.items():
             if n not in STAFF[name]:
                 upright(c, old["idle"], "r")
+            else:  # the staff lies in the fist, not along the fingers as on the first model
+                i = c.sk.at["hand_r"]
+                c.r[:, i] = qmul(c.r[:, i], np.repeat(axis(np.array([1.0, 0, 0]), np.array([-90.0])), len(c.r), 0))
     if name == "galecrest":
         for n in ("walk", "run"):
             step(out[n], 0.10 if n == "walk" else 0.14)
     out.update(recoil(sk, out))
     for n, c in out.items():
-        fingers(c, CURL.get(n, CURL.get(n.rpartition("_")[0], 14)))
+        fingers(c, CURL.get(n, CURL.get(n.rpartition("_")[0], 14)), HOLD.get(name))
     return out
 
 
