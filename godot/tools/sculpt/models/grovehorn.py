@@ -3,6 +3,9 @@ ivory horn between two great branching antlers, and a grove on its back. Stage 1
 blossom round a standing ring of old stones."""
 import math
 
+from mathutils import Vector
+
+from coat import vane
 from k64blend import Model, T, S, RX, RY, RZ
 from quad import absolute, clips, leg_bones, spike, tube, bez, LEGS
 
@@ -26,14 +29,19 @@ DARK = (0.06, 0.05, 0.04)
 
 
 def leaf(m, col, p, yaw, pitch, L):
-    m.sphere(col, L * 0.5, T(*p) @ RY(yaw) @ RX(pitch) @ T(0, 0, -L * 0.42) @ S(0.50, 0.13, 1.0))
+    X = T(*(Vector(p) + m.offset)) @ RY(yaw) @ RX(pitch)
+    q = [tuple(X @ Vector((0, L * h, -L * z)) - m.offset) for h, z in ((0, -0.04), (0.05, 0.40), (0.0, 0.96))]
+    up = X.to_3x3() @ Vector((0, 1, 0))
+    vane(m, col, tuple(min(c * 1.15 + 0.04, 1) for c in col), q, L * 0.27, lambda t: up, notch=False, veins=True, n=3 if m.cur_stage == 0 else 2)
 
 
 def blossom(m, p, r, up=(0, 1, 0)):
+    was, m.detail = m.detail, 1.0  # small and many
     X = T(*p) @ RY(math.atan2(up[0], up[2])) @ RX(math.acos(max(-1, min(1, up[1]))))
     for i in range(5):
         m.sphere(BUD, r * 0.62, X @ RY(i * math.tau / 5) @ T(0, r * 0.25, -r * 0.62) @ RX(0.45) @ S(0.80, 0.28, 1.0), segs=3, rings=2)
     m.sphere(BUD_L, r * 0.34, X @ T(0, r * 0.30, 0), segs=3, rings=2)
+    m.detail = was
 
 
 def crown(m, c, r, n, L, seed=0.0):
@@ -49,7 +57,7 @@ def build():
     m = Model("grovehorn")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 19000, 0.004, 0.03, 2.2, 0.06
     m.dense = lambda p: 1 + 0.8 * (p[:, 2] < -0.95)
-    m.surf = {DARK: "eye", MOSS: "fur", MOSS_L: "fur", SLATE: "stone", SLATE_L: "stone", HORN: "horn", HORN_D: "horn", BARK: "horn", BARK_L: "horn", LEAF: "cloth", LEAF_L: "cloth", "*": "leather"}
+    m.surf = {DARK: "eye", MOSS: "fur", MOSS_L: "fur", SLATE: "stone", SLATE_L: "stone", HORN: "horn", HORN_D: "horn", BARK: "wood", BARK_L: "wood", LEAF: "cloth", LEAF_L: "cloth", "*": "leather"}
     m.force_clay = True
     m.glows(BUD, BUD_L, RUNE)
     m.bone("hips", (0, 1.12, 0.62))

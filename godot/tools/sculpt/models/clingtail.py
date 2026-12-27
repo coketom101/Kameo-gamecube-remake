@@ -20,7 +20,7 @@ def build():
     m = Model("clingtail")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 11000, 0.004, 0.02, 0.95, 0.04
     m.dense = lambda p: 1 + 0.9 * (p[:, 2] < -0.38)
-    m.surf = {FRILL: "cloth", GOLD: "cloth", PAD: "wet", MOUTH: "wet", "*": "leather"}
+    m.surf = {FRILL: "cloth", GOLD: "cloth", PAD: "wet", MOUTH: "wet", "*": "scale"}
     m.force_clay = True
     m.bone("hips", (0, 0.30, 0.26))
     m.bone("chest", (0, 0.31, -0.06), "hips")

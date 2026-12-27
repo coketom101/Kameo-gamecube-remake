@@ -3,6 +3,9 @@ under them, an owl's face carved from bone, a mantle of black feathers and a cre
 in the air. Stage 1 gives it a crown of quills, stage 2 a ring of little moons."""
 import math
 
+from mathutils import Vector
+
+from coat import vane
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -24,10 +27,10 @@ FOLDS = [("robe_f", 0.0), ("robe_r", 1.0), ("robe_b", 2.0), ("robe_l", 3.0)]
 
 
 def feather(m, col, p, d, L, w):
-    """A flat feather from p towards direction d (unit), drawn as overlapping slivers."""
-    q = tuple(p[k] + d[k] * L for k in range(3))
-    mid = tuple(p[k] + d[k] * L * 0.5 for k in range(3))
-    tube(m, col, [p, mid, q], [w * 0.7, w, 0.006])
+    """A flat feather from p towards direction d (unit)."""
+    d = Vector(d)
+    out = Vector((p[0], 0.0, p[2])) if abs(p[0]) + abs(p[2]) > 0.05 else Vector((0, 0, 1))
+    vane(m, col, tuple(min(c * 1.35 + 0.05, 1) for c in col), [tuple(Vector(p) + d * L * t + out.normalized() * L * 0.06 * math.sin(math.pi * t)) for t in (0, 0.35, 0.7, 1.0)], w * 1.25, lambda t: out)
 
 
 def build():

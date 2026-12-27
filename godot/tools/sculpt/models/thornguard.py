@@ -14,7 +14,7 @@ THORN, SAP, DARK, IRON = (0.90, 0.80, 0.58), (1.0, 0.62, 0.16), (0.06, 0.03, 0.0
 def build():
     m = Model("thornguard")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 15000, 0.006, 0.03, 1.5, 0.045
-    m.surf = {THORN: "horn", NUT: "wet", NUT_L: "wet", IRON: "metal", LEAF: "cloth", "*": "stone"}
+    m.surf = {THORN: "horn", NUT: "wet", NUT_L: "wet", IRON: "metal", LEAF: "cloth", "*": "wood"}
     m.force_clay = True
     m.glows(SAP)
     m.bone("hips", (0, 0.80, 0.02))

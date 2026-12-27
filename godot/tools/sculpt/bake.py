@@ -8,12 +8,16 @@ import os
 import bpy
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates
 
 _rng = np.random.default_rng(7)
 N = 64
 _vol = gaussian_filter(_rng.random((N, N, N)).astype(np.float32), 0.7, mode="wrap")
 _vol = np.clip((_vol - _vol.mean()) / _vol.std() * 0.22 + 0.5, 0, 1).astype(np.float32)
+
+
+_spots = _rng.random((8192, 4)).astype(np.float32) * (0.8, 0.8, 0.8, 1) + (0.1, 0.1, 0.1, 0)
+_spots = _spots.astype(np.float32)
 
 
 # a turned lattice, so grain never lines up with the axes
@@ -169,6 +173,37 @@ def field(prims, p, cand, owners=False):
     return (d, parts) if owners else d
 
 
+def melted(vol, p, d, g=None):
+    """The smoothed clay at p where it was smoothed, the exact shapes (distance d, slope g) where not."""
+    if vol is None:
+        return d if g is None else (d, g)
+    lo, step, v, w = vol
+    q = ((p - lo) / step).T
+    k = map_coordinates(w, q, order=1, mode="nearest")
+    out = d * (1 - k) + map_coordinates(v, q, order=1, mode="nearest") * k
+    if g is None:
+        return out
+    s = np.stack([(map_coordinates(v, q + np.eye(3)[i][:, None], order=1, mode="nearest") - map_coordinates(v, q - np.eye(3)[i][:, None], order=1, mode="nearest")) for i in range(3)], -1)
+    return out, unit(unit(g) * (1 - k)[:, None] + unit(s) * k[:, None])
+
+
+def cells(p, soft=0.0):
+    """Cobbles of about one unit: how far inside its cobble each point is (0 at the seams), and a number for each cobble."""
+    p = (p @ _turn).astype(np.float32)
+    f = np.floor(p).astype(np.int32)
+    a = np.full(len(p), 9.0, np.float32); b = a.copy(); who = np.zeros(len(p), np.float32)
+    for x in (-1, 0, 1):
+        for y in (-1, 0, 1):
+            for z in (-1, 0, 1):
+                c = f + (x, y, z)
+                h = (c[:, 0] * 73856093 ^ c[:, 1] * 19349663 ^ c[:, 2] * 83492791) & 0xFFFFF
+                r = _spots[h % len(_spots)]
+                d = np.sqrt(((c + r[:, :3] - p) ** 2).sum(1))
+                n = d < a
+                b = np.where(n, a, np.minimum(b, d)); who = np.where(n, r[:, 3], who); a = np.where(n, d, a)
+    return b - a, who
+
+
 def bake(model, ob, prims, stage, kinds, size, path, scale):
     tex, mask, mpt = rasterise(ob, size)
     P = tex[mask]
@@ -180,10 +215,12 @@ def bake(model, ob, prims, stage, kinds, size, path, scale):
     for _ in range(2):
         d = field(prims, p, cand)
         g = unit(np.stack([field(prims, p + np.eye(3, dtype=np.float32)[i] * e, cand) - d for i in range(3)], -1))
+        d, g = melted(model.vol, p, d, g)
         p -= g * np.clip(d, -0.02 * scale, 0.02 * scale)[:, None]
     d, parts = field(prims, p, cand, True)
     g = np.stack([field(prims, p + np.eye(3, dtype=np.float32)[i] * e, cand) - d for i in range(3)], -1)
-    n = unit(g)
+    n = melted(model.vol, p, d, g)[1]
+    n = unit(n)
     bad = (n * n0).sum(1) < 0.2
     n[bad] = n0[bad]
     # nearest shape decides the paint; furry edges are ragged
@@ -256,6 +293,7 @@ def bake(model, ob, prims, stage, kinds, size, path, scale):
     lin = lin * np.clip(ctx.ao, 0.05, 1)[:, None] ** np.array([0.85, 1.05, 0.95])   # shadows lean warm
     c = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.maximum(lin, 1e-6) ** (1 / 2.4) - 0.055)
     idx = distance_transform_edt(~mask, return_distances=False, return_indices=True)
+    model.land = label(mask)[0]                     # which patch of the picture each texel is in
     for tag, v in (("a", c), ("n", ts * 0.5 + 0.5), ("m", np.stack([ctx.rim, ctx.rough, ctx.metal], -1))):
         im = np.zeros((size, size, 3), np.uint8)
         im[mask] = np.clip(v * 255 + 0.5, 0, 255).astype(np.uint8)
@@ -295,28 +333,55 @@ def grain(c):
         fold = strands(p[i], down, 26, 0.22)
         c.col[i] *= (0.80 + 0.30 * fold + 0.10 * weave)[:, None]
         c.h[i] = (fold * 0.0045 + weave * 0.00035) * s; c.rough[i] = 0.86; c.rim[i] = 0.85
-    i = on(3)                                     # leather, hide
+    i = on(3)                                     # leather, thick hide: wrinkles over a pebbled skin
     if len(i):
-        a = fbm(p[i] * 38, 3); b = fbm(p[i] * 120 + 5, 2)
-        crease = smooth(0.0, 0.07, np.abs(noise(p[i] * np.array([34, 52, 34]) + 3) - 0.5)) * smooth(0.0, 0.08, np.abs(noise(p[i] * 75 + 9) - 0.5))
-        h = 0.5 * a + 0.2 * b + 0.3 * crease
-        c.col[i] *= ((0.62 + 0.55 * h) * (0.88 + 0.12 * crease))[:, None]
-        c.h[i] = h * 0.0042 * s; c.rough[i] = 0.72 - 0.25 * h; c.rim[i] = 0.4
+        w = p[i] + (fbm(p[i] * 14, 2)[:, None] - 0.5) * 0.09
+        a = fbm(p[i] * 9, 3)
+        down = unit(np.cross(c.dir[i], c.n[i]) + 0.2)
+        fold = strands(w, down, 42, 0.10); big, who = cells(w * 34); fine, _ = cells(w * 100 + 3)
+        some = smooth(0.35, 0.65, fbm(p[i] * 6 + 40, 2))                                              # folds here, pebbles there
+        crease = smooth(0.42, 0.14, fold) * (0.35 + 0.65 * some)
+        big, fine = smooth(0.0, 0.30, big), smooth(0.0, 0.40, fine)
+        c.col[i] *= ((0.72 + 0.44 * a + 0.05 * who) * (0.86 + 0.14 * big) * (0.90 + 0.10 * fine) * (1 - 0.34 * crease))[:, None]
+        c.h[i] = (0.0014 * big * (1.2 - some) + 0.0008 * fine - 0.0034 * crease + 0.004 * a) * s; c.rough[i] = 0.62 + 0.16 * crease - 0.06 * fine; c.rim[i] = 0.4
+    i = on(10)                                    # scales
+    if len(i):
+        w = p[i] + (fbm(p[i] * 16, 2)[:, None] - 0.5) * 0.05
+        a = fbm(p[i] * 20, 3)
+        big, who = cells(w * 30); fine, _ = cells(w * 92 + 3)
+        big, fine = smooth(0.0, 0.34, big), smooth(0.0, 0.40, fine)
+        h = 0.55 * big + 0.45 * fine
+        c.col[i] *= ((0.66 + 0.28 * a + 0.14 * who) * (0.70 + 0.30 * smooth(0, 0.7, big)) * (0.88 + 0.12 * fine))[:, None]
+        c.h[i] = (0.0030 * big + 0.0011 * fine + 0.002 * a) * s; c.rough[i] = 0.74 - 0.24 * h; c.rim[i] = 0.4
     i = on(4)                                     # fur
     if len(i):
-        clump = strands(p[i], c.dir[i], 100, 0.075); fine = strands(p[i], c.dir[i], 260, 0.035)
-        h = 0.55 * clump + 0.45 * fine
-        c.col[i] = c.col[i] * (0.50 + 0.80 * h)[:, None] + np.array([0.13, 0.09, 0.05]) * smooth(0.62, 0.95, h)[:, None]
-        c.h[i] = h * 0.0038 * s; c.rough[i] = 0.92; c.rim[i] = 1.0
+        d = c.dir[i]
+        d = unit(d + 0.35 * (np.stack([fbm(p[i] * 11 + 31 * k, 2) for k in range(3)], -1) - 0.5) * 2)  # it waves a little
+        lock = strands(p[i], d, 46, 0.13); clump = strands(p[i], d, 125, 0.09); fine = strands(p[i], d, 330, 0.05)
+        h = 0.34 * lock + 0.36 * clump + 0.30 * fine
+        c.col[i] = c.col[i] * (0.58 + 0.66 * h)[:, None] * (1 - 0.16 * smooth(0.45, 0.10, lock))[:, None] + np.array([0.10, 0.075, 0.045]) * smooth(0.60, 0.92, h)[:, None]
+        c.h[i] = (0.0032 * lock + 0.0016 * clump + 0.0007 * fine) * s; c.rough[i] = 0.90 - 0.10 * fine; c.rim[i] = 1.0
     i = on(5)                                     # stone, bark
     if len(i):
         w = p[i] + (fbm(p[i] * 9, 2)[:, None] - 0.5) * 0.10
         a = fbm(w * np.array([14, 22, 14]), 4)
-        cr = smooth(0.0, 0.026, np.abs(noise(w * 9 + 4) - 0.5)) * (0.5 + 0.5 * smooth(0.0, 0.05, np.abs(noise(w * 26 + 8) - 0.5)))
-        c.col[i] *= ((0.52 + 0.85 * a) * (0.55 + 0.45 * cr))[:, None]
+        seam, who = cells(w * 6.5 + 4); chip, tone = cells(w * 21 + 8)
+        keep = smooth(0.38, 0.55, fbm(p[i] * 5 + 70, 2))                                             # cracks run out here and there
+        cr = 1 - (1 - smooth(0.0, 0.07, seam)) * (0.35 + 0.65 * keep); cr *= 1 - 0.16 * (1 - smooth(0.0, 0.09, chip)) * (1 - keep)
+        grit = fbm(p[i] * 95, 3)
+        a = 0.74 * a + 0.13 * tone + 0.07 * who + 0.12 * (grit - 0.25)
+        c.col[i] *= ((0.52 + 0.85 * a) * (0.50 + 0.50 * cr))[:, None]
         edge = smooth(0.62, 0.8, a)
         c.col[i] = mix(c.col[i], c.col[i] * 1.25 + 0.06, edge)
         c.h[i] = (a * 0.7 + cr * 0.3) * 0.010 * s; c.rough[i] = 0.82; c.rim[i] = 0.3
+    i = on(11)                                    # wood: grooved bark that follows the limb, with knots
+    if len(i):
+        d = unit(c.dir[i] + 0.35 * (np.stack([fbm(p[i] * 7 + 31 * k, 2) for k in range(3)], -1) - 0.5) * 2)
+        groove = strands(p[i], d, 38, 0.16); fine = strands(p[i], d, 130, 0.08); a = fbm(p[i] * 6, 3)
+        ridge = smooth(0.18, 0.42, groove)
+        c.col[i] *= ((0.62 + 0.42 * a + 0.24 * fine) * (0.70 + 0.30 * ridge))[:, None]
+        c.col[i] = mix(c.col[i], c.col[i] * 1.25 + 0.05, smooth(0.72, 1.0, groove) * 0.4)
+        c.h[i] = (0.0050 * ridge + 0.0014 * fine) * s; c.rough[i] = 0.84 - 0.12 * ridge; c.rim[i] = 0.35
     i = on(6)                                     # horn, claw
     if len(i):
         g = strands(p[i], c.dir[i], 60, 0.12); a = fbm(p[i] * 30, 2)
@@ -332,8 +397,8 @@ def grain(c):
         c.h[i] = a * 0.0008 * s; c.rough[i] = 0.34; c.metal[i] = 0.55; c.rim[i] = 0.4
     i = on(9)                                     # wet skin, leaf, petal
     if len(i):
-        a = fbm(p[i] * 42, 3); cell = smooth(0.0, 0.12, np.abs(noise(p[i] * 60 + 2) - 0.5))
-        c.col[i] *= (0.80 + 0.30 * a + 0.08 * cell)[:, None]
+        a = fbm(p[i] * 42, 3); cell = smooth(0.0, 0.40, cells(p[i] * 75 + 2)[0])
+        c.col[i] *= (0.78 + 0.30 * a + 0.10 * cell)[:, None]
         c.h[i] = (a * 0.6 + cell * 0.4) * 0.0012 * s; c.rough[i] = 0.24 + 0.16 * a; c.rim[i] = 0.7
 
 

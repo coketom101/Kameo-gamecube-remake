@@ -20,7 +20,7 @@ def build():
     m = Model("dustscale")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 9000, 0.004, 0.02, 1.0, 0.04
     m.dense = lambda p: 1 + 0.8 * (p[:, 2] < -0.45)
-    m.surf = {FIN: "cloth", FIN_L: "cloth", MOUTH: "wet", TOOTH: "horn", "*": "leather"}
+    m.surf = {FIN: "cloth", FIN_L: "cloth", MOUTH: "wet", TOOTH: "horn", "*": "scale"}
     m.force_clay = True
     m.bone("hips", (0, 0.34, 0.26))
     m.bone("chest", (0, 0.36, -0.08), "hips")

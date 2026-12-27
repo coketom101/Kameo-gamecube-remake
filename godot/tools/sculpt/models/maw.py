@@ -2,6 +2,7 @@
 each element it has swallowed. The bulb and every head are separate models, so each neck can strike by itself."""
 import math
 
+from coat import vane
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -17,7 +18,7 @@ def body():
     BARK, BARK_D, VINE, PETAL, PETAL_L, THORN, POD = (0.33, 0.20, 0.20), (0.18, 0.10, 0.13), (0.24, 0.36, 0.13), (0.58, 0.09, 0.28), (0.84, 0.28, 0.44), (0.88, 0.76, 0.52), (0.46, 0.50, 0.18)
     m = Model("maw_body")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 10000, 0.012, 0.05, 1.0, 0.1
-    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", "*": "stone"}
+    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", "*": "wood"}
     m.force_clay = True
     m.bone("hips", (0, 0.2, 0))
     m.bone("body", (0, 0.6, 0), "hips")
@@ -42,9 +43,7 @@ def body():
             a = i * 2 * math.pi / n + ring * 0.4
             s, c = math.sin(a), math.cos(a)
             q = bez((s * r0, 1.5, c * r0), (s * r1 * 0.85, y1, c * r1 * 0.85), (s * r1, y2, c * r1), 14)
-            for k, p in enumerate(q):
-                t = k / 14
-                m.sphere(PETAL if t < 0.65 else PETAL_L, w * math.sin(math.pi * min(0.97, 0.22 + 0.76 * t)) + 0.05, T(*p) @ RY(a + math.pi) @ RX(-0.7 + 1.5 * t) @ S(1, 0.24, 0.8))
+            vane(m, PETAL, PETAL_L, q, w * 1.25, lambda t: (-s * 0.5, 1, -c * 0.5), notch=False, veins=True, n=9)
     m.action("idle", 60, {"body": loop(60, 12, lambda a: (sinf(a) * 1.5, 0, cosf(a) * 1.5))}, root=loop(60, 12, lambda a: (0, sinf(a) * 0.02, 0)))
     return m
 

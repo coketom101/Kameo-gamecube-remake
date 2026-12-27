@@ -2,7 +2,10 @@
 wings, a hooked beak and a swept crest. Stage 1 lengthens the crest, stage 2 grows two streamer tail feathers."""
 import math
 
+from mathutils import Vector
+
 import moves
+from coat import vane
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -17,17 +20,14 @@ EYE = (1.0, 0.62, 0.12)
 
 
 def feather(m, col, tip_col, pts, w, thick=0.22, xf=lambda t: T(0, 0, 0), n=9):
-    q = bez(*pts, n)
-    for k, p in enumerate(q):
-        t = k / n
-        m.sphere(col if t < 0.7 else tip_col, w * math.sin(math.pi * min(0.95, 0.22 + 0.74 * t)) + 0.008, T(*p) @ xf(t) @ S(1, thick, 1.15))
+    vane(m, col, tip_col, bez(*pts, n), w * 1.12, lambda t: xf(t).to_3x3() @ Vector((0, 1, 0)))
 
 
 def build():
     m = Model("galecrest")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 13000, 0.004, 0.018, 1.2, 0.045
     m.dense = lambda p: 1 + 0.9 * (p[:, 1] > 1.0) * (p[:, 2] < -0.2)
-    m.surf = {DOWN: "fur", BLUE: "cloth", BLUE_D: "cloth", SKY: "cloth", GOLD: "cloth", BEAK: "horn", BEAK_D: "leather"}
+    m.surf = {BEAK: "horn", BEAK_D: "leather", "*": "fur"}
     m.force_clay = True
     m.bone("hips", (0, 0.62, 0.05))
     m.bone("body", (0, 0.72, 0), "hips")
@@ -44,11 +44,20 @@ def build():
     m.sphere(DOWN, 0.34, T(0, 0.72, -0.02) @ S(0.98, 1.06, 1.05))
     m.sphere(DOWN, 0.25, T(0, 0.98, -0.12) @ S(1, 1, 1))
     m.sphere(BLUE, 0.24, T(0, 0.78, 0.22) @ RX(0.4) @ S(1.05, 0.95, 1.1))
+    for r in range(5):  # rows of feathers down the back, like tiles on a roof
+        for i in range(7 - (r % 2)):
+            a = (i - (3 if r % 2 == 0 else 2.5)) * 0.36
+            v = 1.15 - r * 0.42                                        # angle over the back, from the shoulders to the rump
+            d = Vector((math.sin(a) * math.cos(v * 0.8), math.sin(v), math.cos(a) * math.cos(v)))
+            p = Vector((0, 0.80, 0.16)) + Vector((d.x * 0.29, d.y * 0.27, d.z * 0.30))
+            q = p + Vector((d.x * 0.05, -0.10 - 0.02 * r, 0.12 - 0.035 * r))
+            e = q + Vector((d.x * 0.02, -0.09, 0.03 - 0.01 * r))
+            vane(m, BLUE if (i + r) % 2 else BLUE_D, SKY, [tuple(p - d * 0.012), tuple((p + q) / 2 + d * 0.030), tuple(q + d * 0.016), tuple(e)], 0.062, lambda t, d=d: d + Vector((0, 0.35, 0)))
     m.blend = 0.015
     for i in range(13):  # mantle feathers over the shoulders
         a = (i - 6) * 0.30
         s, c = math.sin(a), math.cos(a)
-        feather(m, BLUE if i % 2 else BLUE_D, SKY, ((s * 0.17, 1.10, 0.02 + c * 0.05), (s * 0.33, 1.02, 0.10 + c * 0.17), (s * 0.36, 0.78, 0.08 + c * 0.28)), 0.075, 0.45, lambda t, a=a: RY(a) @ RX(1.1))
+        feather(m, BLUE if i % 2 else BLUE_D, SKY, ((s * 0.17, 1.13, 0.00 + c * 0.07), (s * 0.36, 1.08, 0.08 + c * 0.22), (s * 0.38, 0.80, 0.08 + c * 0.34)), 0.085, 0.45, lambda t, a=a: RY(a) @ RX(1.1))
     for i in range(7):  # chest tufts
         x = (i - 3) * 0.075
         spike(m, DOWN, (x, 0.98 - abs(x) * 0.3, -0.33 + abs(x) * 0.35), (x * 1.3, 0.76 - abs(x) * 0.2, -0.42 + abs(x) * 0.35), 0.055, bend=(0, 0, -0.03))
@@ -68,11 +77,11 @@ def build():
     m.blend = 0.01
     for i in range(5):
         x = (i - 2) * 0.05
-        feather(m, BLUE, GOLD if i == 2 else SKY, ((x, 1.38, -0.24), (x * 1.8, 1.62 - abs(x), -0.18), (x * 2.6, 1.60 - abs(x) * 1.6, 0.10)), 0.042, 0.4, lambda t: RX(0.6 - 1.4 * t))
+        feather(m, BLUE, GOLD if i == 2 else SKY, ((x, 1.38, -0.24), (x * 1.8, 1.62 - abs(x), -0.18), (x * 2.6, 1.60 - abs(x) * 1.6, 0.10)), 0.062, 0.4, lambda t: RX(0.6 - 1.4 * t))
     absolute(m, "head", 1)
     for i in range(5):
         x = (i - 2) * 0.06
-        feather(m, SKY, GOLD, ((x, 1.38, -0.14), (x * 2.0, 1.78 - abs(x), -0.02), (x * 3.4, 1.72 - abs(x) * 1.4, 0.40)), 0.05, 0.4, lambda t: RX(0.4 - 1.4 * t))
+        feather(m, SKY, GOLD, ((x, 1.38, -0.14), (x * 2.0, 1.78 - abs(x), -0.02), (x * 3.4, 1.72 - abs(x) * 1.4, 0.40)), 0.075, 0.4, lambda t: RX(0.4 - 1.4 * t))
     m.cur_stage = 0
     absolute(m, "jaw")
     m.blend = 0.012
@@ -82,6 +91,11 @@ def build():
         m.blend = 0.03
         m.sphere(BLUE, 0.15, T(sx * 0.32, 0.88, 0.02) @ RZ(-sx * 0.25) @ S(0.45, 1.1, 1.3))
         m.blend = 0.01
+        for r in range(3):  # small feathers over the shoulder
+            for i in range(5):
+                z, y = -0.13 + 0.072 * i + 0.03 * (r % 2), 1.03 - 0.075 * r - 0.018 * abs(i - 1.5)
+                x = 0.355 + 0.045 * r - 0.012 * (i - 2) ** 2 * 0.6
+                vane(m, BLUE_D if (i + r) % 2 else BLUE, SKY, [(sx * (x - 0.03), y, z), (sx * (x + 0.045), y - 0.05, z + 0.02), (sx * (x + 0.05), y - 0.13, z + 0.045)], 0.048, lambda t: Vector((sx, 0.3, 0)))
         for i in range(6):
             feather(m, BLUE if i % 2 else BLUE_D, SKY, ((sx * 0.33, 0.96 - 0.02 * i, -0.12 + 0.05 * i), (sx * 0.45, 0.84 - 0.02 * i, 0.02 + 0.05 * i), (sx * 0.40, 0.66 - 0.01 * i, 0.10 + 0.06 * i)), 0.068, 0.4, lambda t: RZ(sx * 1.2) @ RY(0.3))
         absolute(m, "tip_" + s)

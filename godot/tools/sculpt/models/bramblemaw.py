@@ -3,6 +3,7 @@ three heads, stone, fire and frost. Stage 1 opens its petals, stage 2 adds a cro
 import math
 
 import moves
+from coat import vane
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, clips, leg_bones, spike, tube, bez, LEGS
 
@@ -97,7 +98,7 @@ def head(m, s):
 def build():
     m = Model("bramblemaw")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 17000, 0.006, 0.035, 1.3, 0.05
-    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", IN: "wet", TONGUE: "wet", "*": "stone"}
+    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", IN: "wet", TONGUE: "wet", BARK: "wood", BARK_D: "wood", VINE: "wood", "*": "scale"}
     m.force_clay = True
     m.glows(GLOW, *[h[7] for h in HEADS.values()])
     m.dense = lambda p: 1 + 0.8 * ((p[:, 2] < -0.55) & (p[:, 1] > 1.1))
@@ -129,9 +130,7 @@ def build():
         s, c = math.sin(a), math.cos(a)
         absolute(m, "chest" if c < 0.2 else "hips", 0 if i % 3 else 1)
         q = bez((s * 0.26, 1.02, 0.04 + c * 0.28), (s * 0.55, 1.24, 0.04 + c * 0.58), (s * 0.76, 1.04, 0.04 + c * 0.80), 11)
-        for k, p in enumerate(q):
-            t = k / 11
-            m.sphere(PETAL if t < 0.62 else PETAL_L, 0.17 * math.sin(math.pi * min(0.96, 0.22 + 0.74 * t)) + 0.03, T(*p) @ RY(a + math.pi) @ RX(-0.6 + 1.4 * t) @ S(1, 0.26, 0.8))
+        vane(m, PETAL, PETAL_L, q, 0.215, lambda t: (-s * 0.5, 1, -c * 0.5), notch=False, veins=True, n=8)
     for i in range(6):  # stage 2: thorns along the back
         absolute(m, "hips", 2)
         x, z = (-0.24, 0.24)[i % 2], 0.24 + (i // 2) * 0.18

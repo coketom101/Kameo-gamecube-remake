@@ -29,7 +29,7 @@ def build():
     m = Model("briardrake")
     m.TRIS, m.PAINT, m.RAGGED, m.SCALE, m.SKIN = 20000, 0.004, 0.016, 1.6, 0.045
     m.dense = lambda p: 1 + 1.1 * (p[:, 2] < -0.85) * (p[:, 1] > 1.05)
-    m.surf = {LEAF: "cloth", LEAF_L: "cloth", PETAL: "cloth", PETAL_L: "cloth", GOLD: "cloth", PAD: "wet", MOUTH: "wet", DARK: "eye", THORN: "horn", BARK: "horn", "*": "leather"}
+    m.surf = {LEAF: "cloth", LEAF_L: "cloth", PETAL: "cloth", PETAL_L: "cloth", GOLD: "cloth", PAD: "wet", MOUTH: "wet", DARK: "eye", THORN: "horn", BARK: "horn", "*": "scale"}
     m.force_clay = True
     m.glows(GLOW)
     m.bone("hips", (0, 0.82, 0.50))

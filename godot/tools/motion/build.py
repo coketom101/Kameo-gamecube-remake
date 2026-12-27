@@ -213,7 +213,7 @@ def main(names):
         pace_ = json.loads(re.search(r":= (\{.*\})", open(path).read(), re.S).group(1))
     for name in names or sorted(f[:-4] for f in os.listdir(os.path.join(GODOT, "assets", "models")) if f.endswith(".glb")):
         sk = Glb(os.path.join(GODOT, "assets", "models", name + ".glb"))
-        c = clips(name, sk, poses(name.split("_")[0]))
+        c = clips(name, sk, poses(name.split("_")[0] if name.startswith("fenna") else name))
         feet = [f for f in FEET2 + FEET4 if f in sk] or [f for f in ("shin_l", "shin_r") if f in sk]
         p = {n: round(motion.pace(sk, c[n], feet), 2) for n in ("walk", "run", "charge", "back", "sneak") if n in c and feet}
         for n, s in (("left", 0), ("right", 0)):

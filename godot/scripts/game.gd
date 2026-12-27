@@ -800,6 +800,7 @@ func _hint() -> void:
 
 func save() -> void:
 	if save_path == "": return
+	flags["outfit"] = CharModel.outfit
 	var f := FileAccess.open(save_path, FileAccess.WRITE); if f: var p := player.safe; f.store_string(JSON.stringify({"v": 1, "unlocked": unlocked, "motes": got, "flags": flags, "caught": caught, "grow": grow, "glow": trail(), "region": world.region, "pos": [p.x, p.y, p.z], "hp": player.hp}))
 ## Fenna's clothes: kept with the save, shown at once.
 func set_outfit(k: String) -> void:
@@ -814,7 +815,7 @@ func load_game() -> void:
 	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path)); if not s is Dictionary: return
 	unlocked.assign(s.unlocked); got.clear(); for i in s.motes: got.append(int(i))
 	caught = s.get("caught", {}); grow = s.get("grow", {}); flags = s.flags; if got.size() >= 25: flags.all0 = true
-	set_outfit(str(flags.get("outfit", "")))
+	set_outfit(str(flags.get("outfit", "trail")))
 	for q in [["maw", "bramblemaw"], ["golem", "prismgolem"], ["karst", "karstback"], ["dusk", "duskwarden"]]: if flags.has(q[0]): grow[q[1]] = maxi(int(grow.get(q[1], 0)), Elements.GROW[0]); if q[1] not in unlocked: unlocked.append(q[1])
 	if s.get("region", "glade") != world.region: move_to(s.region)
 	else: restore()

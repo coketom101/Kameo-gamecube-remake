@@ -46,7 +46,7 @@ func _face() -> void:
 	for k: String in CharModel.OUTFITS:
 		CharModel.outfit = k; m = CharModel.make("fenna"); root.add_child(m); await process_frame; m.anim.play("idle"); m._spread(1.0); var low: float = m.glass.get_shader_parameter("show"); m.anim.play("jump"); m._spread(1.0)
 		ok(m.anim.get_animation_list().size() > 30 and low == 0.0 and m.glass.get_shader_parameter("show") == 1.0, "%s: every move, and wings only in the air" % CharModel.OUTFITS[k]); m.free()
-	CharModel.outfit = ""
+	CharModel.outfit = "trail"
 
 func _pace(m: CharModel, sk: Skeleton3D, feet: Array, c: String) -> float:
 	var len_ := m.anim.get_animation(c).length; var n := 40; var all: Array[float] = []

@@ -2,6 +2,7 @@
 with a petal crown and ember eyes set deep under a bark brow."""
 import math
 
+from coat import vane
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -80,7 +81,7 @@ def build(kind="bramble"):
     m.SCALE = 1.0
     m.dense = lambda p: 1 + 0.5 * (p[:, 2] < -0.15) * (p[:, 1] > 0.45)
     m.SKIN = 0.035
-    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", MAW: "wet", FLESH: "wet", "*": "stone"}
+    m.surf = {THORN: "horn", PETAL: "cloth", PETAL_L: "cloth", MAW: "wet", FLESH: "wet", VINE: "wood", "*": "wood" if kind == "bramble" else "stone"}
     m.force_clay = True
     if kind in ("rimeling", "boulderling"):
         m.surf.update({THORN: "eye" if kind == "rimeling" else "stone", PETAL: "horn" if kind == "rimeling" else "stone", PETAL_L: "eye" if kind == "rimeling" else "stone"})
@@ -147,9 +148,7 @@ def build(kind="bramble"):
         a = i * 2 * math.pi / 7
         sa, ca = math.sin(a), -math.cos(a)
         q = bez((sa * 0.05, 0.95, ca * 0.05), (sa * 0.24, 1.10, ca * 0.24), (sa * 0.36, 0.98 + 0.05 * (i % 2), ca * 0.36), 6)
-        for k, p in enumerate(q):
-            t = k / 6
-            m.sphere(PETAL if t < 0.6 else PETAL_L, 0.085 * math.sin(math.pi * min(0.97, 0.22 + 0.76 * t)) + 0.006, T(*p) @ RY(-a) @ RX(-0.7 + 1.5 * t) @ S(1, 0.2, 0.9))
+        vane(m, PETAL, PETAL_L, q, 0.105, lambda t: (-sa * 0.5, 1, -ca * 0.5), notch=False, veins=True, n=5)
     m.blend = 0.02
     m.sphere(THORN, 0.06, T(0, 1.02, 0))
     for i in range(5 if kind == "bramble" else 0):

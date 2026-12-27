@@ -46,9 +46,9 @@ func _flap(dt: float) -> void:
 	var c := String(anim.current_animation); var up := c in ["glide", "jump", "fall"]; _beat += dt * (9.0 if up else (5.0 if c == "run" else 1.8)); var a := sin(_beat) * (0.42 if up else 0.12) + (0.10 if up else -0.18)
 	for w: Array in wings: (w[0] as Node3D).transform = w[1] * Transform3D(Basis(Vector3(0, 0, 1), a * w[2]), Vector3.ZERO)
 
-## What Fenna wears: "" is the leaf tunic, "trail" the traveller's coat, "dawn" the festival tunic.
+## What Fenna wears: "trail" is the traveller's coat she starts in, "" the leaf tunic, "dawn" the festival tunic.
 const OUTFITS := {"": "Leaf Tunic", "trail": "Trail Coat", "dawn": "Dawn Festival"}
-static var outfit := ""
+static var outfit := "trail"
 var glass: ShaderMaterial  # her wings, there only while she is in the air
 var _wings := 0.0
 func _spread(dt: float) -> void:
@@ -80,6 +80,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 				sm.shader = load("res://shaders/creature.gdshader") if id != "duskwarden" else _ghostly()
 				if n.begins_with("set_"):  # remade characters: one set of pictures for each kind of surface
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%s_%s.png" % [suit if "cloth" in n else id, n.substr(4), t]))
+				if "vane" in n or n == "lid": sm.set_shader_parameter("gloss", 0.62)
 				if "clay" in n:
 					var st := 2 if "stage2" in n else (1 if "stage1" in n else 0)
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
@@ -95,7 +96,9 @@ static func make(id: String, stage_ := 0) -> CharModel:
 	m.anim = s.find_child("AnimationPlayer", true, false)
 	for a in m.anim.get_animation_list():
 		if a in LOOPS: m.anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
-	if s.find_child("body", true, false) is MeshInstance3D and (s.find_child("body", true, false) as MeshInstance3D).get_blend_shape_count() > 0: m.face = Face.new(); m.face.of(s.find_child("body", true, false)); m.add_child(m.face)
+	for q: String in ["body", "lids"]: # what blinks and smiles
+		var mi := s.find_child(q, true, false) as MeshInstance3D
+		if mi and mi.get_blend_shape_count() > 0: m.face = Face.new(); m.face.of(mi); m.add_child(m.face)
 	m.anim.play("idle"); m._secondary(id)
 	return m
 

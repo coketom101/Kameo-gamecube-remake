@@ -2,6 +2,7 @@
 import math
 
 import moves
+from coat import web
 from k64blend import Model, T, S, RX, RY, RZ, loop, sinf, cosf
 from quad import absolute, spike, tube, bez
 
@@ -65,20 +66,13 @@ def build():
         m.blend = 0.02
         tube(m, BONE, [A, ((A[0] + W[0]) / 2, 1.09, 0.03), W], [0.050, 0.038, 0.032])
         m.blend = 0.008
-        for i in range(9):  # inner skin, between body and wrist
-            t = i / 8
-            top = (A[0] + (W[0] - A[0]) * t, 0.94 + 0.18 * t + 0.05 * math.sin(math.pi * t), 0.045)
-            bot = (sx * (0.15 + 0.32 * t), 0.66 - 0.08 * t + 0.06 * math.sin(math.pi * t), 0.11)
-            m.limb(WING if i % 3 else WING_L, top, bot, 0.030, 0.016)
+        top = [(A[0] + (W[0] - A[0]) * t, 0.94 + 0.18 * t + 0.05 * math.sin(math.pi * t), 0.045) for t in (i / 4 for i in range(5))]
+        bot = [(sx * (0.13 + 0.31 * t), 0.62 - 0.06 * t, 0.12 + 0.02 * t) for t in (i / 4 for i in range(5))]
+        web(m, WING, WING_L, [[t, tuple((t[k] + q[k]) / 2 + (0, 0, 0.03)[k] for k in range(3)), q] for t, q in zip(top, bot)], dip=0.04, billow=0.0, nu=2, nv=6)
         absolute(m, "tip_" + s)
         for i, q in enumerate(tips):
             tube(m, BONE, bez(W, ((W[0] + q[0]) / 2 + sx * 0.05, (W[1] + q[1]) / 2 + 0.05, 0.08), q, 5), [0.030, 0.025, 0.021, 0.017, 0.013, 0.006])
-        for a, b in zip(tips, tips[1:]):
-            for k in range(1, 7):
-                t = k / 7
-                e = [a[j] + (b[j] - a[j]) * t for j in range(3)]
-                p = [W[j] + (e[j] - W[j]) * (0.95 - 0.16 * math.sin(math.pi * t)) for j in range(3)]
-                m.limb(WING_L if k in (3, 4) else WING, W, tuple(p), 0.022, 0.015)
+        web(m, WING, WING_L, [bez(W, ((W[0] + q[0]) / 2 + sx * 0.05, (W[1] + q[1]) / 2 + 0.05, 0.08), q, 5) for q in tips], dip=0.20, billow=0.10)
         m.force_clay = False
         m.sphere(SPOT, 0.045, T(sx * 0.98, 0.86, 0.095) @ S(1, 1.2, 0.30), segs=10, rings=6)
         m.sphere(SPOT, 0.028, T(sx * 0.82, 0.78, 0.10) @ S(1, 1.2, 0.35), segs=8, rings=5)

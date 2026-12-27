@@ -116,12 +116,12 @@ static func _patterned(sh: Shader) -> Shader:
 
 static func _dyed(b: String, mi: MeshInstance3D) -> ArrayMesh:
 	var key := b + mi.name; if _cloth.has(key): return _cloth[key]
-	var am := ArrayMesh.new()
+	var am := ArrayMesh.new(); for i in mi.get_blend_shape_count(): am.add_blend_shape((mi.mesh as ArrayMesh).get_blend_shape_name(i))
 	for i in mi.mesh.get_surface_count():
 		var ar := mi.mesh.surface_get_arrays(i); var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var f := PackedFloat32Array(); f.resize(v.size() * 3)
 		for j in v.size(): f[j * 3] = v[j].x; f[j * 3 + 1] = v[j].y; f[j * 3 + 2] = v[j].z
 		ar[Mesh.ARRAY_CUSTOM0] = f; var fl := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT; if (ar[Mesh.ARRAY_BONES] as PackedInt32Array).size() == v.size() * 8: fl |= Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
-		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, fl); am.surface_set_material(i, mi.mesh.surface_get_material(i))
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, mi.mesh.surface_get_blend_shape_arrays(i), {}, fl); am.surface_set_material(i, mi.mesh.surface_get_material(i))
 	_cloth[key] = am; return am
 
 ## Turns the leader's model into the fusion.
