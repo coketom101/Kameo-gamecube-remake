@@ -36,10 +36,21 @@ changes. CC-BY and CC-BY-SA ask for credit, which the game gives on its Credits 
 The ten photo textures are repainted by `tools/free_textures.py`: their cracks and grain are kept, their colours are
 replaced with the game's palette.
 
+## Motions and the base figure (preview 10)
+| Files | Source | Author | Licence |
+|---|---|---|---|
+| people's motions in `tools/motion/src/` | "KayKit Character Animations", from the npm package `@nice2dev/assets-3d-games` 1.1.0 | Kay Lousberg | CC0 |
+| people's, animals' and monsters' motions in `tools/motion/src/` | Quaternius' animated packs, from the npm package `@netforge/asset-library-files` 0.2.0 | Quaternius | CC0 |
+| `tools/character/src/human.npz` (body, tights and shape targets) | MakeHuman / MPFB data, from the PyPI package `anny` 0.6.2 | the MakeHuman team | CC0 |
+
+Only the movement was taken from the first two, not their models. `tools/motion/build.py` fits it to our own skeletons.
+Fenna's figure is reshaped from the third by `tools/character/`; her face, hair, clothes, wings and colours are our own design.
+
 ## Made for this project (original reconstruction)
 | Files | Made by |
 |---|---|
 | `assets/models/*.glb` and their `_a`, `_n`, `_m` textures | `tools/sculpt/build.py` (sculpted, rigged, animated and texture-baked by script) |
+| `assets/models/fenna.glb`, `fenna_*` | `tools/character/build.py` (Blender), then `tools/motion/build.py` |
 | `assets/kits/*.glb` | `tools/sculpt/kits.py` (horns, wings, tails and back pieces for fusions) |
 | `assets/props/*.glb` | `tools/sculpt/props.py`, `tools/sculpt/ruins_props.py`, `tools/sculpt/village_props.py` |
 | `assets/world/*` | `tools/worldgen.py` (glade), `tools/canyongen.py` (canyon and cave), `tools/ruinsgen.py` (ruins), `tools/villagegen.py` (village) |

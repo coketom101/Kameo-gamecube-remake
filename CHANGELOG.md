@@ -1,5 +1,12 @@
 # Changelog
 
+## Godot preview 10 (2026-12-27): Fenna remade, and everybody walks forward
+- **Fixed: Fenna and most creatures walked backwards.** The hand-written motions swung hanging limbs the wrong way. A new test (`tests/gait.gd`) measures the feet of every character, so it cannot come back unseen.
+- **Real motions for every creature.** Free (CC0) motions by Kay Lousberg and Quaternius, fitted to every skeleton by our own tools, with our own where nothing free fits. Fenna has 39: walk, run, sneak, sidesteps, steps back, rolls in four directions, attack chains, hurt, falling down and more. Feet keep pace with the ground.
+- **Striking while running.** Attacks, throws and flinches play on the upper body while the legs keep going.
+- **Fenna remade in Blender.** A new body, face, layered hair, woven tunic, leaf skirt, stitched boots, wings and lantern, with fine relief painted for each material. Her body starts from the free (CC0) MakeHuman figure, reshaped to our own design. She blinks, smiles, cheers and looks fierce when she strikes.
+- The other characters keep their earlier sculpts for now; they follow in the same way.
+
 ## Godot preview 9 (2026-12-26): Any two, any three
 Almost every creature can now fuse with any other. The creatures, names and moves are an original reconstruction.
 - **Any two or three creatures fuse**, bosses included: 1,464 combinations. The one who leads gives the body, so the same three make three different creatures. Partners add horns, wings, tails, back pieces, colours, glowing veins, elements and what they can do in the world (fly, dive, burrow, light up the dark).

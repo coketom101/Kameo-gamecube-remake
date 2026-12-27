@@ -2,7 +2,7 @@
 
 _Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 
-## Godot version (preview 9, 2026-12-26)
+## Godot version (preview 10, 2026-12-27)
 On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a better-fitting engine, on Windows and Android. The first region is rebuilt in `godot/`.
 - **Verified:** `tests/route.gd` plays Whisperwood Glade from the start to the Heartstone, 32 of 32 checks. In-game screenshots were reviewed on the phone renderer. Both builds export; the APK's signature is valid and its packed files start without script errors on Linux.
 - **Preview 2 on a real phone:** Thomas ran it on his Android phone and said it runs smoothly and the buttons feel right.
@@ -14,6 +14,7 @@ On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a be
 - **Preview 6, verified by `tests/village.gd` and `tests/village_route.gd`:** all three village waygates both ways, talking (buttons and touch), each of the seven quests from the first word to its reward, Nib's hiding places, three companions at once, the Great Tree's three stages, the Tasks page, saving halfway through quests, and a walk along every road.
 - **Preview 7, verified by `tests/bonds.gd`:** what fills the bond, all 22 team attacks (each hurts a Thornling), fusing by button in every way (two out, in one half's form, from the pouch), becoming and parting, running out, travelling and fainting while fused, both elements against shells, the nine new moves, flight with fire, Root Charge through cracked rock, seed beds, rods, diving, the touch buttons, the creature book, Olm's lesson and saving.
 - **Preview 8, verified by `tests/story.gd` and the four route walks with the scenes on:** every scene plays to its end by itself with the right number of shots and lines, the camera stays above the ground, skipping (keys and touch) loses nothing, boss scenes lead into the fight and play once, growing has no scene in a fight, and the save remembers what was seen.
+- **Preview 10, verified by `tests/gait.gd`:** every character's feet move the right way in walk, run and charge; every character has its minimum of clips; Fenna blinks, looks fierce when she strikes and calms down. The mechanics, route, canyon, ruins, village, story and bonds suites passed again with the new Fenna. Looked at in rendered pictures: all her poses, her five expressions, creatures running. Not run on a phone yet. Fenna's lips can move for talking, but she has no spoken lines yet.
 - **Preview 9, verified by `tests/bonds.gd` (groups `mixes` and `moves`):** every power of every creature does its job, pairs and triples fuse with bosses in them, the leader changes the result, a third creature joins, swapping powers by key and touch, the Mix page and saving the chosen mix. About 95 fusions were looked at in the viewer, not all of them; a piece may sit badly on some of the others.
 - **Not ported yet:** Springhop, Pyrowing and Abysshell, companion temperaments and orders, and every other region.
 

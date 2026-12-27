@@ -553,6 +553,13 @@ class Fenna:
         e = F.eye["l"][0][1]
         for az, y, w, l, s in ((46, e - 0.012, 0.024, 0.034, 0.95), (33, e + 0.044, 0.022, 0.026, 1.06), (12, e + 0.052, 0.024, 0.022, 0.96), (-3, e + 0.044, 0.026, 0.028, 1.05), (-19, e + 0.038, 0.027, 0.024, 0.98), (-34, e + 0.024, 0.028, 0.030, 1.06), (-50, e - 0.030, 0.027, 0.036, 1.0)):
             self.lock(part + (az - part) * 0.12, 9, az, y, w, l, 0.0, shade=s, wave=0.004)
+        # pointed ears that come out between the locks
+        for sx in (1, -1):
+            root = self.skull([sx, -0.10, -0.10], np.array(-0.004))
+            d = unit(np.array([sx * 0.80, 0.42, -0.42]))
+            ear = self.petal(root, d, [sx * 0.35, 0.10, 1.0], 0.128, 0.030, curl=0.10, cup=0.42, n=14, m=8, point=True)
+            ear.c = ear.c * (1 - 0.16 * smooth(0.5, 0.0, np.abs(ear.q[:, 1] * 2 - 1)))[:, None] ** np.array([0.4, 1.2, 1.2])
+            self.put(ear.hem(0.007) if hasattr(ear, "hem") else ear, "skin", "skin", bone="head", dens=1.0, name="ear")
         # a cowlick and the sprig
         J_ = J["sprig"]
         root = self.skull([0.02, 1, 0.05], np.array(0.026))

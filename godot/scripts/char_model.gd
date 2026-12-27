@@ -24,6 +24,8 @@ var base := ""  # whose skeleton and clips it has
 var _busy := 0.0
 var _last := {}  # the clips played last, so that the same one does not come twice in a row
 
+## A little light of their own, so that skin stays warm and eyes stay bright in the shade.
+const FILL := {"set_skin": 0.17, "set_eye": 0.22, "set_hair": 0.08, "set_cloth": 0.06}
 static var _none: ShaderMaterial
 ## One shared material that draws nothing, for the parts of later shapes.
 static func _hidden() -> ShaderMaterial:
@@ -74,6 +76,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
 				sm.set_shader_parameter("rim_strength", look.rim)
 				if look.has("rimc"): sm.set_shader_parameter("rim_color", look.rimc)
+				if FILL.has(n): sm.set_shader_parameter("emit", FILL[n]); if n == "set_skin": sm.set_shader_parameter("rim_strength", look.rim * 0.55); sm.set_shader_parameter("rim_color", Color(1.0, 0.80, 0.66))
 				if "glow" in n: sm.set_shader_parameter("emit", look.get("emit", 1.6)); m.glow.append(sm)
 				m.mats.append(sm)
 			var hidden := ("stage1" in n and stage_ < 1) or ("stage2" in n and stage_ < 2)

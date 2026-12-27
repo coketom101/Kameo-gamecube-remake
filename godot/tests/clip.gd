@@ -12,7 +12,7 @@ func rec(secs: float, b := {}, turn := 0.0) -> void:
 		var o := b.duplicate(); if not o.has("move"): o.move = Vector3.ZERO
 		p.bot = o; for key in ["attack", "special", "jump", "power", "ultra"]: b.erase(key)
 		if turn != 0.0: g.cam_yaw += turn / fps
-		g.mouse_idle = 0; p.invuln = 99; await process_frame; if zoom > 0: g.cam.fov = zoom
+		g.mouse_idle = 0; p.invuln = 99; await process_frame; if zoom != 0: g.cam.fov = maxf(zoom, 1.0)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%04d.jpg" % [dir, k], 0.93); k += 1
 func way(yaw: float, extra := {}) -> Dictionary:
@@ -112,6 +112,22 @@ func _initialize() -> void:
 			"x_new1": for id: String in ["forgefang", "briardrake"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.4, {"ultra": true})
 			"x_new2": for id: String in ["auroramane", "bastionback", "stormwarden"]: await show.call(id, 1.3); g.cam_yaw = 0.0; crowd.call(35.0, 30); p.energy = 1; await rec(2.0, {"ultra": true})
 			"x_many": for l: Array in [["clingtail", "magmaback"], ["emberclaw", "lumisprite"], ["burrowfang", "stormtail"], ["duskwarden", "thornroot"], ["tidefin", "prismgolem"], ["stonehorn", "galecrest"], ["frostmaw", "emberclaw", "thornroot"], ["lumisprite", "duskwarden", "frostmaw"], ["magmaback", "galecrest", "tidefin"], ["karstback", "clingtail", "stormtail"]].slice(int(OS.get_environment("SKIP"))): await show.call(Mix.of(l), 0.8)
+		quit(); return
+	if a[1].begins_with("w_"):  # everybody's motions, and Fenna's face
+		for e: Node in g.enemies: if e is Thornling: e.queue_free()
+		g.enemies.assign(g.enemies.filter(func(e: Foe) -> bool: return e is not Thornling)); g.unlocked.assign(["fenna"] + Mix.PART.keys()); g.hud.ban.modulate.a = 0; g.hud.msg_t = 0
+		match a[1]:
+			"w_walk": await put(-7, 28, PI + 0.7, "fenna", -0.06); g.cam_yaw = 0.95; zoom = 14.0; await rec(3.4, {"move": Vector3(0.27, 0, 0.32)}, -0.22); await rec(2.6, {"move": Vector3(0.27, 0, 0.32)}, -0.9)
+			"w_run": await put(-3, 48, 0.0, "fenna", -0.08); g.cam_yaw = PI / 2; zoom = 46.0; await rec(2.6, way(0.0), -0.2); await rec(0.7, way(0.0, {"jump": true, "hold": true})); await rec(1.3, way(0.0), -0.5)
+			"w_face": await put(-5.6, 29.8, PI + 0.7, "fenna", 0.02); g.cam_yaw = 1.0; g.hud.play.visible = false; zoom = -1.0; p.model.face.set("_wait", 0.8); await rec(2.2, {}, -0.12); p.model.once("cheer", 1.8); await rec(2.2, {}, -0.12)
+			"w_fight":
+				await put(-4, 33, 0.0, "fenna", -0.12); var e: Foe = foe.call("thornling", -4.0, 27.5, 90); e.t = 6.0; g.lock = e; zoom = 50.0; await rec(0.9, {"move": Vector3(0.8, 0, 0)}); await rec(0.9, {"move": Vector3(-0.8, 0, 0)}); await rec(0.7, {"move": Vector3(-1, 0, 0), "dodge": true})
+				await rec(0.7, {"move": Vector3(0, 0, 0.7)}); 
+				for i in 3: await rec(0.4, {"attack": true})
+				await rec(0.9, {"move": Vector3(0, 0, -1)})
+			"w_all":
+				for id: String in ["stonehorn", "emberclaw", "tidefin", "thornroot", "stormtail", "frostmaw", "burrowfang", "magmaback", "bramblemaw", "duskwarden"]:
+					await put(-3, 47, 0.0, id, -0.10); g.cam_yaw = PI / 2 + 0.5; zoom = 50.0; g.cam_dist = 5.0; await rec(1.5, way(0.0), -0.3)
 		quit(); return
 	if a[1] in ["night", "grow", "spark", "still", "volt", "dusk", "shade"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("ruins"); g.world.quality(1); g.flags.merge({"still_hint": true, "volt_hint": true, "dusk_hint": true}); g.hud.msg_t = 0
