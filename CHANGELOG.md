@@ -1,5 +1,13 @@
 # Changelog
 
+## Godot preview 11 (2026-12-27): Everyone remade
+All designs are an original reconstruction.
+- **Fenna looks human.** Natural proportions, longer hair with a braid, and wings that show only while she is in the air.
+- **Three outfits:** the green Trail Coat she starts in, the blue Leaf Tunic and the Dawn Festival tunic. The Outfit button in the pause menu changes them; the choice is saved.
+- **The five villagers remade in Blender** with new clothes and faces that blink, speak and show their mood.
+- **Every creature, enemy, boss and special fusion re-sculpted.** Bodies are smoother, with a pass of fine detail on each surface: locks of fur, layered feathers, wing skin, leaves, bark, wrinkled hide, scales and cracked stone.
+- **Creatures blink**, fusions of two or three included.
+
 ## Godot preview 10 (2026-12-27): Fenna remade, and everybody walks forward
 - **Fixed: Fenna and most creatures walked backwards.** The hand-written motions swung hanging limbs the wrong way. A new test (`tests/gait.gd`) measures the feet of every character, so it cannot come back unseen.
 - **Real motions for every creature.** Free (CC0) motions by Kay Lousberg and Quaternius, fitted to every skeleton by our own tools, with our own where nothing free fits. Fenna has 39: walk, run, sneak, sidesteps, steps back, rolls in four directions, attack chains, hurt, falling down and more. Feet keep pace with the ground.

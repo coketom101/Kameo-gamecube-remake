@@ -50,7 +50,7 @@ def crown(m, c, r, n, L, seed=0.0):
         t = (i + 0.5) / n
         a, u = i * 2.4 + seed, math.acos(1 - 1.55 * t)
         d = (math.sin(u) * math.cos(a), math.cos(u), math.sin(u) * math.sin(a))
-        leaf(m, (LEAF, LEAF_L, MOSS, LEAF)[i % 4], (c[0] + d[0] * r, c[1] + d[1] * r * 0.72, c[2] + d[2] * r), math.atan2(-d[0], -d[2]), 0.6 * d[1] - 0.15, L)
+        leaf(m, (LEAF, LEAF_L, MOSS, LEAF)[i % 4], (c[0] + d[0] * r, c[1] + d[1] * r * 0.72, c[2] + d[2] * r), math.atan2(-d[0], -d[2]), 0.70 * (math.asin(max(-1, min(1, d[1]))) - math.pi / 2), L * 1.45)
 
 
 def build():

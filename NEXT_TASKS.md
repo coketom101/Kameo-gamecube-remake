@@ -8,7 +8,7 @@ Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable p
 4. Done: team attacks for every pair of elements and three fusion forms (preview 7). Get his view on his phone: whether the bond fills at the right pace, whether 45 seconds is long enough, and which pairs he wants next.
 5. Done: story scenes (preview 8). Get his view: whether they are too long, and whether he wants voices or more of them.
 6. Done: any two or three creatures fuse, three powers for everyone (preview 9). Get his view: which mixes look wrong, which deserve a sculpt of their own, and the balance of the new powers. Give Swap a gamepad button.
-7. Under way (Thomas, 2026-12-27): every character remade in Blender with a skeleton, more motions and a last pass of fine detail. Done: motions for everyone and Fenna (preview 10). Next: the five villagers with `godot/tools/character`, then the creatures and bosses. Get his view of the new Fenna first where it changes the style.
+7. Done in preview 11 (get his view on his phone, frame rate too): every character remade in Blender with a skeleton, more motions and a last pass of fine detail. Done: motions for everyone and Fenna (preview 10). Villagers, creatures, enemies, bosses and special fusions followed in preview 11. Left over: the parts that ordinary fusions borrow (`godot/tools/sculpt/kits.py`) and jaws that open without stretching. Get his view of the new Fenna first where it changes the style.
 8. Port the remaining three creatures (Springhop, Pyrowing, Abysshell). Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).
 9. Replace the synthesised sound effects that are left (`.wav` files) with free ones.
 

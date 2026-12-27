@@ -24,11 +24,11 @@ godot --headless --path godot --export-release Windows        # to build/windows
 godot --headless --path godot --export-debug Android          # to build/android, needs an Android SDK and a debug keystore
 ```
 
-Remade characters (Fenna so far): `python3 tools/character/build.py fenna` builds the model in Blender, then `python3 tools/motion/build.py fenna` gives it its clips. `tests/gait.gd` checks that everybody's feet move the right way.
+Fenna and the villagers: `python3 tools/character/build.py fenna` (also `fenna_trail`, `fenna_dawn`, `tansy` and the others) builds the model in Blender, then `python3 tools/motion/build.py fenna` gives it its clips. `tests/gait.gd` checks that everybody's feet move the right way.
 
 The other models are scripts too. `python3 tools/sculpt/build.py emberclaw` (needs the `bpy`, `scikit-image`, `scipy` and `pillow` packages)
 builds a signed-distance clay sculpt, reduces it to a game mesh, and bakes colour, normal and gloss textures from the
-sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py`, `tools/canyongen.py`, `tools/ruinsgen.py` and `tools/villagegen.py` for the land.
+sculpt. Set `TEX=512` for quick tries. `tools/sculpt/props.py` does the same for trees and rocks, `tools/worldgen.py`, `tools/canyongen.py`, `tools/ruinsgen.py` and `tools/villagegen.py` for the land. `tools/sculpt/coat.py` adds locks of fur, feathers, leaves, wing skin and blinking lids. Run `tools/motion/build.py` for the model afterwards.
 What the villagers say and ask for is in `scripts/quests.gd`. The bond, the team attacks and the fusions are in `scripts/bonds.gd`, the story scenes in `scripts/story.gd`.
 A fusion without a sculpt of its own is put together by `scripts/mix.gd` from the leader's model and the pieces in `assets/kits`, which `python3 tools/sculpt/kits.py` makes.
 

@@ -183,7 +183,7 @@ def build():
         t = (i + 0.5) / 52
         a, u = i * 2.4, math.acos(1 - 1.35 * t)
         d = (math.sin(u) * math.cos(a), math.cos(u), math.sin(u) * math.sin(a))
-        leaf(m, (LEAF, LEAF_L, MOSS, LEAF)[i % 4], (d[0] * 0.46, 1.98 + d[1] * 0.26, -0.44 + d[2] * 0.40), math.atan2(-d[0], -d[2]), 0.55 * d[1] - 0.2, 0.27)
+        leaf(m, (LEAF, LEAF_L, MOSS, LEAF)[i % 4], (d[0] * 0.46, 1.98 + d[1] * 0.26, -0.44 + d[2] * 0.40), math.atan2(-d[0], -d[2]), 0.70 * (math.asin(max(-1, min(1, d[1]))) - math.pi / 2), 0.36)
     m.force_clay = False
     for i in range(22):
         t = (i + 0.5) / 22
