@@ -33,24 +33,24 @@ class Look:
         self.fig, self.F = fig, fig.F
 
     def skin(self, t):
-        F, p = self.F, t.p
+        F, p, k_ = self.F, t.p, getattr(self.fig, "k", 1.0)
         col = np.tile([0.905, 0.675, 0.545], (len(p), 1))
         col = mix(col, [0.945, 0.735, 0.610], smooth(0.35, 0.7, fbm(f32(p * 14), 2)) * 0.5)
         red = np.zeros(len(p))
         e = F.eye["l"][0]
         r = F.eye["l"][1]
         for sx in (-1, 1):
-            red += 0.60 * np.exp(-(((p[:, 0] - sx * 0.064) / 0.024) ** 2 + ((p[:, 1] - e[1] + 0.047) / 0.017) ** 2)) * (p[:, 2] > 0.05)
-            ear = np.exp(-(((p[:, 0] - sx * 0.125) / 0.022) ** 2)) * smooth(e[1] - 0.05, e[1] + 0.04, p[:, 1]) * (p[:, 1] < e[1] + 0.09)
+            red += 0.34 * np.exp(-(((p[:, 0] - sx * 0.064 * k_) / (0.024 * k_)) ** 2 + ((p[:, 1] - e[1] + 0.047 * k_) / (0.017 * k_)) ** 2)) * (p[:, 2] > 0.05)
+            ear = np.exp(-(((p[:, 0] - sx * 0.125 * k_) / (0.022 * k_)) ** 2)) * smooth(e[1] - 0.05 * k_, e[1] + 0.01 * k_, p[:, 1]) * (p[:, 1] < e[1] + 0.05 * k_)
             red += 0.55 * ear
-        red += 0.40 * np.exp(-((p[:, 0] / 0.012) ** 2 + ((p[:, 1] - e[1] + 0.040) / 0.012) ** 2)) * (p[:, 2] > 0.10)
+        red += 0.40 * np.exp(-((p[:, 0] / (0.012 * k_)) ** 2 + ((p[:, 1] - e[1] + 0.045 * k_) / (0.012 * k_)) ** 2)) * (p[:, 2] > 0.10 * k_)
         for l in "lr":
             for b, k in (("fing2_", 0.5), ("thumb2_", 0.45), ("fing1_", 0.25)):
                 red += k * np.exp(-(np.linalg.norm(p - F.J[b + l], axis=1) / 0.022) ** 2)
         col = mix(col, [0.86, 0.40, 0.31], np.clip(red, 0, 0.75))
         # freckles over the nose and the cheeks
-        fr = smooth(0.70, 0.80, noise(f32(p * 190 + 3.1))) * np.exp(-((np.abs(p[:, 0]) - 0.030) / 0.030) ** 2 - ((p[:, 1] - e[1] + 0.036) / 0.013) ** 2) * (p[:, 2] > 0.08)
-        col = mix(col, [0.68, 0.38, 0.24], fr * 0.22)
+        fr = smooth(0.70, 0.80, noise(f32(p * 430 + 3.1))) * np.exp(-((np.abs(p[:, 0]) - 0.030 * k_) / (0.030 * k_)) ** 2 - ((p[:, 1] - e[1] + 0.036 * k_) / (0.013 * k_)) ** 2) * (p[:, 2] > 0.08)
+        col = mix(col, [0.68, 0.38, 0.24], fr * 0.34)
         # round the eyes: a warm shade in the fold and a dark edge on the lids
         for l in "lr":
             c, r = F.eye[l]
@@ -62,10 +62,10 @@ class Look:
         L = F.lips
         x, y0 = p[:, 0], np.interp(p[:, 0], L[:, 0], L[:, 1:].mean(1))
         w = L[-1, 0] + 0.002
-        k = np.sqrt(np.clip(1 - (x / w) ** 2, 0, 1))
+        k = np.clip(1 - (x / w) ** 2, 0, 1) ** 0.62
         dy = p[:, 1] - y0
-        bow = 0.0092 * k + 0.0014 * np.exp(-((np.abs(x) - 0.007) / 0.004) ** 2)
-        lip = np.where(dy > 0, 1 - smooth(bow * 0.75, bow * 1.1 + 1e-5, dy), 1 - smooth(0.0135 * k * 0.80, 0.0135 * k * 1.08 + 1e-5, -dy)) * (k > 0) * (p[:, 2] > 0.09)
+        bow = 0.0072 * k + 0.0014 * np.exp(-((np.abs(x) - 0.007) / 0.004) ** 2)
+        lip = np.where(dy > 0, 1 - smooth(bow * 0.75, bow * 1.1 + 1e-5, dy), 1 - smooth(0.0100 * k * 0.80, 0.0100 * k * 1.08 + 1e-5, -dy)) * (k > 0) * (p[:, 2] > 0.07)
         col = mix(col, [0.76, 0.32, 0.29], lip * 0.80)
         deep = lip * np.exp(-(dy / 0.0012) ** 2)
         col = mix(col, [0.45, 0.15, 0.14], deep * 0.85)
@@ -145,6 +145,9 @@ class Look:
 
     def leafdeep(self, t):
         return self._leaf(t, [0.05, 0.14, 0.40], [0.11, 0.30, 0.64], [0.28, 0.52, 0.85], self.GOLD, 9, 1)
+
+    def blossom(self, t):
+        return mix([1.0, 0.98, 0.94], [0.98, 0.80, 0.84], smooth(0.5, 0.0, t.q[:, 0])), 0.0, 0.6, 0.0, 0.8
 
     def leafgreen(self, t):
         return self._leaf(t, [0.24, 0.50, 0.10], [0.52, 0.80, 0.20], [0.78, 0.93, 0.45], [0.60, 0.85, 0.28], 7, 0)

@@ -145,6 +145,10 @@ def paint(fig, own, size):
         t.w = {"arm": (at(p.W[:, arm])).sum(1)}
         t.deep = at(p.deep[:, None].astype(float))[:, 0] > 0.5 if hasattr(p, "deep") else np.zeros(len(px), bool)
         col, h, r, m, rim = getattr(L, p.look)(t)
+        dye = getattr(fig, "dye", {}).get(p.look)
+        if dye is not None:  # another outfit in the same cut
+            lum = col @ np.array([0.3, 0.59, 0.11])
+            col = np.asarray(dye) * (0.30 + 0.70 * lum / max(lum.mean(), 1e-3))[:, None]
         A[px] = np.clip(col * t.c, 0, 1)
         H[px] = h
         M[px] = np.stack([np.broadcast_to(np.asarray(x, "f4"), (len(px),)) for x in (rim, r, m)], 1)
@@ -241,8 +245,9 @@ def png(path, x):
 
 def main(name):
     human.pack(shapes.USED) if os.path.isdir(human.RAW) else None
-    mod = importlib.import_module(name if os.path.exists(os.path.join(HERE, name + ".py")) else "people")
-    fig = mod.make(name) if hasattr(mod, "WHO") else mod.make()
+    base_, _, outfit = name.partition("_")
+    mod = importlib.import_module("fenna" if base_ == "fenna" else "people")
+    fig = mod.make(outfit or "leaf") if base_ == "fenna" else mod.make(name)
     SIZE.update(getattr(fig, "SIZE", {}))
     sets = {}
     for p in fig.parts:
@@ -262,6 +267,8 @@ def main(name):
     ao = shade(fig, sets)
     base = os.path.join(OUT, name + "_")
     for s in ("skin", "cloth"):
+        if outfit and s == "skin":
+            continue  # the same skin under every outfit
         A, H, M, D, on = pic[s]
         a = np.asarray(Image.fromarray(ao[s]).resize((SIZE[s], SIZE[s]), Image.BICUBIC))
         a = np.where(on, a, 1)
@@ -272,7 +279,14 @@ def main(name):
         A, M, H, D = grow(on, A, M, H, D)
         png(base + s + "_a.png", A)
         png(base + s + "_n.png", relief(H, D))
-        png(base + s + "_m.png", M)
+        png(base + s + "_m.png", M.reshape(M.shape[0] // 2, 2, M.shape[1] // 2, 2, 3).mean((1, 3)))  # gloss needs less detail
+    if not outfit:
+        extras(fig, base)
+    export(fig, sets, ao, name)
+
+
+def extras(fig, base):
+    """Hair and eyes."""
     A, H, r, m, rim = surface.hair(SIZE["hair"], getattr(fig, "HAIR", surface.COPPER))
     png(base + "hair_a.png", A)
     n = relief(H, np.full(H.shape, SIZE["hair"] / 4 / 0.075))
@@ -282,6 +296,9 @@ def main(name):
     png(base + "eye_a.png", A)
     png(base + "eye_n.png", np.broadcast_to([0.5, 0.5, 1.0], A.shape))
     png(base + "eye_m.png", np.stack([np.broadcast_to(x, H.shape) for x in (rim, r, m)], -1))
+
+
+def export(fig, sets, ao, name):
     if hasattr(fig, "finish"):
         fig.finish()
     meshes = []

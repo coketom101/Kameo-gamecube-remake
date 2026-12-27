@@ -9,16 +9,23 @@ from person import Person
 from forge import Skin, Part, ball, frames, grid, outwards, smooth, spline, tube, unit
 
 Y = np.array([0, 1.0, 0])
-EXTRA = [("hair_l1", "head", (0.105, 1.36, 0.05)), ("hair_l2", "hair_l1", (0.125, 1.26, 0.06)), ("hair_r1", "head", (-0.105, 1.36, 0.05)), ("hair_r2", "hair_r1", (-0.125, 1.26, 0.06)),
-         ("hair_b1", "head", (0, 1.34, -0.09)), ("hair_b2", "hair_b1", (0, 1.24, -0.11)), ("sprig", "head", (0, 1.52, 0.0)), ("lantern", "hips", (-0.135, 0.80, 0.03)),
+EXTRA = [("hair_l1", "head", (0.085, 1.33, 0.04)), ("hair_l2", "hair_l1", (0.100, 1.23, 0.05)), ("hair_r1", "head", (-0.085, 1.33, 0.04)), ("hair_r2", "hair_r1", (-0.100, 1.23, 0.05)),
+         ("hair_b1", "head", (0, 1.32, -0.065)), ("hair_b2", "hair_b1", (0, 1.22, -0.085)), ("sprig", "head", (0.088, 1.385, 0.03)), ("lantern", "hips", (-0.135, 0.80, 0.03)),
          ("wing_l", "chest", (0.03, 1.07, -0.075)), ("wing_r", "chest", (-0.03, 1.07, -0.075)), ("wing2_l", "chest", (0.028, 1.02, -0.07)), ("wing2_r", "chest", (-0.028, 1.02, -0.07))]
 
 
-HAIRLINE = ([0, 30, 55, 75, 95, 130, 180], [0.088, 0.084, 0.062, 0.030, 0.0, -0.07, -0.085])  # round the head, metres above its middle
+HAIRLINE = ([0, 30, 55, 75, 95, 130, 180], [0.076, 0.072, 0.052, 0.022, -0.004, -0.060, -0.072])  # round the head, metres above its middle
+
+
+K = 0.77  # her head against the larger one of the first remake, for which the hair was measured
 
 
 class Fenna(Person):
-    def __init__(self, more={}):
+    k = K
+
+    HAIR = ([0.30, 0.085, 0.035], [0.72, 0.29, 0.10], [0.98, 0.60, 0.27])
+
+    def __init__(self, more={}, outfit="leaf"):
         shape = dict(shapes.FENNA)
         for k, v in more.items():
             shape[k] = shape.get(k, 0) + v
@@ -40,6 +47,9 @@ class Fenna(Person):
         self.face()
         self.hair()
         self.wings()
+        if outfit != "leaf":
+            import outfits
+            outfits.dress(self, outfit)
 
     # ---- helpers ----
     def body(self):
@@ -74,13 +84,13 @@ class Fenna(Person):
         d = p.v - self.mid
         az = np.degrees(np.abs(np.arctan2(d[:, 0], d[:, 2])))
         head = self.w(p.W, "head") > 0.9
-        hid = head & (d[:, 1] > np.interp(az, *HAIRLINE) + 0.035) & (np.abs(p.v[:, 0]) < 0.105)
+        hid = head & (d[:, 1] > np.interp(az, *HAIRLINE) + 0.027) & (np.abs(p.v[:, 0]) < 0.081)
         p = p.take(~hid[p.f].all(1))
         d = p.v - self.mid
         az = np.degrees(np.abs(np.arctan2(d[:, 0], d[:, 2])))
-        face = ((self.w(p.W, "head") > 0.8) & (az < 68) & (d[:, 1] > -0.150))[p.f].all(1)
+        face = ((self.w(p.W, "head") > 0.8) & (az < 68) & (d[:, 1] > -0.118))[p.f].all(1)
         a, b = p.take(face), p.take(~face)
-        q = Part(np.concatenate([a.v, b.v]), np.concatenate([a.f, b.f + len(a.v)]), np.concatenate([a.W, b.W]), look="skin", uv=np.concatenate([a.uv * 2.3, b.uv + 9]))
+        q = Part(np.concatenate([a.v, b.v]), np.concatenate([a.f, b.f + len(a.v)]), np.concatenate([a.W, b.W]), look="skin", uv=np.concatenate([a.uv * 2.9, b.uv + 9]))
         q.src = np.concatenate([a.src, b.src])
         return q
 
@@ -323,32 +333,33 @@ class Fenna(Person):
             up = spline(up, 17)
             t = np.linspace(0, 1, 17)
             o = np.array([0, 0.25, 1.0]) + np.array([sx * 0.6, 0.2, 0]) * t[:, None]
-            ln = r * (0.17 + 0.16 * t) * smooth(-0.1, 0.12, t) + r * 0.30 * smooth(0.72, 1.0, t)
+            ln = r * (0.20 + 0.18 * t) * smooth(-0.1, 0.12, t) + r * 0.22 * smooth(0.72, 1.0, t)
             a_, b_ = up - Y * 0.0008 - unit(o) * 0.002, up + unit(o) * ln[:, None] + Y * (ln * 0.42 + 0.0005)[:, None]
-            P = np.stack([a_, (a_ + b_) / 2 - Y * (ln * 0.08)[:, None], b_, (a_ + b_) / 2 + Y * 0.0036, a_ + Y * 0.0042, a_], 1)
+            P = np.stack([a_, (a_ + b_) / 2 - Y * (ln * 0.08)[:, None], b_, (a_ + b_) / 2 + Y * 0.0018, a_ + Y * 0.0020, a_], 1)
             self.put(grid(P, flip=sx > 0), "lash", "eye", bone="head")
             # brow
             m = c + [0, r * 0.80, r * 0.9]
-            pts = np.array([m + [sx * -0.028, 0.017, 0.010], m + [sx * -0.008, 0.026, 0.008], m + [sx * 0.014, 0.027, -0.002], m + [sx * 0.033, 0.017, -0.016]])
+            pts = np.array([m + [sx * -0.018, 0.0080, 0.008], m + [sx * -0.004, 0.0135, 0.006], m + [sx * 0.012, 0.0145, -0.002], m + [sx * 0.027, 0.0070, -0.012]])
             b = spline(pts, 12)
             self.brow_on(b)
             t = np.linspace(0, 1, 12)
-            self.put(tube(b, 0.0026 + 0.0046 * np.sin(np.pi * (0.22 + 0.74 * t)) ** 1.0 * (1 - 0.5 * t), 0.0026 * (1 - 0.6 * t), unit(b - (c + [0, 0, -0.04])), 6), "brow", "eye", bone="head")
+            self.put(tube(b, 0.0018 + 0.0040 * np.sin(np.pi * (0.22 + 0.74 * t)) ** 1.0 * (1 - 0.5 * t), 0.0028 * (1 - 0.6 * t), unit(b - (c + [0, 0, -0.04])), 6), "brow", "eye", bone="head")
 
     def scalp(self):
         F = self.F
         body = F.H.span("body")
         v = F.v[body]
         m = (F.W[body][:, self.B.index("head")] > 0.9) & (v[:, 1] > F.eye["l"][0][1] - 0.03)
-        ear = np.abs(v[:, 0]) > 0.108
+        ear = np.abs(v[:, 0]) > 0.084
         v = v[m & ~ear]
         self.top = v[:, 1].max()
-        self.mid = np.array([0, F.eye["l"][0][1] + 0.020, (v[:, 2].max() + v[:, 2].min()) / 2 - 0.004])
+        self.mid = np.array([0, F.eye["l"][0][1] + 0.0155, (v[:, 2].max() + v[:, 2].min()) / 2 - 0.004])
         from scipy.spatial import cKDTree
         d = unit(v - self.mid)
         self._t, self._r = cKDTree(d), np.linalg.norm(v - self.mid, axis=1)
 
     def lock(self, az0, pol0, az1, y1, wide, lift=0.012, flip=0.03, n=16, thick=0.36, shade=1.0, wave=0.0, bone="", hug=1.0):
+        wide, lift, flip = wide * K * 1.12, lift * K, flip * K
         """One lock: from (azimuth, angle from the crown) round the head to azimuth az1 and down to height y1. Azimuth 0 is the front."""
         t = np.linspace(0, 1, 24)
         c = []
@@ -362,7 +373,7 @@ class Fenna(Person):
             u = min(s / k, 1.0)
             az = np.radians(az0 + (az1 - az0) * smooth(0, 1, min(1, s * 1.15)))
             if y1 > side[1]:
-                pol = p0 + (np.arccos(np.clip((y1 - self.mid[1]) / 0.15, -1, 1)) - p0) * s
+                pol = p0 + (np.arccos(np.clip((y1 - self.mid[1]) / 0.115, -1, 1)) - p0) * s
                 q = self.skull([np.sin(az) * np.sin(pol), np.cos(pol), np.cos(az) * np.sin(pol)], np.array(lift * (-0.3 + 1.6 * min(1, s * 2.6) ** 0.7 - 0.75 * s ** 2)))
             else:
                 pol = p0 + (pmax - p0) * u
@@ -370,7 +381,7 @@ class Fenna(Person):
                 if s > k:
                     v = (s - k) / max(1 - k, 1e-6)
                     o = np.array([np.sin(az), 0, np.cos(az)])
-                    q = q - Y * drop * v + o * (flip * v ** 2.2 - 0.022 * hug * np.sin(np.pi * min(1, v * 0.9)))
+                    q = q - Y * drop * v + o * (flip * v ** 2.2 - 0.017 * hug * np.sin(np.pi * min(1, v * 0.9)))
             c.append(q)
         c = gaussian_filter1d(np.array(c), 1.3, axis=0, mode="nearest")
         c = spline(c, n)
@@ -403,11 +414,11 @@ class Fenna(Person):
         F = self.F
         # a cap close to the skin, so that no skin shows between the locks
         J = F.J
-        p = self.cut("body", lambda p: (self.w(p.W, "head") > 0.6) & (p.v[:, 1] > J["head"][1] - 0.06) & (np.abs(p.v[:, 0]) < 0.115), "hair")
+        p = self.cut("body", lambda p: (self.w(p.W, "head") > 0.6) & (p.v[:, 1] > J["head"][1] - 0.06) & (np.abs(p.v[:, 0]) < 0.0885), "hair")
         d = p.v - self.mid
         az = np.degrees(np.abs(np.arctan2(d[:, 0], d[:, 2])))
         line = np.interp(az, *HAIRLINE)
-        p.relax(3, 0.4).inflate(0.010 + 0.016 * smooth(0.08, 0.15, d[:, 1]))
+        p.relax(3, 0.4).inflate(0.008 + 0.012 * smooth(0.06, 0.115, d[:, 1]))
         p = p.clip(line - (p.v[:, 1] - self.mid[1]))
         p.q = np.stack([(np.degrees(np.arctan2(p.v[:, 0], p.v[:, 2] - self.mid[2])) + 180) / 360 * 6, (p.v[:, 1] - 1.2) * 4], 1)
         p.uv = None
@@ -417,47 +428,68 @@ class Fenna(Person):
         part = 24  # the parting lies over her left eye
         neck = J["neck"][1]
         side = lambda az: "hair_l" if 20 < az < 125 else ("hair_r" if -125 < az < -20 else "hair_b")
-        # lowest row: long locks at the nape and the sides
-        for i, az in enumerate(np.linspace(-172, 180, 15)):
-            if abs(az) < 62:
+        back = lambda az: smooth(75, 130, abs(az))  # longer behind, where it falls over the shoulders
+        for i, az in enumerate(np.linspace(-172, 180, 19)):  # the lowest row
+            if abs(az) < 64:
                 continue
-            self.lock(az * 0.9, 58, az + jit(4), neck + 0.018 + jit(0.012) + 0.03 * (abs(az) < 100), 0.036, 0.010, 0.030 + jit(0.008), shade=0.78, wave=0.008, bone=side(az))
-        # middle row
-        for i, az in enumerate(np.linspace(-178, 164, 14)):
-            if abs(az) < 58:
-                continue
-            self.lock(part * 0.3 + az * 0.8, 34, az + jit(5), neck + 0.052 + jit(0.014), 0.036, 0.019, 0.042 + jit(0.01), shade=0.92, wave=0.010, bone=side(az))
-        # top row, from the parting over the crown
-        for i, az in enumerate(np.linspace(-170, 178, 15)):
+            self.lock(az * 0.9, 58, az + jit(4), neck + 0.020 - 0.085 * back(az) + jit(0.012), 0.030, 0.010, 0.012 + 0.050 * back(az), n=20, shade=0.76, wave=0.007, bone=side(az))
+        for i, az in enumerate(np.linspace(-178, 166, 18)):
             if abs(az) < 60:
                 continue
-            self.lock(part + (az - part) * 0.92, 2 + 5 * (i % 2), az + jit(5), neck + 0.092 + jit(0.018), 0.037, 0.027 + 0.005 * (i % 2), 0.050 + jit(0.012), shade=1.0 + jit(0.05), wave=0.012, bone=side(az))
-        # short ones that lie across the others
-        for az, y in ((-150, 0.20), (-112, 0.165), (-84, 0.19), (78, 0.185), (108, 0.17), (142, 0.21), (172, 0.17), (-168, 0.235), (125, 0.25), (-128, 0.24)):
-            self.lock(part + (az - part) * 0.8, 14, az + 14 * np.sign(az) + jit(8), neck + y - 0.02, 0.030, 0.034, 0.030, shade=1.05 + jit(0.06), wave=0.016, bone=side(az))
+            self.lock(part * 0.3 + az * 0.8, 34, az + jit(5), neck + 0.040 - 0.075 * back(az) + jit(0.014), 0.030, 0.019, 0.020 + 0.050 * back(az), n=20, shade=0.90, wave=0.009, bone=side(az))
+        for i, az in enumerate(np.linspace(-170, 178, 19)):  # the top row, from the parting over the crown
+            if abs(az) < 60:
+                continue
+            self.lock(part + (az - part) * 0.92, 2 + 5 * (i % 2), az + jit(5), neck + 0.068 - 0.060 * back(az) + jit(0.020), 0.031, 0.026 + 0.005 * (i % 2), 0.026 + 0.045 * back(az), n=20, shade=1.0 + jit(0.05), wave=0.011, bone=side(az))
+        for az, y in ((-150, 0.17), (-108, 0.13), (84, 0.135), (112, 0.13), (146, 0.17), (174, 0.14)):  # a few that lie across the others
+            self.lock(part + (az - part) * 0.8, 14, az + 10 * np.sign(az) + jit(6), neck + y - 0.03, 0.025, 0.033, 0.018, shade=1.05 + jit(0.05), wave=0.012, bone=side(az))
         # locks that frame the face, in front of the ears
-        for az, y, w, s in ((66, neck + 0.030, 0.027, 0.95), (-68, neck + 0.026, 0.028, 0.95)):
-            self.lock(part + (az - part) * 0.4, 14, az, y, w, 0.014, 0.012, shade=s, wave=0.010, bone="hair_l" if az > 0 else "hair_r", hug=0.6)
-        # the fringe sweeps from the parting to her right and a little to her left
+        for az, y, w, s in ((64, neck + 0.012, 0.024, 0.96), (76, neck - 0.004, 0.026, 0.9), (-78, neck + 0.004, 0.027, 0.92)):
+            self.lock(part + (az - part) * 0.4, 14, az, y, w, 0.016, 0.004, n=20, shade=s, wave=0.010, bone="hair_l" if az > 0 else "hair_r", hug=0.5)
+        # the fringe is swept from the parting to her right, and a little to her left
         e = F.eye["l"][0][1]
-        for az, y, w, l, s in ((46, e - 0.012, 0.024, 0.034, 0.95), (33, e + 0.044, 0.022, 0.026, 1.06), (12, e + 0.052, 0.024, 0.022, 0.96), (-3, e + 0.044, 0.026, 0.028, 1.05), (-19, e + 0.038, 0.027, 0.024, 0.98), (-34, e + 0.024, 0.028, 0.030, 1.06), (-50, e - 0.030, 0.027, 0.036, 1.0)):
-            self.lock(part + (az - part) * 0.12, 9, az, y, w, l, 0.0, shade=s, wave=0.004)
-        # pointed ears that come out between the locks
-        for sx in (1, -1):
-            root = self.skull([sx, -0.10, -0.10], np.array(-0.004))
-            d = unit(np.array([sx * 0.80, 0.42, -0.42]))
-            ear = self.petal(root, d, [sx * 0.35, 0.10, 1.0], 0.128, 0.030, curl=0.10, cup=0.42, n=14, m=8, point=True)
-            ear.c = ear.c * (1 - 0.16 * smooth(0.5, 0.0, np.abs(ear.q[:, 1] * 2 - 1)))[:, None] ** np.array([0.4, 1.2, 1.2])
-            self.put(ear.hem(0.007) if hasattr(ear, "hem") else ear, "skin", "skin", bone="head", dens=1.0, name="ear")
-        # a cowlick and the sprig
-        J_ = J["sprig"]
-        root = self.skull([0.02, 1, 0.05], np.array(0.026))
-        for k, (dx, dz, ln) in enumerate(((0.050, 0.030, 0.10), (-0.055, 0.012, 0.085))):
-            tip = root + [dx, ln * 0.8, dz]
-            c = spline([root - Y * 0.02, root + [dx * 0.15, ln * 0.35, dz * 0.1], tip], 8)
-            self.put(tube(c, 0.0032, 0.0032, [0, 0, 1], 6), "stem", "cloth", bone="sprig", dens=0.4)
-            d = unit(np.array([dx, 0.035, dz]))
-            self.put(self.petal(tip - d * 0.006, d, [0, 0.45, 0.9], 0.085 - 0.012 * k, 0.026, curl=-0.35, cup=0.30, n=10, m=6, point=True), "leafgreen", "cloth", bone="sprig", dens=1.0)
+        for az, y, w, l, s in ((56, e - 0.016, 0.022, 0.036, 0.95), (44, e + 0.020, 0.020, 0.030, 1.04), (2, e + 0.050, 0.022, 0.024, 0.95), (-12, e + 0.043, 0.023, 0.028, 1.03), (-27, e + 0.034, 0.024, 0.026, 0.97), (-42, e + 0.018, 0.025, 0.032, 1.05), (-58, e - 0.024, 0.025, 0.036, 0.99)):
+            self.lock(part + (az - part) * 0.12, 9, az, y, w, l, 0.0, shade=s, wave=0.003)
+        self.braid(neck)
+        # leaves and a small flower that hold the hair back over her left ear
+        root = self.skull([0.80, 0.42, 0.66], np.array(0.036))
+        o = unit(root - self.mid)
+        for d, ln in (((0.05, 0.5, 0.8), 0.052), ((0.25, 0.9, -0.1), 0.056), ((0.1, -0.35, -0.9), 0.060)):
+            self.put(self.petal(root, d, o, ln, ln * 0.33, curl=-0.35, cup=0.30, n=10, m=6, point=True), "leafgreen", "cloth", bone="sprig", dens=1.0, name="clip")
+        for i in range(5):
+            w = i / 5 * 2 * np.pi
+            a_ = unit(np.cross(o, Y))
+            d = a_ * np.cos(w) + np.cross(o, a_) * np.sin(w)
+            self.put(self.petal(root + o * 0.005 + d * 0.003, d + o * 0.35, o, 0.018, 0.0085, curl=-0.4, cup=0.3, n=6, m=4, stem=0.5), "blossom", "cloth", bone="sprig", dens=1.4, name="clip")
+        self.put(ball(root + o * 0.008, 0.0055, 6, 10), "gold", "cloth", bone="sprig", dens=1.0, name="clip")
+
+    def braid(self, neck):
+        """A thin braid in front of her right shoulder, closed with a gold ring."""
+        a = self.skull([-0.80, 0.35, 0.60], np.array(0.018))
+        b = self.skull([-0.95, -0.35, 0.50], np.array(0.020))
+        c = spline([a, b, [b[0] * 1.02, neck + 0.010, b[2] + 0.012], [b[0] * 1.05, neck - 0.060, b[2] + 0.034], [b[0] * 1.0, neck - 0.118, b[2] + 0.040]], 60)
+        t = np.linspace(0, 1, 60)
+        o = unit(np.stack([c[:, 0] * 0 - 0.75, c[:, 0] * 0, c[:, 0] * 0 + 0.65], 1))
+        _, sd, up = frames(c, o)
+        r = 0.0085 * (0.75 + 0.35 * np.sin(np.pi * np.clip(t * 0.9 + 0.1, 0, 1))) * smooth(-0.02, 0.06, t)
+        for k in range(3):
+            w = t * 2 * np.pi * 5.5 + k * 2 * np.pi / 3
+            q = c + sd * (np.sin(w) * r * 1.05)[:, None] + up * (np.sin(2 * w) * r * 0.55)[:, None]
+            p = tube(q, r * 0.80, r * 0.62, o, 8)
+            W = np.zeros((len(p.v), len(self.B)))
+            j1, j2 = self.F.J["hair_r1"][1], self.F.J["hair_r2"][1]
+            k1, k2 = smooth(j1 + 0.02, j1 - 0.06, p.v[:, 1]), smooth(j2 + 0.02, j2 - 0.05, p.v[:, 1])
+            W[:, self.B.index("head")], W[:, self.B.index("hair_r1")], W[:, self.B.index("hair_r2")] = 1 - k1, k1 * (1 - k2), k1 * k2
+            p.W = W
+            p.c = p.c * (1.04 - 0.05 * k)
+            p.q[:, 0] = (p.q[:, 0] * 3) % 1
+            self.put(p, "hair", "hair", dens=1.0, name="braid")
+        e = c[-1]
+        self.put(tube(c[-4:], 0.0095, 0.0085, o[-4:], 10), "gold", "cloth", bone="hair_r2", dens=0.8, name="braid ring")
+        for dx in (-0.006, 0.0, 0.006):
+            tip = spline([e, e + [dx, -0.018, 0.003], e + [dx * 1.6, -0.040, 0.0]], 8)
+            s = np.linspace(0, 1, 8)
+            self.put(tube(tip, 0.0055 * (1 - s) ** 0.6 + 0.0003, 0.0045 * (1 - s) ** 0.6 + 0.0003, o[-1], 7), "hair", "hair", bone="hair_r2", name="braid end")
 
     def wings(self):
         for l, sx in (("l", 1), ("r", -1)):
@@ -480,13 +512,18 @@ class Fenna(Person):
                 self.put(p, "membrane", "glass", bone=name + l)
                 # veins: a strong leading edge, long ribs, small cross ribs
                 at = lambda a, b: mid_at(P, a, b)
+
+                def rib(q):  # of the same glass, so that the whole wing can fade
+                    q.c = np.tile([0.72, 0.90, 1.0], (len(q.v), 1))
+                    q.alpha = np.full(len(q.v), 0.92)
+                    self.put(q, "vein", "glass", bone=name + l)
                 for b, rad in ((0.02, 0.0036), (0.98, 0.0022), (0.30, 0.0024), (0.55, 0.0018), (0.78, 0.0016)):
                     c = np.array([at(a, b) for a in np.linspace(0, 0.985, 14)])
-                    self.put(tube(c, np.linspace(rad, rad * 0.45, 14), np.linspace(rad, rad * 0.45, 14), face, 5), "vein", "cloth", bone=name + l, dens=0.25)
+                    rib(tube(c, np.linspace(rad, rad * 0.45, 14), np.linspace(rad, rad * 0.45, 14), face, 5))
                 for i in range(9):
                     a = 0.16 + i * 0.088
                     c = np.array([at(a + 0.05 * np.sin(b * 3) * (1 if i % 2 else -1) * 0.5 + 0.035 * b, b) for b in np.linspace(0.02, 0.98, 6)])
-                    self.put(tube(c, 0.0011, 0.0011, face, 4), "vein", "cloth", bone=name + l, dens=0.2)
+                    rib(tube(c, 0.0011, 0.0011, face, 4))
 
 
 def mid_at(P, a, b):
@@ -496,9 +533,9 @@ def mid_at(P, a, b):
     return (P[i0, j0] * (1 - u) + P[i0 + 1, j0] * u) * (1 - v) + (P[i0, j0 + 1] * (1 - u) + P[i0 + 1, j0 + 1] * u) * v
 
 
-def make():
+def make(outfit="leaf"):
     """Fenna with her expressions: every blend shape is her own face, shaped once more with a few other targets."""
-    f = Fenna()
+    f = Fenna(outfit=outfit)
     skin = next(p for p in f.parts if p.look == "skin")
     rest = {p.look + str(i): p for i, p in enumerate(p for p in f.parts if p.look in ("lash", "brow"))}
     for name, more in shapes.FENNA_FACES.items():
@@ -521,5 +558,5 @@ def make():
             if name == "fierce" and own.look == "brow":  # drawn down towards the nose
                 a = np.abs(own.v[:, 0])
                 t = (a - a.min()) / (np.ptp(a) + 1e-9)
-                own.shapes[name][:, 1] = own.v[:, 1] - 0.016 + 0.026 * t
+                own.shapes[name][:, 1] = own.v[:, 1] - 0.010 + 0.018 * t
     return f

@@ -32,13 +32,21 @@ func _face() -> void:
 	var f := m.face; ok(f != null and f.mesh.get_blend_shape_count() == 5, "Fenna has a face with five expressions")
 	if f == null: return
 	f.process_mode = Node.PROCESS_MODE_DISABLED; f.set("_wait", 0.5); var top := {}
-	var run := func(t: float) -> void:
+	var run := func(t: float, f: Face) -> void:
 		for k: String in ["blink", "fierce", "open"]: top[k] = 0.0
 		for i in int(t * 60): f._process(1.0 / 60); for k: String in top: top[k] = maxf(top[k], f.mesh.get("blend_shapes/" + k))
-	run.call(1.0); ok(top.blink > 0.9 and top.fierce < 0.1 and f.mesh.get("blend_shapes/blink") < 0.1, "she blinks and opens her eyes again")
-	f.react("attack", 0.5); run.call(0.4); ok(top.fierce > 0.7, "she looks fierce when she strikes")
-	run.call(1.0); ok(f.mesh.get("blend_shapes/fierce") < 0.1, "and calms down afterwards")
-	f.talking = true; run.call(1.0); ok(top.open > 0.4, "her lips move when she talks"); m.free()
+	run.call(1.0, f); ok(top.blink > 0.9 and top.fierce < 0.1 and f.mesh.get("blend_shapes/blink") < 0.1, "she blinks and opens her eyes again")
+	f.react("attack", 0.5); run.call(0.4, f); ok(top.fierce > 0.7, "she looks fierce when she strikes")
+	run.call(1.0, f); ok(f.mesh.get("blend_shapes/fierce") < 0.1, "and calms down afterwards")
+	f.talking = true; run.call(1.0, f); ok(top.open > 0.4, "her lips move when she talks"); m.free()
+	for id: String in Villager.WHO:
+		m = CharModel.make(id); root.add_child(m); await process_frame; f = m.face; ok(f != null and f.mesh.get_blend_shape_count() == 6, "%s has a face with six expressions" % id); if f == null: continue
+		f.process_mode = Node.PROCESS_MODE_DISABLED; f.set("_wait", 0.5); f.speak(true, "sad"); run.call(1.0, f); ok(top.blink > 0.9 and top.open > 0.4 and f.mesh.get("blend_shapes/sad") > 0.7, "%s blinks, speaks and looks sad" % id)
+		f.hush(); run.call(1.0, f); ok(f.mesh.get("blend_shapes/open") < 0.05 and f.mesh.get("blend_shapes/sad") < 0.05, "and is quiet again"); m.free()
+	for k: String in CharModel.OUTFITS:
+		CharModel.outfit = k; m = CharModel.make("fenna"); root.add_child(m); await process_frame; m.anim.play("idle"); m._spread(1.0); var low: float = m.glass.get_shader_parameter("show"); m.anim.play("jump"); m._spread(1.0)
+		ok(m.anim.get_animation_list().size() > 30 and low == 0.0 and m.glass.get_shader_parameter("show") == 1.0, "%s: every move, and wings only in the air" % CharModel.OUTFITS[k]); m.free()
+	CharModel.outfit = ""
 
 func _pace(m: CharModel, sk: Skeleton3D, feet: Array, c: String) -> float:
 	var len_ := m.anim.get_animation(c).length; var n := 40; var all: Array[float] = []

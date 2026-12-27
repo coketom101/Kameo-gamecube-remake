@@ -46,12 +46,21 @@ func _flap(dt: float) -> void:
 	var c := String(anim.current_animation); var up := c in ["glide", "jump", "fall"]; _beat += dt * (9.0 if up else (5.0 if c == "run" else 1.8)); var a := sin(_beat) * (0.42 if up else 0.12) + (0.10 if up else -0.18)
 	for w: Array in wings: (w[0] as Node3D).transform = w[1] * Transform3D(Basis(Vector3(0, 0, 1), a * w[2]), Vector3.ZERO)
 
+## What Fenna wears: "" is the leaf tunic, "trail" the traveller's coat, "dawn" the festival tunic.
+const OUTFITS := {"": "Leaf Tunic", "trail": "Trail Coat", "dawn": "Dawn Festival"}
+static var outfit := ""
+var glass: ShaderMaterial  # her wings, there only while she is in the air
+var _wings := 0.0
+func _spread(dt: float) -> void:
+	var up := String(anim.current_animation) in ["jump", "fall", "glide"]; _wings = move_toward(_wings, 1.0 if up else 0.0, dt * (6.0 if up else 2.5)); glass.set_shader_parameter("show", _wings)
+
 static func make(id: String, stage_ := 0) -> CharModel:
 	if Mix.is_mix(id): var x := make(Mix.base(id), stage_); x.name = id; Mix.dress(x, id); return x
 	var m := CharModel.new()
 	m.name = id; m.base = id
 	m.stage = stage_
-	var s: Node3D = load("res://assets/models/%s.glb" % id).instantiate()
+	var suit := id + ("_" + outfit if id == "fenna" and outfit != "" else "")
+	var s: Node3D = load("res://assets/models/%s.glb" % suit).instantiate()
 	s.rotation.y = PI
 	m.add_child(s)
 	var look: Dictionary = LOOK.get(id, LOOK["stonehorn"])
@@ -60,7 +69,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			var n: String = mi.mesh.surface_get_material(i).resource_name
 			var sm := ShaderMaterial.new()
 			if "glass" in n:
-				sm.shader = load("res://shaders/wing.gdshader")
+				sm.shader = load("res://shaders/wing.gdshader"); m.glass = sm
 			elif "glow" in n and (id in ["blazecrest", "emberclaw", "cinderling", "maw_fire", "magmaback", "forgefang"] or (id == "bramblemaw" and "stage2" in n)):
 				sm.shader = load("res://shaders/flame.gdshader"); sm.set_shader_parameter("noise_tex", load("res://assets/textures/detail.png"))
 			elif "glow" in n and id == "prismgolem":
@@ -70,7 +79,7 @@ static func make(id: String, stage_ := 0) -> CharModel:
 			else:
 				sm.shader = load("res://shaders/creature.gdshader") if id != "duskwarden" else _ghostly()
 				if n.begins_with("set_"):  # remade characters: one set of pictures for each kind of surface
-					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%s_%s.png" % [id, n.substr(4), t]))
+					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%s_%s.png" % [suit if "cloth" in n else id, n.substr(4), t]))
 				if "clay" in n:
 					var st := 2 if "stage2" in n else (1 if "stage1" in n else 0)
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
@@ -159,6 +168,7 @@ func once(c: String, dur: float) -> void:
 
 func _process(dt: float) -> void:
 	_busy = maxf(0.0, _busy - dt)
+	if glass and base == "fenna": _spread(dt)
 	if not wings.is_empty(): _flap(dt)
 
 func flash(v: float) -> void:

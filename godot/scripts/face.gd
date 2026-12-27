@@ -18,6 +18,11 @@ func of(m: MeshInstance3D) -> void:
 	mesh = m
 	for i in m.get_blend_shape_count(): _now[String(m.mesh.get_blend_shape_name(i))] = 0.0
 
+## Talking to someone: lips move while the words come, and the face fits what is said.
+const MOODS := {"sad": {"sad": 0.9}, "cheer": {"smile": 1.0}, "wave": {"smile": 0.8}, "talk": {"smile": 0.35}}
+func speak(on: bool, clip: String) -> void: talking = on; mood = MOODS.get(clip, {"smile": 0.22})
+func hush() -> void: talking = false; mood = {"smile": 0.22}
+
 func react(c: String, dur: float) -> void: if FACES.has(c): _act = FACES[c]; _for = dur
 
 func _process(dt: float) -> void:

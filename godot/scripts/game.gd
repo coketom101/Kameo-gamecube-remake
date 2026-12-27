@@ -611,13 +611,14 @@ func talk_next() -> void:
 	if chat.i >= 0 and hud.chat_typing(): hud.chat_all(); return
 	chat.i += 1; var v: Villager = chat.who
 	if chat.i >= chat.lines.size():
-		state = "play"; hud.chat_close(); v.state = chat.was; v.t = 4.0; v.model.loop("idle"); player.invuln = maxf(player.invuln, 0.5); chat = {"then": chat.then}; cam_yaw = player.yaw + 0.25; mouse_idle = 0; if (chat.then as Callable).is_valid(): chat.then.call()
+		state = "play"; hud.chat_close(); v.state = chat.was; v.model.face.hush(); v.t = 4.0; v.model.loop("idle"); player.invuln = maxf(player.invuln, 0.5); chat = {"then": chat.then}; cam_yaw = player.yaw + 0.25; mouse_idle = 0; if (chat.then as Callable).is_valid(): chat.then.call()
 		chat = {}; save(); return
 	var l: Array = chat.lines[chat.i]; v.model.anim.stop(true); v.model._busy = 0; if l[0] in ["wave", "cheer"]: v.act(l[0], 1.7)
 	else: v.model.loop(l[0])
 	chat.clip = l[0]; hud.chat_line(l[1]); sfx("menumove")
 func _talking() -> void:
 	var v: Villager = chat.get("who"); if not is_instance_valid(v): state = "play"; hud.chat_close(); return
+	v.model.face.speak(hud.chat_typing(), String(chat.clip))
 	if v.model._busy <= 0: v.model.loop("talk" if hud.chat_typing() else ("sad" if chat.clip == "sad" else "idle"))
 	if _t - chat.t > 0.25 and (Input.is_action_just_pressed("catch") or Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("attack")): chat.t = _t; talk_next()
 
@@ -800,11 +801,20 @@ func _hint() -> void:
 func save() -> void:
 	if save_path == "": return
 	var f := FileAccess.open(save_path, FileAccess.WRITE); if f: var p := player.safe; f.store_string(JSON.stringify({"v": 1, "unlocked": unlocked, "motes": got, "flags": flags, "caught": caught, "grow": grow, "glow": trail(), "region": world.region, "pos": [p.x, p.y, p.z], "hp": player.hp}))
+## Fenna's clothes: kept with the save, shown at once.
+func set_outfit(k: String) -> void:
+	if not CharModel.OUTFITS.has(k): k = ""
+	flags["outfit"] = k; if CharModel.outfit == k: return
+	CharModel.outfit = k
+	if player.form == "fenna": player.remodel()
+	elif player.models.has("fenna"): player.models.fenna.queue_free(); player.models.erase("fenna")
+func next_outfit() -> void: var l := CharModel.OUTFITS.keys(); set_outfit(l[(l.find(CharModel.outfit) + 1) % l.size()]); hud.say("Fenna wears the %s." % CharModel.OUTFITS[CharModel.outfit])
 func has_save() -> bool: return FileAccess.file_exists(save_path)
 func load_game() -> void:
 	var s: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path)); if not s is Dictionary: return
 	unlocked.assign(s.unlocked); got.clear(); for i in s.motes: got.append(int(i))
 	caught = s.get("caught", {}); grow = s.get("grow", {}); flags = s.flags; if got.size() >= 25: flags.all0 = true
+	set_outfit(str(flags.get("outfit", "")))
 	for q in [["maw", "bramblemaw"], ["golem", "prismgolem"], ["karst", "karstback"], ["dusk", "duskwarden"]]: if flags.has(q[0]): grow[q[1]] = maxi(int(grow.get(q[1], 0)), Elements.GROW[0]); if q[1] not in unlocked: unlocked.append(q[1])
 	if s.get("region", "glade") != world.region: move_to(s.region)
 	else: restore()

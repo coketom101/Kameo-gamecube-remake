@@ -14,7 +14,7 @@ const P := {
 	"duskwarden": {},
 	"dustscale": {"walk": 0.72, "run": 2.3, "charge": 2.88},
 	"emberclaw": {"walk": 1.4, "run": 4.38, "charge": 4.11},
-	"fenna": {"walk": 1.01, "run": 3.57, "back": -2.2, "sneak": 1.35, "left": 3.08, "right": -2.82},
+	"fenna": {"walk": 1.01, "run": 3.58, "back": -2.21, "sneak": 1.35, "left": 3.1, "right": -2.83},
 	"forgefang": {"walk": 1.35, "run": 4.71, "charge": 5.64},
 	"frostmaw": {"walk": 1.15, "run": 3.98, "charge": 4.62},
 	"galecrest": {"walk": 1.13, "run": 3.03},

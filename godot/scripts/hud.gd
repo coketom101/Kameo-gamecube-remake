@@ -283,6 +283,7 @@ func _pause_ui() -> void:
 	v.add_child(_btn("Creatures", func() -> void: show_book(true)))
 	v.add_child(_btn("Tasks", func() -> void: show_tasks(true)))
 	var gb: Button = _btn("Graphics", func() -> void: game.set_quality((game.quality + 1) % 3)); gb.name = "G"; v.add_child(gb)
+	var ob: Button = _btn("Outfit", func() -> void: game.next_outfit()); ob.name = "O"; v.add_child(ob)
 	v.add_child(_btn("Credits", func() -> void: show_credits(true)))
 	v.add_child(_btn("Save and quit", func() -> void: game.save(); get_tree().quit()))
 	var t := Label.new(); _lab(t, 18, body); t.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); t.offset_left = -560; t.offset_right = 560; t.offset_top = -214; t.offset_bottom = -14; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; menu.add_child(t)
@@ -291,6 +292,7 @@ func _pause_ui() -> void:
 func _process(dt: float) -> void:
 	if not get_tree().paused: duo_t = maxf(0, duo_t - dt)
 	pop = maxf(0, pop - dt * 4); _chat_step(dt); _scene_step(dt)
+	(menu.get_node("V/O") as Button).text = CharModel.OUTFITS[CharModel.outfit]
 	(menu.get_node("V/G") as Button).text = "Graphics: " + ["Low", "Medium", "High"][game.quality]
 	if play.visible: disc.queue_redraw()
 	if msg_box.visible:

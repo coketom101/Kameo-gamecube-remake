@@ -160,8 +160,8 @@ CURL = {"run": 48, "charge": 55, "attack": 55, "attack2": 55, "attack3": 40, "cl
 def clips(name, sk, acts):
     old = {}
     new_sk = sk
-    if name in FIRST:
-        d = np.load(os.path.join(HERE, "src", name + "_first.npz"))
+    if name.split("_")[0] in FIRST:
+        d = np.load(os.path.join(HERE, "src", name.split("_")[0] + "_first.npz"))
         sk = Skeleton([str(x) for x in d["names"]], d["parents"].tolist(), d["t"], unit(d["r"].astype(float)))
     for n, (f, keys, root) in acts.items():
         old[n] = written(sk, f, keys, root, n in LOOPS or n == "jump")
@@ -170,7 +170,7 @@ def clips(name, sk, acts):
     if new_sk is not sk:
         sk = new_sk
         old = {n: two(sk, Source.of(c), "", loop=n in LOOPS, ground=n not in ("swim", "climb", "glide", "fall", "jump")) for n, c in old.items()}
-    if name == "fenna":
+    if name.startswith("fenna"):
         new = hero(sk, old)
     elif name in FOLK:
         new = folk(sk, old)
@@ -213,13 +213,14 @@ def main(names):
         pace_ = json.loads(re.search(r":= (\{.*\})", open(path).read(), re.S).group(1))
     for name in names or sorted(f[:-4] for f in os.listdir(os.path.join(GODOT, "assets", "models")) if f.endswith(".glb")):
         sk = Glb(os.path.join(GODOT, "assets", "models", name + ".glb"))
-        c = clips(name, sk, poses(name))
+        c = clips(name, sk, poses(name.split("_")[0]))
         feet = [f for f in FEET2 + FEET4 if f in sk] or [f for f in ("shin_l", "shin_r") if f in sk]
         p = {n: round(motion.pace(sk, c[n], feet), 2) for n in ("walk", "run", "charge", "back", "sneak") if n in c and feet}
         for n, s in (("left", 0), ("right", 0)):
             if n in c:
                 p[n] = round(motion.pace(sk, c[n], feet, 0), 2)
-        pace_[name] = p
+        if not name.startswith("fenna_"):  # her outfits walk as she does
+            pace_[name] = p
         sk.save(c)
         print(name, len(c), p, flush=True)
     body = ",\n\t".join("%s: %s" % (json.dumps(k), json.dumps(v)) for k, v in sorted(pace_.items()))

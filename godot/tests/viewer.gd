@@ -16,6 +16,7 @@ func _initialize() -> void:
 	var sp := float(OS.get_environment("GAP")) if OS.has_environment("GAP") else 1.15 if "fenna" in a[1] else 2.6
 	for i in n:
 		var p := a[i + 1].split(":")
+		if p[0].begins_with("fenna"): CharModel.outfit = p[0].substr(6); p[0] = "fenna"
 		var m := CharModel.make(p[0], int(p[4]) if p.size() > 4 else 0)
 		root.add_child(m)
 		if OS.has_environment("FACE") and m.face: # FACE=smile,open/blink/...: one set for each model

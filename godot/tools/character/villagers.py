@@ -251,7 +251,7 @@ def cutter(self, neck, low, arm=0.5):
         s = np.where(np.abs(p.v[:, 0]) < 0.17, p.v[:, 1] - (neck(p.v) if callable(neck) else neck), -1.0)
         for l in "lr":
             t = self.along(p.v, "arm_" + l, "fore_" + l)
-            s = np.maximum(s, np.where(self.w(p.W, *[b + l for b in ("arm_", "fore_", "hand_", "fing1_", "fing2_", "thumb1_", "thumb2_")]) > 0.62, (t - arm) * 0.15, -1))
+            s = np.maximum(s, np.minimum((t - arm) * 0.15, (self.w(p.W, *[b + l for b in ("arm_", "fore_", "hand_", "fing1_", "fing2_", "thumb1_", "thumb2_")]) - 0.60) * 0.08))
         return np.maximum(s, low - p.v[:, 1])
     return f
 

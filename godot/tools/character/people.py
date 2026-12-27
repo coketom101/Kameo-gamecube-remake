@@ -105,6 +105,7 @@ class Folk(Person):
         p.relax(relax, 0.5).inflate(inflate).relax(3, 0.4)
         if clip is not None:
             p = p.clip(clip(p))
+            p = tidy(p)
         raw = p.take(np.ones(len(p.f), bool))
         raw.W = p.W.copy()
         self.add(p.hem(hem) if hem else p, look, m, dens=dens, name=name)
@@ -449,6 +450,19 @@ class Folk(Person):
     BRASS = dict(a=rgb(0.98, 0.80, 0.42), b=rgb(0.70, 0.46, 0.16))
     IRONM = dict(a=rgb(0.62, 0.64, 0.68), b=rgb(0.26, 0.28, 0.32))
     NOSE = dict(a=rgb(0.13, 0.10, 0.10), b=rgb(0.07, 0.05, 0.05), rough=0.18, deep=0.0008, rim=1.0)
+
+
+def tidy(p, share=0.12):
+    """Drops the scraps that a cut leaves behind."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from forge import weld
+    key = weld(p.v)
+    f = key[p.f]
+    n = key.max() + 1
+    c = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(n, n)), directed=False)[1][f[:, 0]]
+    k = np.bincount(c)
+    return p.take(k[c] > share * k.max())
 
 
 def flow_face(nose, down=0.35):
