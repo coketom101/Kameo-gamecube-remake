@@ -23,7 +23,22 @@ func _initialize() -> void:
 		if not feet.is_empty(): ok(true, "%s steps forward (%s)" % [id, ", ".join(said)])
 		if not id.begins_with("maw_"): var n := m.anim.get_animation_list().size(); if n < MIN_CLIPS and not feet.is_empty() and id not in ["bramble", "cinderling", "rimeling", "boulderling"]: ok(false, "%s has only %d moves" % [id, n])
 		m.free()
+	await _face()
 	print("gait: ", "PASS" if bad == 0 else "%d FAILED" % bad); quit(1 if bad else 0)
+
+## Fenna's face: she blinks by herself, looks fierce when she strikes and moves her lips when she talks.
+func _face() -> void:
+	var m := CharModel.make("fenna"); root.add_child(m); await process_frame
+	var f := m.face; ok(f != null and f.mesh.get_blend_shape_count() == 5, "Fenna has a face with five expressions")
+	if f == null: return
+	f.process_mode = Node.PROCESS_MODE_DISABLED; f.set("_wait", 0.5); var top := {}
+	var run := func(t: float) -> void:
+		for k: String in ["blink", "fierce", "open"]: top[k] = 0.0
+		for i in int(t * 60): f._process(1.0 / 60); for k: String in top: top[k] = maxf(top[k], f.mesh.get("blend_shapes/" + k))
+	run.call(1.0); ok(top.blink > 0.9 and top.fierce < 0.1 and f.mesh.get("blend_shapes/blink") < 0.1, "she blinks and opens her eyes again")
+	f.react("attack", 0.5); run.call(0.4); ok(top.fierce > 0.7, "she looks fierce when she strikes")
+	run.call(1.0); ok(f.mesh.get("blend_shapes/fierce") < 0.1, "and calms down afterwards")
+	f.talking = true; run.call(1.0); ok(top.open > 0.4, "her lips move when she talks"); m.free()
 
 func _pace(m: CharModel, sk: Skeleton3D, feet: Array, c: String) -> float:
 	var len_ := m.anim.get_animation(c).length; var n := 40; var all: Array[float] = []

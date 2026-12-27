@@ -13,11 +13,14 @@ func _initialize() -> void:
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); fl.mesh = pm
 	var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.32, 0.42, 0.22); fl.material_override = fm; root.add_child(fl)
 	var n := a.size() - 1
-	var sp := 1.15 if "fenna" in a[1] else 2.6
+	var sp := float(OS.get_environment("GAP")) if OS.has_environment("GAP") else 1.15 if "fenna" in a[1] else 2.6
 	for i in n:
 		var p := a[i + 1].split(":")
 		var m := CharModel.make(p[0], int(p[4]) if p.size() > 4 else 0)
 		root.add_child(m)
+		if OS.has_environment("FACE") and m.face: # FACE=smile,open/blink/...: one set for each model
+			for k in OS.get_environment("FACE").split("/")[i].split(","): m.face.mesh.set_blend_shape_value(m.face.mesh.find_blend_shape_by_name(k), 1.0)
+			m.face.process_mode = Node.PROCESS_MODE_DISABLED
 		if OS.has_environment("LIFT"): m.position.y = float(OS.get_environment("LIFT"))
 		m.position.x = (i - (n - 1) * 0.5) * sp
 		m.rotation_degrees.y = 180 + (float(p[3]) if p.size() > 3 else 25.0)

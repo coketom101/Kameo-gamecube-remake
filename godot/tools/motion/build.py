@@ -149,12 +149,23 @@ def mirror(c):
     return d
 
 
+FIRST = {"fenna"}  # remade since: their hand-written poses belong to the skeleton of the first model
+CURL = {"run": 48, "charge": 55, "attack": 55, "attack2": 55, "attack3": 40, "climb": 45, "back": 40, "left": 45, "right": 45, "dodge": 40, "walk": 14, "idle": 10, "throw": 30, "fall": 6, "glide": 0, "swim": 0, "cast": 0, "special": 0, "roar": 6, "wave": 0, "cheer": 45}
+
+
 def clips(name, sk, acts):
     old = {}
+    new_sk = sk
+    if name in FIRST:
+        d = np.load(os.path.join(HERE, "src", name + "_first.npz"))
+        sk = Skeleton([str(x) for x in d["names"]], d["parents"].tolist(), d["t"], unit(d["r"].astype(float)))
     for n, (f, keys, root) in acts.items():
         old[n] = written(sk, f, keys, root, n in LOOPS or n == "jump")
         if n in ON_SPOT and name not in ("tidefin", "voltick", "bramblemaw"):
             plant(old[n])
+    if new_sk is not sk:
+        sk = new_sk
+        old = {n: two(sk, Source.of(c), "", loop=n in LOOPS, ground=n not in ("swim", "climb", "glide", "fall", "jump")) for n, c in old.items()}
     if name == "fenna":
         new = hero(sk, old)
     elif name in FOLK:
@@ -183,6 +194,8 @@ def clips(name, sk, acts):
         for n in ("walk", "run"):
             step(out[n], 0.10 if n == "walk" else 0.14)
     out.update(recoil(sk, out))
+    for n, c in out.items():
+        fingers(c, CURL.get(n, CURL.get(n.rpartition("_")[0], 14)))
     return out
 
 

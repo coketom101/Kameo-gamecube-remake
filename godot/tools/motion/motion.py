@@ -119,10 +119,21 @@ class Source(Skeleton):
         return cls._all[name]
 
     def play(self, clip, a=0.0, b=1.0):
+        if hasattr(self, "own"):
+            return self.own.fk()
         r, p = unit(self.d["R:" + clip].astype(float)), self.d["P:" + clip].astype(float)
         n = len(r)
         i, j = int(round(a * (n - 1))), int(round(b * (n - 1))) + 1
         return self.fk(r[i:j], p[i:j])
+
+
+    @classmethod
+    def of(cls, c):
+        """Clip c, wherever it came from, as something to copy from."""
+        o = cls.__new__(cls)
+        Skeleton.__init__(o, c.sk.names, c.sk.parents, c.sk.t, c.sk.r)
+        o.own = c
+        return o
 
 
 class Glb(Skeleton):
@@ -160,6 +171,7 @@ class Glb(Skeleton):
         used = set()
         for m in j["meshes"]:
             for p in m["primitives"]:
+                used |= {x for t in p.get("targets", []) for x in t.values()}
                 used |= set(p["attributes"].values()) | ({p["indices"]} if "indices" in p else set())
         used |= {s["inverseBindMatrices"] for s in j["skins"]}
         acc, remap = [], {}
@@ -186,6 +198,8 @@ class Glb(Skeleton):
         for m in j["meshes"]:
             for p in m["primitives"]:
                 p["attributes"] = {k: remap[v] for k, v in p["attributes"].items()}
+                if "targets" in p:
+                    p["targets"] = [{k: remap[v] for k, v in t.items()} for t in p["targets"]]
                 if "indices" in p:
                     p["indices"] = remap[p["indices"]]
         for s in j["skins"]:
@@ -321,14 +335,18 @@ def _quat(role, side):  # the other pack's people
             "leg": "UpperLeg.", "shin": "LowerLeg.", "foot": "Foot."}[role] + side.upper()
 
 
+def _ours(role, side):
+    return role + ("_" + side if side else "")
+
+
 LIMB = {"arm": "fore", "fore": "hand", "hand": "grip", "leg": "shin", "shin": "foot"}
 
 
 def two(sk, src, clip, a=0.0, b=1.0, loop=False, arms=0.0, legs=0.0, ground=True, body=1.0, hop=1.0, root=False):
     """Two-legged clip on a two-legged skeleton: each part points where the source's part points.
     arms / legs: degrees to bring them in towards the body, for sources drawn broader than the target."""
-    S = Source.get(src)
-    who = _kay if src.startswith("kaykit") else _quat
+    S = Source.get(src) if isinstance(src, str) else src
+    who = _ours if S is src else (_kay if src.startswith("kaykit") else _quat)
     R, P = S.play(clip, a, b)
     n = len(R)
     c = Clip(sk, n)
@@ -357,16 +375,23 @@ def two(sk, src, clip, a=0.0, b=1.0, loop=False, arms=0.0, legs=0.0, ground=True
             g = unit(q0 + q1 * np.where((q0 * q1).sum(-1, keepdims=True) < 0, -1, 1))
         elif base in LIMB and side in ("l", "r"):
             j0, j1 = who(base, side), who(LIMB[base], side)
+            if j1 not in S:  # a hand without fingers turns with the forearm's frame
+                j1 = who("fore", side)
             bone = "fore_" + side if base == "hand" else nm
             to = "hand_" + side if base == "hand" else LIMB[base] + "_" + side
             d_t = sk.P0[sk.at[to]] - sk.P0[sk.at[bone]]
-            d_s = S.P0[S.at[j1]] - S.P0[S.at[j0]]
+            d_s = (S.P0[S.at[j1]] - S.P0[S.at[j0]]) * (-1 if base == "hand" and "fore" in j1 else 1)
             g = qmul(delta(j0), between(d_t, d_s))
             out = 1 if side == "l" else -1
             if base in ("arm", "fore", "hand") and arms:
                 g = qmul(qmul(G[:, sk.at["chest"]], qmul(axis((0, 0, 1.0), -arms * out), qinv(G[:, sk.at["chest"]]))), g)
             if base in ("leg", "shin") and legs:
                 g = qmul(axis((0, 0, 1.0), -legs * out), g)
+        elif S is src and nm in S:
+            c.r[:, i] = S.own.r[:, S.at[nm]]
+            G[:, i] = qmul(up, c.r[:, i])
+            c.done.add(nm)
+            continue
         else:  # hair, wings, cloth: ride along
             c.r[:, i] = sk.r[i]
             G[:, i] = qmul(up, c.r[:, i])
@@ -576,4 +601,19 @@ def above(c, floor):
         i = sk.at["hand_" + l]
         if P[:, i, 1].min() < floor:
             reach(c, sk, l, np.maximum(P[:, i], [-99, floor, -99]), qmul(R[:, i], qinv(sk.R0[i])), np.array([0, 0, -1.0]), ("arm_", "fore_", "hand_"))
+    return c
+
+
+def fingers(c, curl):
+    """Closes the hands by so many degrees at each joint."""
+    sk = c.sk
+    if "fing1_l" not in sk:
+        return c
+    for l in ("l", "r"):
+        p = {b: sk.P0[sk.at[b + "_" + l]] for b in ("hand", "fing1", "fing2", "thumb1")}
+        d = unit(p["fing1"] - p["hand"])
+        side = p["thumb1"] - p["hand"]
+        side = unit(side - d * (side @ d)) * (1 if l == "l" else -1)  # across the palm, towards the thumb
+        for b in ("fing1_", "fing2_"):
+            c.r[:, sk.at[b + l]] = axis(side, np.full(len(c.r), -curl))
     return c

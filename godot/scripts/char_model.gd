@@ -18,6 +18,7 @@ var mats: Array[ShaderMaterial] = []
 var glow: Array[ShaderMaterial] = []
 var gaze: Gaze
 var upper: Upper
+var face: Face
 var stage := 0
 var base := ""  # whose skeleton and clips it has
 var _busy := 0.0
@@ -66,6 +67,8 @@ static func make(id: String, stage_ := 0) -> CharModel:
 				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.55 if id != "gloomflit" else 1.1); m.glow.append(sm)
 			else:
 				sm.shader = load("res://shaders/creature.gdshader") if id != "duskwarden" else _ghostly()
+				if n.begins_with("set_"):  # remade characters: one set of pictures for each kind of surface
+					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%s_%s.png" % [id, n.substr(4), t]))
 				if "clay" in n:
 					var st := 2 if "stage2" in n else (1 if "stage1" in n else 0)
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%d_%s.png" % [id, st, t]))
@@ -80,10 +83,11 @@ static func make(id: String, stage_ := 0) -> CharModel:
 	m.anim = s.find_child("AnimationPlayer", true, false)
 	for a in m.anim.get_animation_list():
 		if a in LOOPS: m.anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
+	if s.find_child("body", true, false) is MeshInstance3D and (s.find_child("body", true, false) as MeshInstance3D).get_blend_shape_count() > 0: m.face = Face.new(); m.face.of(s.find_child("body", true, false)); m.add_child(m.face)
 	m.anim.play("idle"); m._secondary(id)
 	return m
 
-const SWAY := {"forgefang": [["tail1", "tail2", 0.2]], "auroramane": [["tail1", "tail3", 0.3]], "briardrake": [["tail1", "tail4", 0.22]], "bastionback": [["tail1", "tail2", 0.2]], "stormwarden": [["tail1", "tail3", 0.3]], "blazecrest": [["tail1", "tail3", 0.3]], "grovehorn": [["tail1", "tail2", 0.25]], "stormfin": [["tail2", "tail3", 0.3]], "fenna": [["hair", "hair", 0.16]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]], "stormtail": [["tail1", "tail3", 0.3]]}
+const SWAY := {"forgefang": [["tail1", "tail2", 0.2]], "auroramane": [["tail1", "tail3", 0.3]], "briardrake": [["tail1", "tail4", 0.22]], "bastionback": [["tail1", "tail2", 0.2]], "stormwarden": [["tail1", "tail3", 0.3]], "blazecrest": [["tail1", "tail3", 0.3]], "grovehorn": [["tail1", "tail2", 0.25]], "stormfin": [["tail2", "tail3", 0.3]], "fenna": [["hair_l1", "hair_l2", 0.10], ["hair_r1", "hair_r2", 0.10], ["hair_b1", "hair_b2", 0.10], ["lantern", "lantern", 0.09], ["sprig", "sprig", 0.12]], "stonehorn": [["tail1", "tail2", 0.2]], "emberclaw": [["tail1", "tail3", 0.25]], "clingtail": [["tail1", "tail3", 0.25]], "tidefin": [["tail1", "tail2", 0.25]], "bramblemaw": [["tail1", "tail2", 0.4]], "bramble": [["crown", "crown", 0.3]], "burrowfang": [["tail1", "tail2", 0.2]], "dustscale": [["tail1", "tail3", 0.3]], "karstback": [["tail1", "tail2", 0.25]], "stormtail": [["tail1", "tail3", 0.3]]}
 ## Weight the clips cannot know about: hair and tails trail behind the movement, and the head turns to look at things.
 func _secondary(id: String) -> void:
 	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")
@@ -143,7 +147,7 @@ func take(c: String) -> String:
 
 func once(c: String, dur: float) -> void:
 	if not anim.has_animation(c): return
-	var t := take(c)
+	var t := take(c); if face: face.react(c, dur)
 	if upper and c in ["attack", "attack2", "throw", "hurt", "wave"] and _busy <= 0.0 and String(anim.assigned_animation) in STRIDES and anim.is_playing(): upper.play(anim.get_animation(t), dur); return  # the legs run on
 	if anim.assigned_animation == t: anim.stop(true)
 	anim.play(t, minf(0.09, dur * 0.2))
