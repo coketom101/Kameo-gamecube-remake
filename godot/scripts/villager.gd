@@ -44,7 +44,7 @@ func _physics_process(dt: float) -> void:
 			var q: Array = w.at[stop]; var to := Vector3(q[0], 0, q[1]); var d := to - global_position; d.y = 0; turn(to, dt); var ahead := pl - global_position; ahead.y = 0
 			if d.length() < 0.3: state = "idle"; t = randf_range(6, 12)
 			elif ahead.length() < 1.3 and ahead.normalized().dot(d.normalized()) > 0.3: model.loop("idle")  # wait for Fenna to step aside
-			else: var v: Vector3 = d.normalized() * w.speed * dt; var p := global_position + v; global_position = game.world.ground(p.x, p.z); model.loop("run" if w.speed > 2 else "walk", 1.0)
+			else: var v: Vector3 = d.normalized() * w.speed * dt; var p := global_position + v; global_position = game.world.ground(p.x, p.z); model.move(w.speed)
 			model.look(pl + Vector3.UP * 1.2 if far < 6 else Vector3.INF, dt)
 		_:
 			if far < 4.5: turn(pl, dt); model.look(pl + Vector3.UP * 1.2, dt); model.loop("idle"); t = maxf(t, 2.0); _greet()

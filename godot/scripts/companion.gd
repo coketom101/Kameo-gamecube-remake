@@ -91,8 +91,7 @@ func _physics_process(dt: float) -> void:
 	elif hv.length() > 0.4: yaw = lerp_angle(yaw, atan2(-hv.x, -hv.z), 1 - exp(-10 * dt))
 	model.rotation = Vector3(0, yaw, 0); var sp := Vector2(velocity.x, velocity.z).length(); var stride: float = Forms.s(id).stride if Forms.has(id) else 3.4
 	if wet: model.loop("swim" if model.has_clip("swim") else "walk", 1.0)
-	elif sp > stride * 0.6: model.loop("run", sp / stride)
-	elif sp > 0.35: model.loop("walk", sp / (stride * 0.42))
+	elif sp > 0.35: model.move(sp, Vector2(0, 1), stride)
 	else: _idle += dt; model.loop("idle"); if _idle > 7.0: _idle = randf_range(-6, 0); model.once("fidget", 2.4)
 	model.look(foe.centre() if foe else pl.global_position + Vector3.UP * 1.2, dt)
 	if big > 1.8 and sp > 1.5: _step += dt; if _step > 0.42: _step = 0; Fx.dust(game.world, global_position, 4, 1.2); game.shake(0.05); game.sfx("stepheavy", -12)

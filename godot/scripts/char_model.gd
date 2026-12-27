@@ -2,7 +2,8 @@ class_name CharModel
 extends Node3D
 ## Loads a sculpted character, gives it game materials and plays its clips.
 
-const LOOPS := ["idle", "walk", "run", "jump", "fall", "glide", "swim", "climb", "charge", "stun", "dead", "talk", "work", "sad", "fidget"]
+const LOOPS := ["idle", "run", "fall", "glide", "swim", "climb", "charge", "stun", "dead", "talk", "work", "sad", "stand", "sit", "sneak", "walk", "back", "left", "right"]
+const STRIDES := ["walk", "run", "charge", "back", "left", "right", "sneak"]  # clips that share one rhythm of steps
 const LOOK := {
 	"fenna": {"rim": 0.42}, "stonehorn": {"rim": 0.30}, "emberclaw": {"rim": 0.42, "rimc": Color(1.0, 0.72, 0.4)},
 	"tidefin": {"rim": 0.5}, "clingtail": {"rim": 0.4}, "galecrest": {"rim": 0.4}, "lumisprite": {"rim": 0.6, "rimc": Color(1.0, 0.9, 0.7)}, "magmaback": {"rim": 0.35, "rimc": Color(1.0, 0.65, 0.4)}, "bramble": {"rim": 0.35}, "cinderling": {"rim": 0.4, "rimc": Color(1.0, 0.6, 0.3)}, "rimeling": {"rim": 0.6},
@@ -16,8 +17,11 @@ var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
 var glow: Array[ShaderMaterial] = []
 var gaze: Gaze
+var upper: Upper
 var stage := 0
+var base := ""  # whose skeleton and clips it has
 var _busy := 0.0
+var _last := {}  # the clips played last, so that the same one does not come twice in a row
 
 static var _none: ShaderMaterial
 ## One shared material that draws nothing, for the parts of later shapes.
@@ -42,7 +46,7 @@ func _flap(dt: float) -> void:
 static func make(id: String, stage_ := 0) -> CharModel:
 	if Mix.is_mix(id): var x := make(Mix.base(id), stage_); x.name = id; Mix.dress(x, id); return x
 	var m := CharModel.new()
-	m.name = id
+	m.name = id; m.base = id
 	m.stage = stage_
 	var s: Node3D = load("res://assets/models/%s.glb" % id).instantiate()
 	s.rotation.y = PI
@@ -83,6 +87,7 @@ const SWAY := {"forgefang": [["tail1", "tail2", 0.2]], "auroramane": [["tail1", 
 ## Weight the clips cannot know about: hair and tails trail behind the movement, and the head turns to look at things.
 func _secondary(id: String) -> void:
 	var sk: Skeleton3D = find_children("*", "Skeleton3D", true, false)[0]; var hd := sk.find_bone("head")
+	if sk.find_bone("hand_r") >= 0: upper = Upper.new(); sk.add_child(upper)
 	if hd >= 0: gaze = Gaze.new(); gaze.bone = hd; sk.add_child(gaze)
 	if id == "prismgolem":  # two lights in the dark of its visor, the colour of its crystals
 		var rest := sk.get_bone_global_rest(hd); var at_ := BoneAttachment3D.new(); at_.bone_name = "head"; sk.add_child(at_)
@@ -112,14 +117,37 @@ func has_clip(c: String) -> bool:
 func loop(c: String, speed := 1.0) -> void:
 	if _busy > 0.0: return
 	if not anim.has_animation(c): c = "walk" if c in ["climb", "swim"] and anim.has_animation("walk") else ("jump" if c in ["glide", "fall"] and anim.has_animation("jump") else "idle")
-	if anim.current_animation != c: anim.play(c, 0.15)
+	var was := String(anim.assigned_animation)
+	if was != c or (not anim.is_playing() and c in LOOPS):
+		var step := anim.current_animation_position / maxf(anim.current_animation_length, 0.01) if was in STRIDES and c in STRIDES and anim.is_playing() else -1.0
+		anim.play(c, 0.12 if c in ["jump", "fall"] else 0.2)
+		if step >= 0.0: anim.seek(step * anim.current_animation_length)
 	anim.speed_scale = speed
+
+## Walks or runs with feet that keep up with the ground. v: metres a second; way: the direction of the movement as the body sees it (x right, y ahead).
+func move(v: float, way := Vector2(0, 1), stride := 4.0) -> void:
+	var p: Dictionary = Pace.P.get(base, {}); var grow := maxf(global_basis.get_scale().y, 0.05); var u := v / grow
+	if way.y < -0.7 and p.has("back"): loop("back", clampf(u / absf(p.back), 0.5, 2.2)); return
+	if absf(way.x) > 0.7 and p.has("left"): var side := "right" if way.x > 0 else "left"; loop(side, clampf(u / absf(p[side]), 0.5, 2.2)); return
+	if float(p.get("walk", 0.0)) < 0.05 or float(p.get("run", 0.0)) < 0.05: loop("run" if v > stride * 0.6 else "walk", clampf(v / (stride if v > stride * 0.6 else stride * 0.42), 0.6, 2.2)); return  # fliers and swimmers
+	var turn := sqrt(float(p.walk) * float(p.run)) * (0.9 if anim.assigned_animation == "run" else 1.15)
+	if u > maxf(turn, float(p.walk) * 1.3): loop("run", clampf(u / float(p.run), 0.55, 2.2))
+	else: loop("walk", clampf(u / float(p.walk), 0.4, 2.0))
+
+## One of the takes there are of a move: attack, attack_2, ...
+func take(c: String) -> String:
+	if not anim.has_animation(c + "_2"): return c
+	var all := [c]; var i := 2
+	while anim.has_animation("%s_%d" % [c, i]): all.append("%s_%d" % [c, i]); i += 1
+	all.erase(_last.get(c, "")); var t: String = all.pick_random(); _last[c] = t; return t
 
 func once(c: String, dur: float) -> void:
 	if not anim.has_animation(c): return
-	anim.stop(true)
-	anim.play(c, 0.06)
-	anim.speed_scale = anim.get_animation(c).length / dur
+	var t := take(c)
+	if upper and c in ["attack", "attack2", "throw", "hurt", "wave"] and _busy <= 0.0 and String(anim.assigned_animation) in STRIDES and anim.is_playing(): upper.play(anim.get_animation(t), dur); return  # the legs run on
+	if anim.assigned_animation == t: anim.stop(true)
+	anim.play(t, minf(0.09, dur * 0.2))
+	anim.speed_scale = anim.get_animation(t).length / dur
 	_busy = dur
 
 func _process(dt: float) -> void:

@@ -115,8 +115,7 @@ func _physics_process(dt: float) -> void:
 	if state == "dazed" and model.has_clip("stun"): model.loop("stun")
 	elif flies and state == "dazed": model.loop("hurt")
 	elif flies: model.loop("run", 1.0 + hv.length() * 0.06)
-	elif hv.length() > 2.4: model.loop("run", hv.length() / 3.4)
-	elif hv.length() > 0.3: model.loop("walk", hv.length() / 1.4)
+	elif hv.length() > 0.3: model.move(hv.length(), Vector2(0, 1), 3.4)
 	else: model.loop("idle" if kind != "stillstone" or state != "idle" else "stand", 0.6 if state == "dazed" else 1.0)
 
 func wake() -> void: state = "chase"; stars.emitting = false; hp = maxi(hp, 3)
@@ -148,4 +147,5 @@ func damage(n: int, dir: Vector3, src: String) -> void:
 func die() -> void:
 	state = "dead"; collision_layer = 0; stars.emitting = false; game.sfx("enemydie"); game.enemy_down(self)
 	Fx.sparkle(game.world, global_position + Vector3.UP * 0.7, Elements.color(kind) if kind != "thornling" else Color(0.9, 0.3, 0.6), 40); Fx.dust(game.world, global_position, 12, 1.2)
-	var tw := create_tween(); tw.tween_property(model, "scale", Vector3(1.5, 0.1, 1.5) * size, 0.18); tw.tween_property(model, "scale", Vector3.ONE * 0.01, 0.12); tw.tween_callback(queue_free)
+	var tw := create_tween(); if model.has_clip("death"): model.once("death", 0.5); tw.tween_interval(0.42)
+	tw.tween_property(model, "scale", Vector3(1.5, 0.1, 1.5) * size, 0.18); tw.tween_property(model, "scale", Vector3.ONE * 0.01, 0.12); tw.tween_callback(queue_free)

@@ -145,7 +145,7 @@ func powers() -> void:
 func combo() -> void:
 	await clear(); await put(-2, 38); var e := still("thornling", -2, 33); e.hp = 60; e.set_physics_process(false); await tick(3); var most := 0; var clips := {}
 	for i in 3:
-		face(e.global_position); await press({"attack": true}); for k in 26: await physics_frame; most = maxi(most, g.bolts.size()); clips[p.model.anim.current_animation.get_file()] = true
+		face(e.global_position); await press({"attack": true}); for k in 26: await physics_frame; most = maxi(most, g.bolts.size()); clips[p.model.anim.assigned_animation.trim_suffix("_2")] = true
 	ok(clips.has("attack") and clips.has("attack2") and clips.has("attack3"), "three blows run together, each with its own swing: %s" % [clips.keys()]); ok(most >= 3, "the third throws three bolts at once (%d)" % most)
 
 func guard() -> void:

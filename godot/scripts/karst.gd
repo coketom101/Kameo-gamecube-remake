@@ -56,7 +56,8 @@ func _physics_process(dt: float) -> void:
 	burn = maxf(0, burn - dt); var f := Vector3(-sin(yaw), 0, -cos(yaw)); var go := Vector3.ZERO; var roll := 0.0; var under: bool = game.player.burrow > 0
 	match state:
 		"walk":
-			yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1 - exp(-1.9 * dt)); go = f * (2.6 if far > 4.6 else 0.0); model.loop("walk" if far > 4.6 else "idle", 0.9)
+			yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1 - exp(-1.9 * dt)); go = f * (2.6 if far > 4.6 else 0.0); if far > 4.6: model.move(Vector2(velocity.x, velocity.z).length())
+			else: model.loop("idle", 0.9)
 			_step += dt; if go != Vector3.ZERO and _step > 0.62: _step = 0; game.shake(0.12); game.sfx("stepheavy", 0); Fx.dust(game.world, global_position + f, 6, 1.3)
 			if t > 1.6:
 				_go("stomp" if far < 6.0 and turn % 3 != 0 else ("roll" if turn % 2 == 0 else "shards"))

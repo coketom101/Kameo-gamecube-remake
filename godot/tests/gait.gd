@@ -1,0 +1,43 @@
+extends SceneTree
+## Nobody walks backwards: while a foot carries the weight it must move towards the tail, at the pace the game counts on.
+## godot --headless --path . -s tests/gait.gd
+
+const MIN_CLIPS := 14
+var bad := 0
+func ok(c: bool, what: String) -> void: print(("  ok   " if c else "  FAIL ") + what); if not c: bad += 1
+
+func _initialize() -> void:
+	await process_frame
+	for id: String in Pace.P:
+		var m := CharModel.make(id, 0); root.add_child(m); m.set_process(false); await process_frame
+		if m.upper: m.upper.active = false
+		var sk: Skeleton3D = m.find_children("*", "Skeleton3D", true, false)[0]; var feet: Array = []
+		for b in ["foot_l", "foot_r", "foot_fl", "foot_fr", "foot_bl", "foot_br"]: if sk.find_bone(b) >= 0: feet.append(sk.find_bone(b))
+		if feet.is_empty(): for b in ["shin_l", "shin_r"]: if sk.find_bone(b) >= 0: feet.append(sk.find_bone(b))
+		var said: Array = []
+		for c: String in ["walk", "run", "charge", "back"]:
+			if feet.is_empty() or not m.has_clip(c): continue
+			var v := _pace(m, sk, feet, c); said.append("%s %.2f" % [c, v])
+			if c == "back": ok(v < -0.3, "%s steps backwards on purpose" % id)
+			elif v < 0.08: ok(false, "%s: %s goes at %.2f, the wrong way" % [id, c, v])
+		if not feet.is_empty(): ok(true, "%s steps forward (%s)" % [id, ", ".join(said)])
+		if not id.begins_with("maw_"): var n := m.anim.get_animation_list().size(); if n < MIN_CLIPS and not feet.is_empty() and id not in ["bramble", "cinderling", "rimeling", "boulderling"]: ok(false, "%s has only %d moves" % [id, n])
+		m.free()
+	print("gait: ", "PASS" if bad == 0 else "%d FAILED" % bad); quit(1 if bad else 0)
+
+func _pace(m: CharModel, sk: Skeleton3D, feet: Array, c: String) -> float:
+	var len_ := m.anim.get_animation(c).length; var n := 40; var all: Array[float] = []
+	var tracks := {}
+	for f: int in feet:
+		var pos: Array[Vector3] = []
+		for i in n + 1:
+			m.anim.play(c); m.anim.seek(len_ * i / n * 0.9999, true)
+			var g := sk.get_bone_global_pose(f); var rest := sk.get_bone_global_rest(f)
+			pos.append(g.origin if sk.get_bone_name(f).begins_with("foot") else g * Vector3(0, 0.03 - rest.origin.y, 0))
+		tracks[f] = pos
+	for f: int in tracks:
+		var pos: Array = tracks[f]; var hs: Array[float] = []
+		for i in n: hs.append((pos[i].y + pos[i + 1].y) / 2)
+		var s := hs.duplicate(); s.sort()
+		for i in n: if hs[i] <= s[int(n * 0.3)] + 0.03 * (s[-1] - s[0]): all.append(-(pos[i + 1].z - pos[i].z) * n / len_)
+	all.sort(); return all[all.size() / 2]

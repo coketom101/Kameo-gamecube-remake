@@ -63,7 +63,8 @@ func _physics_process(dt: float) -> void:
 	var f := Vector3(-sin(yaw), 0, -cos(yaw)); var go := Vector3.ZERO
 	match state:
 		"walk":
-			yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1 - exp(-2.6 * dt)); go = f * (3.4 if far > 4.5 else 0.0); model.loop("walk" if far > 4.5 else "idle", 1.0)
+			yaw = lerp_angle(yaw, atan2(-d.x, -d.z), 1 - exp(-2.6 * dt)); go = f * (3.4 if far > 4.5 else 0.0); if far > 4.5: model.move(Vector2(velocity.x, velocity.z).length())
+			else: model.loop("idle")
 			_step += dt; if go != Vector3.ZERO and _step > 0.70: _step = 0; game.shake(0.14); game.sfx("stepheavy", 0); Fx.dust(game.world, global_position + f, 7, 1.3)
 			if t > 1.3: _state("smash" if far < 6.5 and turn % 3 != 2 else ("sweep" if far < 6.0 else ("charge" if far > 11 and turn % 2 == 0 else "shards")))
 			if state in ["smash", "sweep"]: model.once("attack" if state == "smash" else "attack2", 1.9 if state == "smash" else 1.4); to = pl; game.sfx("roar", -4)

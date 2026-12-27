@@ -125,7 +125,7 @@ func _physics_process(dt: float) -> void:
 	var want := mv.normalized() * top * minf(mv.length() * 1.05, 1.0) if mv.length() > 0.08 else Vector3.ZERO
 	if leap != Vector3.ZERO:
 		want = leap; if is_on_floor() and velocity.y <= 0: leap = Vector3.ZERO
-	if dodge_t > 0: want = forward() * 11.0
+	if dodge_t > 0: want = dodge_way * 11.0
 	if rush > 0:
 		rush -= dt; want = forward() * 24.0; model.loop("run", 2.4)
 		if Forms.can(form, "rods") and int(rush * 30) != int((rush + dt) * 30): Fx.zap(game.world, p + Vector3.UP * 0.6 - forward(), p + Vector3(randf_range(-1, 1), randf_range(0.1, 1.4), randf_range(-1, 1)), 0.05); game.strike(p + forward() * 0.8 + Vector3.UP * 0.6, 1.5, 3 + plus(), forward(), form)
@@ -148,8 +148,15 @@ func _physics_process(dt: float) -> void:
 		beats += 1; energy -= 0.10; velocity.y = 8.2; model.once("jump", 0.3); game.sfx("glide", -2); if kind == "blazecrest": game.gust(p, 4.0)
 		Fx.burst(game.world, p, {"n": 12, "c": Color(0.9, 1.0, 1.2, 0.7), "v": 3.0, "dir": Vector3.DOWN, "spread": 50.0, "size": 0.3, "life": 0.4})
 	if q.get("dodge", false) and is_on_floor() and dodge_t <= 0 and atk_t <= 0:
-		dodge_t = 0.42; invuln = maxf(invuln, 0.38); model.once("dodge", 0.42); game.sfx("dodge"); Fx.dust(game.world, p, 5, 0.6)
-		if mv.length() > 0.1: yaw = atan2(-mv.x, -mv.z)
+		dodge_t = 0.42; invuln = maxf(invuln, 0.38); game.sfx("dodge"); Fx.dust(game.world, p, 5, 0.6)
+		var hop := "dodge"
+		if mv.length() > 0.1:
+			var turn := angle_difference(yaw, atan2(-mv.x, -mv.z))
+			if game.lock and is_instance_valid(game.lock) and model.has_clip("dodge_left"): hop = "dodge" if absf(turn) < 0.8 else ("dodge_back" if absf(turn) > 2.3 else ("dodge_left" if turn > 0 else "dodge_right"))
+			if hop == "dodge": yaw += turn
+			dodge_way = Vector3(mv.x, 0, mv.z).normalized()
+		else: dodge_way = forward()
+		model.once(hop, 0.5 if hop == "dodge" and form == "fenna" else 0.42)
 	if q.get("attack", false): _attack()
 	combo_t = maxf(0, combo_t - dt); pow_t = maxf(0, pow_t - dt); ult_t = maxf(0, ult_t - dt)
 	if q.get("power", false): power(false)
@@ -384,8 +391,7 @@ func _animate(dt: float) -> void:
 	var dark := game.world.deep; var bright := Forms.can(form, "light"); night_lamp.visible = dark > 0.02; night_lamp.light_energy = dark * (2.6 if bright else 1.5); night_lamp.omni_range = lerpf(night_lamp.omni_range, 17.0 if bright else 10.0, 1 - exp(-4 * dt))
 	_was_wet = false; var hv := Vector2(velocity.x, velocity.z).length(); speed_now = hv; var s := S()
 	if not is_on_floor() and air_t > 0.1: still_t = 0; model.loop("glide" if gliding else ("jump" if velocity.y > 0 else "fall"))
-	elif hv > s.walk * 1.12: model.loop("run", hv / s.stride / (0.6 + 0.4 * size()))
-	elif hv > 0.35: model.loop("walk", hv / (s.stride * 0.42))
+	elif hv > 0.35: var ahead := forward(); model.move(hv, Vector2(velocity.dot(Vector3(-ahead.z, 0, ahead.x)), velocity.dot(ahead)) / hv, s.stride)
 	else:
 		still_t += dt; model.loop("idle"); if still_t > 6.5 and atk_t <= 0: still_t = randf_range(-5, 0); model.once("fidget", 3.0 if form == "fenna" else 2.4)
 	model.look(game.lock.centre() if game.lock and is_instance_valid(game.lock) else (_curious() if hv < 5 else Vector3.INF), dt)
@@ -397,6 +403,7 @@ func _animate(dt: float) -> void:
 	model.visible = invuln <= 0.0 or hurt_t <= 0.0 or fmod(invuln, 0.16) > 0.07; hurt_t = maxf(0, hurt_t - dt)
 
 var hurt_t := 0.0
+var dodge_way := Vector3.FORWARD
 func hurt(n: int, from := Vector3.INF) -> void:
 	if n > 0 and (invuln > 0 or burrow > 0): return
 	if ward > 0 and n > 0:
@@ -406,7 +413,7 @@ func hurt(n: int, from := Vector3.INF) -> void:
 	if n == 0: return
 	invuln = 1.2; hurt_t = 1.2; model.once("hurt", 0.4); game.sfx("hurt"); game.shake(0.25); create_tween().tween_method(model.flash, 0.9, 0.0, 0.25)
 	if from != Vector3.INF: var d := global_position - from; d.y = 0; velocity = d.normalized() * 7 + Vector3.UP * 5
-	if hp <= 0: game.fainted()
+	if hp <= 0: model.once("death" if model.has_clip("death") else "hurt", 1.1); game.fainted()
 
 func respawn() -> void: wall_n = Vector3.ZERO; global_position = safe + Vector3.UP * 0.6; velocity = Vector3.ZERO; swimming = false; charge_t = 0; reset_physics_interpolation()
 
