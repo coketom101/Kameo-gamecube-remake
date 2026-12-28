@@ -3,6 +3,7 @@ extends SceneTree
 ## godot --headless --path . -s tests/gait.gd
 
 const MIN_CLIPS := 14
+const NO_STEPS := {"lumisprite": ["walk", "run", "back", "charge"], "burrowfang": ["charge"], "forgefang": ["charge"], "karstback": ["charge"]}  # it hovers; they dig; it rolls in its shell
 var bad := 0
 func ok(c: bool, what: String) -> void: print(("  ok   " if c else "  FAIL ") + what); if not c: bad += 1
 
@@ -16,7 +17,7 @@ func _initialize() -> void:
 		if feet.is_empty(): for b in ["shin_l", "shin_r"]: if sk.find_bone(b) >= 0: feet.append(sk.find_bone(b))
 		var said: Array = []
 		for c: String in ["walk", "run", "charge", "back"]:
-			if feet.is_empty() or not m.has_clip(c): continue
+			if feet.is_empty() or not m.has_clip(c) or c in NO_STEPS.get(id, []): continue
 			var v := _pace(m, sk, feet, c); said.append("%s %.2f" % [c, v])
 			if c == "back": ok(v < -0.3, "%s steps backwards on purpose" % id)
 			elif v < 0.08: ok(false, "%s: %s goes at %.2f, the wrong way" % [id, c, v])

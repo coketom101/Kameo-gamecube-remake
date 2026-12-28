@@ -35,11 +35,10 @@ WOLF = dict(src="wolf", walk=1.15, run=1.35)
 LIZARD = dict(src="wolf", walk=1.3, run=1.3, body=0.6, low=True)
 STAG = dict(src="stag", walk=1.1, run=1.3)
 RHINO = dict(src="triceratops", walk=1.25, run=1.35)
-FOUR = {"auroramane": FOX, "blazecrest": FOX, "dustscale": LIZARD, "briardrake": LIZARD, "stormfin": LIZARD,
-        "forgefang": WOLF, "grovehorn": RHINO, "bastionback": RHINO}
+FOUR = {"dustscale": LIZARD}
 FOLK = ("olm", "tansy", "grumble", "nib", "pearl")
-GOLEM = ("prismgolem", "thornguard", "stillstone", "stonehorn", "magmaback", "frostmaw", "karstback")
-FIGHTER = ("emberclaw", "tidefin", "clingtail", "galecrest", "burrowfang", "thornroot", "stormtail")  # creatures built like people
+GOLEM = ("prismgolem", "thornguard", "stillstone", "stonehorn", "magmaback", "frostmaw", "karstback", "grovehorn", "bastionback")
+FIGHTER = ("emberclaw", "tidefin", "clingtail", "galecrest", "burrowfang", "thornroot", "stormtail", "blazecrest", "stormfin", "forgefang", "auroramane", "briardrake")  # creatures built like people
 
 
 def hero(sk, old):
@@ -212,9 +211,9 @@ def clips(name, sk, acts):
             else:  # the staff lies in the fist, not along the fingers as on the first model
                 i = c.sk.at["hand_r"]
                 c.r[:, i] = qmul(c.r[:, i], np.repeat(axis(np.array([1.0, 0, 0]), np.array([-90.0])), len(c.r), 0))
-    if name in ("burrowfang", "karstback"):
+    if name in ("burrowfang", "karstback", "forgefang"):
         out["charge"] = old["charge"]  # digging, and rolled up in the shell
-    if name == "galecrest":  # wings carry it, no free clip does
+    if name in ("galecrest", "blazecrest"):  # wings carry it, no free clip does
         for n in ("jump", "fall"):
             out[n] = old[n]
     out.update(recoil(sk, out))

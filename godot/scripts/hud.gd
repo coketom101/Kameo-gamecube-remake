@@ -33,11 +33,11 @@ var evo := PanelContainer.new(); var evo_l := {}
 var book := Control.new(); var book_l := {}; var book_id := "fenna"; var book_btn := {}
 var cred := Control.new()
 const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.72, -0.45, 2.3], "emberclaw": [1.62, -0.05, 1.45], "tidefin": [1.54, -0.05, 1.40], "bramble": [0.80, -0.1, 3.0], "cinderling": [0.90, -0.1, 3.3], "rimeling": [0.88, -0.1, 3.3], "boulderling": [0.78, -0.1, 3.0],
-	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9],
-	"burrowfang": [0.66, -0.75, 2.0], "frostmaw": [0.82, -0.85, 2.1], "karstback": [1.0, -1.35, 2.7], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1],
-	"thornroot": [1.52, -0.62, 2.1], "stormtail": [0.88, -0.66, 1.75], "duskwarden": [1.92, -0.2, 2.6], "stillstone": [1.45, -0.1, 2.9], "voltick": [0.55, -0.45, 2.4],
-	"blazecrest": [1.34, -0.55, 2.0], "grovehorn": [1.45, -1.0, 5.0], "stormfin": [1.42, -0.80, 2.2],
-	"forgefang": [0.95, -1.05, 2.9], "auroramane": [1.48, -0.75, 2.4], "briardrake": [1.68, -0.95, 2.6], "bastionback": [1.20, -1.35, 3.6], "stormwarden": [1.92, -0.2, 2.8]}
+	"clingtail": [1.36, -0.05, 1.35], "galecrest": [1.66, -0.05, 1.5], "magmaback": [2.08, -0.15, 2.3], "lumisprite": [1.22, 0.0, 1.5], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9],
+	"burrowfang": [1.24, -0.12, 1.5], "frostmaw": [1.72, -0.12, 1.7], "karstback": [1.84, -0.4, 2.4], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1],
+	"thornroot": [1.86, -0.05, 1.9], "stormtail": [1.5, -0.05, 1.4], "duskwarden": [1.92, -0.2, 2.6], "stillstone": [1.45, -0.1, 2.9], "voltick": [0.55, -0.45, 2.4],
+	"blazecrest": [1.72, -0.05, 1.75], "grovehorn": [1.90, -0.45, 3.0], "stormfin": [1.58, -0.05, 1.5],
+	"forgefang": [1.28, -0.12, 1.7], "auroramane": [1.55, -0.05, 1.6], "briardrake": [1.40, -0.05, 1.6], "bastionback": [1.92, -0.4, 2.9], "stormwarden": [1.92, -0.2, 2.8]}
 
 func setup(g: Game) -> void:
 	game = g; layer = 5; body = load("res://assets/fonts/fredoka-latin-600-normal.woff2"); fancy = load("res://assets/fonts/berkshire-swash-latin-400-normal.woff2")

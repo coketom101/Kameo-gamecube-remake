@@ -1,6 +1,8 @@
 """One body for creatures that stand like people: a skeleton from a few measurements, and muscles, hands and feet over it.
 Each creature's script brings its measurements, colours, head, clothes, plates and fins. The right side is +X; it looks to -Z."""
+import importlib.util
 import math
+import os
 from contextlib import contextmanager
 
 import bake
@@ -40,9 +42,9 @@ def start(name, J, tris=17000, scale=1.0, tail=()):
 
 
 @contextmanager
-def bigger(m, pivot, k):
-    """Everything made inside comes out k times its size, seen from pivot."""
-    G = T(*pivot) @ S(k, k, k) @ T(*(-q for q in pivot))
+def bigger(m, pivot, k, to=(0, 0, 0)):
+    """Everything made inside comes out k times its size, seen from pivot, and moved by to."""
+    G = T(*(p + t for p, t in zip(pivot, to))) @ S(k, k, k) @ T(*(-q for q in pivot))
     add, eye, n = m._add, m.eye, set(m.bm.verts)
     m._add = lambda kind, xf, *q: add(kind, G @ xf, *q)
 
@@ -56,9 +58,66 @@ def bigger(m, pivot, k):
     finally:
         m._add, m.eye = add, eye
         p = Vector(k64blend.G(Vector(pivot) + m.offset))
+        q = Vector(k64blend.G(Vector(pivot) + Vector(to) + m.offset))
         for v in m.bm.verts:
             if v not in n:
-                v.co = p + (v.co - p) * k
+                v.co = q + (v.co - p) * k
+
+
+def script(name, use="parts"):
+    """A creature's script from this folder, to borrow shapes from."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", name + ".py")
+    spec = importlib.util.spec_from_file_location("%s_%s" % (name, use), path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def based_on(leader, name, **changed):
+    """A fused creature: the leader's body in other colours, to which the caller adds what the partner brings.
+    changed: new values for the names at the top of the leader's script. Returns the model and that script."""
+    mod = script(leader, "for_" + name)
+    new = {getattr(mod, k): v for k, v in changed.items()}
+    for fn in vars(mod).values():
+        if getattr(fn, "__defaults__", None) and fn.__module__ == mod.__name__:
+            fn.__defaults__ = tuple(new.get(d, d) if isinstance(d, tuple) else d for d in fn.__defaults__)
+    for k, v in changed.items():
+        setattr(mod, k, v)
+    m = mod.build()
+    m.name = name
+    m.cur_stage = 0
+    return m, mod
+
+
+def follow(m, bones, first="tail1", lag=0.35, more=1.25):
+    """Bones added behind first swing after it."""
+    for f, keys, _ in m.actions.values():
+        if first in keys:
+            for i, b in enumerate(bones):
+                k = more ** (i + 1)
+                shift = max(1, round(f * lag * 0.08 * (i + 1)))
+                keys[b] = [(0, tuple(v * k for v in keys[first][0][1]))] + [(min(t + shift, f), tuple(v * k for v in q)) for t, q in keys[first][1:-1] if t + shift < f] + [(f, tuple(v * k for v in keys[first][-1][1]))]
+
+
+def wings(m, bones, fold=48.0, drop=8.0, amp=34.0):
+    """Wings made spread: folded back on the ground, beating in the air. bones: (name, side, lag)."""
+    from k64blend import loop, sinf
+    n = 12
+    for name, (f, keys, _) in m.actions.items():
+        beats = {"jump": (1, amp * 1.2, 14), "fall": (1, amp * 0.6, 26), "glide": (1, amp * 0.16, 10)}.get(name)
+        for b, x, lag in bones:
+            if beats:
+                k, d, up = beats
+                keys[b] = loop(f, n, lambda a, x=x, lag=lag: (0, -x * 6, x * (up + sinf(a * k - lag) * d)))
+            else:
+                k, d = {"idle": (2, 4), "walk": (2, 6), "run": (2, 8), "charge": (2, 8)}.get(name, (1, 5))
+                keys[b] = loop(f, n, lambda a, x=x, lag=lag: (0, -x * (fold + sinf(a * k - lag) * d), -x * drop))
+    for name in ("attack", "attack2", "special", "roar"):       # open for a moment
+        if name in m.actions:
+            f, keys, _ = m.actions[name]
+            for b, x, lag in bones:
+                shut, wide = (0, -x * fold, -x * drop), (0, -x * 4, x * 22)
+                keys[b] = [(0, shut), (round(f * 0.35), wide), (round(f * (0.75 if name == "roar" else 0.55)), wide), (f, shut)]
 
 
 def tint(m, base, to, mask, soft=0.012, like=0.07):
@@ -294,7 +353,14 @@ def clips(m, tail=(), stride=30, run=46, heavy=1.0, swim=False):
         if k:
             for i, t in enumerate(tail):
                 keys[t] = loop(f, n, lambda a, i=i: (sinf(a * 2 - i * .12) * 3 * k, sinf(a - i * .14) * 10 * k, 0))
-    if swim:  # flat in the water, arms by the sides, legs and tail beat together
-        beat = lambda p, d, o=0: loop(24, n, lambda a: (o + sinf(a - p) * d, 0, 0))
-        m.action("swim", 24, {"hips": beat(0, 7, -72), "spine": beat(.1, 6), "chest": beat(.2, 6), "head": beat(.3, -4, 52), "arm_l": loop(24, n, lambda a: (14, 0, -16 - sinf(a) * 6)), "arm_r": loop(24, n, lambda a: (14, 0, 16 + sinf(a) * 6)),
-                              "fore_l": loop(24, n, lambda a: (-14, 0, 0)), "fore_r": loop(24, n, lambda a: (-14, 0, 0)), "leg_l": beat(.15, 16), "leg_r": beat(.15, 16), "shin_l": beat(.3, 14, 14), "shin_r": beat(.3, 14, 14), "foot_l": beat(.4, 16, 40), "foot_r": beat(.4, 16, 40), **{t: beat(.2 + .1 * i, 16) for i, t in enumerate(tail)}}, root=[(0, (0, -0.42, 0)), (24, (0, -0.42, 0))])
+    if swim:
+        swims(m, tail)
+
+
+def swims(m, tail=()):
+    """Flat in the water, arms by the sides, legs and tail beat together."""
+    from k64blend import loop, sinf
+    n = 12
+    beat = lambda p, d, o=0: loop(24, n, lambda a: (o + sinf(a - p) * d, 0, 0))
+    m.action("swim", 24, {"hips": beat(0, 7, -72), "spine": beat(.1, 6), "chest": beat(.2, 6), "head": beat(.3, -4, 52), "arm_l": loop(24, n, lambda a: (14, 0, -16 - sinf(a) * 6)), "arm_r": loop(24, n, lambda a: (14, 0, 16 + sinf(a) * 6)),
+                          "fore_l": loop(24, n, lambda a: (-14, 0, 0)), "fore_r": loop(24, n, lambda a: (-14, 0, 0)), "leg_l": beat(.15, 16), "leg_r": beat(.15, 16), "shin_l": beat(.3, 14, 14), "shin_r": beat(.3, 14, 14), "foot_l": beat(.4, 16, 40), "foot_r": beat(.4, 16, 40), **{t: beat(.2 + .1 * i, 16) for i, t in enumerate(tail)}}, root=[(0, (0, -0.42, 0)), (24, (0, -0.42, 0))])

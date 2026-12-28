@@ -282,9 +282,9 @@ func _attack() -> void:
 				for i in (3 if third else 1): var d := forward().rotated(Vector3.UP, (i - 1) * 0.22 if third else 0.0); game.shoot(global_position + Vector3.UP * up + d * 0.6 * big, d, form, tgt if i == (1 if third else 0) else Vector3.INF, (1 if kind != "stormfin" else 3) + plus()))
 		"emberclaw", "galecrest", "blazecrest", "auroramane": atk_t = 0.34; model.once(clip, 0.36); game.sfx("swing"); velocity += forward() * (7.0 if kind == "galecrest" else 4.0)
 		"stormtail":
-			atk_t = 0.32; model.once(clip, 0.34); game.sfx("swing"); velocity += forward() * 5.0; var za := global_position + Vector3.UP * 0.6 * big; Fx.zap(game.world, za, za + forward().rotated(Vector3.UP, randf_range(-0.4, 0.4)) * 2.2 * big, 0.05)
+			atk_t = 0.32; model.once(clip, 0.34); game.sfx("swing"); velocity += forward() * 5.0; var za := global_position + Vector3.UP * 0.95 * big; Fx.zap(game.world, za, za + forward().rotated(Vector3.UP, randf_range(-0.4, 0.4)) * 2.2 * big, 0.05)
 		"clingtail":  # the tongue flicks out and back
-			atk_t = 0.42; model.once(clip, 0.42); game.sfx("spit"); var a := global_position + Vector3.UP * 0.45 * big + forward() * 0.6 * big; _tongue(a, tgt if tgt != Vector3.INF else a + forward() * 4.0 * big)
+			atk_t = 0.42; model.once(clip, 0.42); game.sfx("spit"); var a := global_position + Vector3.UP * 1.28 * big + forward() * 0.25 * big; _tongue(a, tgt if tgt != Vector3.INF else a + forward() * 4.0 * big)
 		_: atk_t = 0.6; model.once(clip, 0.62); game.sfx("swing2", -2); game.sfx("roar", -16); if big > 1.8: game.sfx("roar", -6)
 
 func _tongue(a: Vector3, b: Vector3) -> void:
@@ -334,9 +334,9 @@ func _special(q: Dictionary, dt: float) -> void:
 		if flame_t <= 0: model.once("special", 0.7)
 		flame_t = 0.15; energy -= dt * 0.36 / (1.0 + 0.35 * game.stage(form)); game.sfx_loop("glide", 0.4)
 	flame_t = maxf(0, flame_t - dt); var chill := Forms.can(form, "frost"); var on := flame_t > 0 and not chill; var cold := flame_t > 0 and chill
-	frost_fx.emitting = cold; frost_fx.position = forward() * 1.1 * size() + Vector3.UP * (0.75 if kind == "frostmaw" else 1.35) * size(); frost_fx.rotation.y = yaw
+	frost_fx.emitting = cold; frost_fx.position = forward() * 1.1 * size() + Vector3.UP * (1.62 if kind == "frostmaw" else 1.35) * size(); frost_fx.rotation.y = yaw
 	if cold: game.frost(global_position + forward() * 2.6 + Vector3.UP * 0.6, 2.4, forward(), dt, form)
-	flame_fx.emitting = on; var f := forward(); flame_fx.position = f * 0.9 + Vector3.UP * 1.5 if kind == "emberclaw" else (f * 1.0 + Vector3.UP * 1.25) * size(); flame_fx.rotation.y = yaw; flame_light.position = f * 2.6 + Vector3.UP; flame_light.light_energy = lerpf(flame_light.light_energy, (3.0 + randf()) if on else 0.0, 0.3)
+	flame_fx.emitting = on; var f := forward(); flame_fx.position = f * 0.9 + Vector3.UP * 1.5 if kind == "emberclaw" else (f * 0.9 + Vector3.UP * 1.45) * size(); flame_fx.rotation.y = yaw; flame_light.position = f * 2.6 + Vector3.UP; flame_light.light_energy = lerpf(flame_light.light_energy, (3.0 + randf()) if on else 0.0, 0.3)
 	if on: game.burn(global_position + f * 2.4 + Vector3.UP * 0.8, 2.3, f, dt)
 
 func _to_rod(i: int) -> void: energy = maxf(0.0, energy - 0.12); zip = {"from": global_position, "to": game.world.rods[i].p + Vector3.UP * (RuinsWorld.ROD_TOP + 0.1), "t": 0.0, "rod": i}; velocity = Vector3.ZERO; game.sfx("blast", 0); model.once("jump", 0.4)
