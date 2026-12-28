@@ -103,7 +103,7 @@ func _strike(g: Array) -> void:
 		if lv >= 6 and ult_t <= 0: ult_t = 16.0; pow_t = maxf(pow_t, 4.0); cd = 1.4; model.once("roar", 1.0); Powers.ultimate(game, id, self, f, lv / 3); game.label(global_position + Vector3.UP * 2.4, Forms.ultimate(id), Elements.color(id)); return
 		if lv >= 3 and pow_t <= 0: pow_t = 7.0; cd = 1.1; model.once("special", 0.7); var ms := Forms.moves(id).filter(func(m: Dictionary) -> bool: return lv >= m.lv); var m1: Dictionary = ms[powers_used % ms.size()]; powers_used += 1; Powers.cast(game, m1, self, f, lv / 3); game.label(global_position + Vector3.UP * 2.2, m1.n, Elements.color(id)); return
 	model.once("attack2" if blows % 2 == 0 and model.has_clip("attack2") else "attack", 0.5)
-	if g[1] > 5: game.sfx("spit" if Mix.base(id) in ["tidefin", "stormfin"] else "bolt", -12); game.shoot(global_position + Vector3.UP * 0.75 + f * 0.6, f, id, foe.centre(), n); return
+	if g[1] > 5: game.sfx("spit" if Mix.base(id) in ["tidefin", "stormfin"] else "bolt", -12); game.shoot(global_position + Vector3.UP * (1.15 if Mix.base(id) == "tidefin" else 0.75) + f * 0.6, f, id, foe.centre(), n); return
 	velocity += f * 4 + Vector3.UP * 2.5; game.sfx("swing2", -12); var tgt := foe
 	get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
 		if is_instance_valid(tgt) and tgt.state != "dead" and is_instance_valid(self): Fx.burst(game.world, tgt.centre(), {"n": 14, "c": Elements.color(id) * 1.6, "v": 6.0, "size": 0.3, "life": 0.3}); tgt.damage(n, f, id); game.bonds.gain(0.045); if game.stage(id) > 2: game.shake(0.15); game.sfx("thud", -8))

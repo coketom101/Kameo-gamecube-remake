@@ -1,124 +1,79 @@
-"""Emberclaw (original design), in the bold cartoon look: a lightning-quick ember fox-cat drawn with a ruler. Deep chest,
-wasp waist, black gauntlet paws, blade ears, a masked face and a burning tail. Stage 1 lengthens the mane, stage 2 adds a
-blaze along the back."""
+"""Emberclaw (original design): an ember fox that stands like a fighter. A lean athlete's body in short red fur, dark clawed hands and
+paws, a fox's head with a human brow and gaze, a sash and wrapped wrists, and fire for a mane and a tail tip.
+Stage 1 lengthens the mane, stage 2 sets the shoulders and back alight."""
 import math
 
+import hero
 import numpy as np
+from hero import mus, off
+from k64blend import T, S, RX, RY, RZ
+from quad import absolute, bez, spike, tube
 
-import toon
-from k64blend import Model, T, S, RX, RY, RZ
-from quad import absolute, clips, leg_bones, spike, tube, LEGS, bez
+FUR, FUR_D, CREAM = (0.86, 0.27, 0.06), (0.52, 0.11, 0.04), (0.98, 0.78, 0.48)
+SOCK, FLAME, FLAME_D = (0.17, 0.085, 0.07), (1.0, 0.72, 0.18), (1.0, 0.42, 0.06)
+EYE, DARK, CLAW = (1.0, 0.70, 0.10), (0.05, 0.03, 0.03), (0.96, 0.88, 0.70)
+CLOTH, TRIM, WRAP = (0.30, 0.13, 0.17), (0.93, 0.62, 0.20), (0.80, 0.68, 0.50)
 
-FUR = (0.96, 0.30, 0.05)
-FUR_D = (0.72, 0.13, 0.05)
-CREAM = (1.0, 0.84, 0.50)
-SOCK = (0.11, 0.08, 0.11)
-FLAME = (1.0, 0.78, 0.16)
-FLAME_D = (1.0, 0.45, 0.06)
-EYE = (1.0, 0.88, 0.10)
-DARK = (0.06, 0.05, 0.07)
+J = dict(hip=(0.108, 0.84, 0.03), knee=(0.165, 0.49, -0.055), ankle=(0.180, 0.17, 0.10), shoulder=(0.225, 1.300, 0.0), elbow=(0.325, 1.045, 0.025), wrist=(0.360, 0.800, -0.045),
+         waist=(0, 0.98, 0.02), chest=(0, 1.14, 0.01), neck=(0, 1.375, 0.0), head=(0, 1.435, -0.01), jaw=(0, 1.500, -0.075))
 
 
 def build():
-    m = Model("emberclaw")
-    m.TRIS = 12000
-    m.SCALE = 0.9
-    toon.style(m, 0.004, 0.0045)
-    m.dense = lambda p: 1 + 0.9 * (p[:, 2] < -0.42)
-    m.SKIN = 0.035
-    m.force_clay = True
+    m = hero.start("emberclaw", J, 19000, 0.9, ((0, 0.90, 0.13), (0, 0.80, 0.36), (0, 0.92, 0.60)))
+    m.TUFT = 0.034
+    m.surf = {DARK: "eye", CLAW: "horn", CLOTH: "cloth", TRIM: "metal", WRAP: "cloth", "*": "fur"}
     m.glows(FLAME, FLAME_D)
-    m.bone("hips", (0, 0.68, 0.34))
-    m.bone("chest", (0, 0.72, -0.02), "hips")
-    m.bone("neck", (0, 0.82, -0.32), "chest")
-    m.bone("head", (0, 1.00, -0.50), "neck")
-    m.bone("jaw", (0, 0.95, -0.58), "head")
-    m.bone("tail1", (0, 0.74, 0.52), "hips")
-    m.bone("tail2", (0, 0.86, 0.78), "tail1")
-    m.bone("tail3", (0, 1.06, 0.98), "tail2")
-    F = ((0.17, 0.70, -0.24), (0.20, 0.37, -0.17), (0.20, 0.11, -0.25))
-    B = ((0.14, 0.66, 0.36), (0.19, 0.44, 0.26), (0.19, 0.17, 0.48))
-    leg_bones(m, F, B)
-
+    m.dense = lambda p: 1 + 1.6 * (p[:, 1] > 1.42)
+    m.hairy = lambda p: 0.55 + 0.45 * ((p[:, 1] > 1.18) | (p[:, 2] > 0.16))
+    hero.torso(m, FUR, FUR, 0.195, 0.120, 0.122, pecs=0.95)
+    hero.arms(m, FUR, 0.069, 0.066, 0.116, fingers=4, claw=CLAW, Hc=SOCK, Fc=FUR)
+    hero.legs(m, CLOTH, 0.108, 0.074, Lc=FUR, foot=hero.paw(SOCK, CLAW, 0.106), cuff=TRIM, loose=0.010)
+    hero.tint(m, FUR, CREAM, lambda p, n: np.interp(p[:, 1], (0.96, 1.05, 1.16, 1.28, 1.36), (0.035, 0.050, 0.074, 0.092, 0.050)) - np.abs(p[:, 0]) - 1.6 * np.maximum(p[:, 2] + 0.03, 0) - 9 * (p[:, 1] > 1.42), like=0.12)
+    for k in range(3):      # dark bars on the upper arms
+        hero.tint(m, FUR, SOCK, lambda p, n, k=k: 0.0085 - np.abs(p[:, 1] - 1.215 + 0.040 * k - 0.35 * (np.abs(p[:, 0]) - 0.28)) - 9 * (np.abs(p[:, 0]) < 0.235) - 0.5 * np.maximum(-p[:, 2] - 0.02, 0), 0.004)
     absolute(m, "chest")
-    m.blend = 0.07
-    m.sphere(FUR, 0.27, T(0, 0.74, -0.18) @ S(0.88, 0.98, 0.98))        # deep chest
-    m.sphere(FUR, 0.135, T(0, 0.75, 0.14) @ S(0.86, 0.86, 1.5))         # thin waist
-    absolute(m, "hips")
-    m.sphere(FUR, 0.185, T(0, 0.71, 0.37) @ S(0.92, 0.95, 1.05))
-    absolute(m, "neck")
-    m.seg(FUR, (0, 0.82, -0.27), (0, 0.99, -0.46), 0.17, 0.125)
-    m.blend = 0.010
-    for i in range(3):  # chest ruff, three big blades
-        x = (i - 1) * 0.10
-        spike(m, CREAM, (x, 0.86, -0.40), (x * 1.35, 0.50 + abs(i - 1) * 0.09, -0.47), 0.088, bend=(0, 0, -0.05))
-    for sx in (-1, 1):
-        for i in range(2):  # collar blades that sweep back
-            spike(m, SOCK if i else FUR, (sx * 0.12, 0.95 - i * 0.09, -0.38), (sx * (0.36 - i * 0.04), 0.90 - i * 0.14, -0.12), 0.075, bend=(sx * 0.05, 0.02, 0))
-
-    absolute(m, "head")
     m.blend = 0.03
-    m.sphere(FUR, 0.18, T(0, 1.07, -0.52) @ S(1.06, 0.84, 0.98))
-    m.limb(FUR, (0, 1.03, -0.60), (0, 1.005, -0.79), 0.088, 0.044)      # wedge of a muzzle
-    m.blend = 0.010
-    m.limb(CREAM, (0, 0.985, -0.62), (0, 0.982, -0.785), 0.072, 0.040)
-    m.sphere(DARK, 0.034, T(0, 1.032, -0.832) @ S(1.2, 0.8, 0.7))
-    for sx in (-1, 1):
+    m.limb(FUR, (0, 1.34, 0.0), (0, 1.47, -0.02), 0.062, 0.056)
+    m.blend = 0.012
+    for i in range(5):   # a small ruff at the collar
+        x = (i - 2) * 0.036
+        spike(m, CREAM, (x, 1.385, -0.075), (x * 1.5, 1.265 + abs(i - 2) * 0.022, -0.128), 0.036, bend=(0, 0, -0.022))
+    for s, x, f in hero.sides(J):
+        absolute(m, "fore_" + s)
+        B, W = f("elbow"), f("wrist")
         m.blend = 0.012
-        spike(m, CREAM, (sx * 0.12, 1.00, -0.53), (sx * 0.31, 0.88, -0.36), 0.066)               # cheek blades
-        spike(m, FUR, (sx * 0.12, 1.05, -0.52), (sx * 0.37, 1.02, -0.32), 0.075)
-        # ears like blades, black at the tips
-        pts = bez((sx * 0.10, 1.15, -0.48), (sx * 0.20, 1.36, -0.45), (sx * 0.30, 1.66, -0.26), 20)
+        m.limb(SOCK, hero.lerp(B, W, 0.52), W, 0.046, 0.040)
+        spike(m, FUR, off(B, x * 0.01, 0.01, 0.02), off(B, x * 0.020, 0.050, 0.075), 0.026)            # elbow tuft
+        m.blend = 0.003
+        for i in range(4):   # wrist wraps
+            c = hero.lerp(B, W, 0.60 + i * 0.105)
+            m.sphere(WRAP, 0.0535 - i * 0.0015, T(*c) @ RZ(x * (0.14 + 0.10 * (-1) ** i)) @ S(1, 0.33, 1))
+        absolute(m, "shin_" + s)
+        B, W = f("knee"), f("ankle")
+        m.blend = 0.014
+        m.limb(SOCK, hero.lerp(B, W, 0.50), W, 0.047, 0.048)
+        spike(m, SOCK, off(hero.lerp(B, W, 0.72), 0, 0, 0.02), off(W, x * 0.006, 0.105, 0.060), 0.028)  # heel tuft
+    # sash and hanging cloth
+    hero.belt(m, CLOTH, 0.935, 0.134, 0.122, 0.022, 0.030, TRIM, 0.008)
+    hero.belt(m, TRIM, 0.972, 0.128, 0.114, 0.020, 0.008)
+    hero.flap(m, CLOTH, TRIM, 0.925, 0.600, 0.070, -0.105, 0.045)
+    hero.flap(m, CLOTH, TRIM, 0.925, 0.660, 0.062, 0.150, 0.050, back=True)
+    # strap across the chest
+    absolute(m, "chest")
+    m.blend = 0.004
+    q = bez((-0.165, 1.350, -0.050), (0.0, 1.215, -0.185), (0.135, 1.050, -0.085), 12)
+    for dy in (-0.012, 0, 0.012):
+        tube(m, CLOTH, [off(p, dy, dy, 0) for p in q], [0.012] * 13)
+    m.sphere(TRIM, 0.024, T(-0.045, 1.258, -0.138) @ RX(0.2) @ S(1, 1, 0.5))
+
+    with hero.bigger(m, (0, 1.43, -0.02), 1.20):
+        head(m)
+    tp = bez((0, 0.905, 0.12), (0, 0.66, 0.42), (0, 1.02, 0.66), 12)
+    for i in range(12):
+        absolute(m, ("tail1", "tail2", "tail3")[i // 4])
         m.blend = 0.03
-        for i, p in enumerate(pts):
-            t = i / 20
-            m.sphere(SOCK if t > 0.60 else FUR, 0.092 * (1 - t) ** 0.75 * (1 + 0.5 * t) + 0.007, T(*p) @ RY(-sx * 0.35) @ RZ(-sx * 0.3) @ S(1, 1.2, 0.40))
-        m.blend = 0.012
-        spike(m, CREAM, (sx * 0.110, 1.185, -0.512), (sx * 0.222, 1.445, -0.425), 0.046, bend=(-sx * 0.004, 0, -0.018))
-        e = T(sx * 0.088, 1.080, -0.655) @ RY(-sx * 0.62) @ RZ(sx * 0.42)
-        spike(m, SOCK, (sx * 0.045, 1.078, -0.668), (sx * 0.235, 1.175, -0.44), 0.050, bend=(sx * 0.03, 0.005, -0.045))   # mask sweeping back from the eyes
-        m.eye(e, 0.068, 0.042, EYE, slit=True, pupil=(0.34, 0.60), depth=0.62)
-    absolute(m, "jaw")
-    m.blend = 0.010
-    m.limb(CREAM, (0, 0.945, -0.62), (0, 0.940, -0.72), 0.050, 0.032)
-
-    for n in LEGS:
-        sx = -1 if n[1] == "l" else 1
-        f = n[0] == "f"
-        a, b, c = [(sx * q[0], q[1], q[2]) for q in (F if f else B)]
-        absolute(m, "leg_" + n)
-        m.blend = 0.04
-        m.sphere(FUR, 0.125 if f else 0.145, T(a[0], a[1], a[2]) @ S(0.75, 1.15, 1.0))
-        m.seg(FUR, a, b, 0.095 if f else 0.12, 0.050)
-        absolute(m, "shin_" + n)
-        m.blend = 0.02
-        m.sphere(FUR, 0.052, T(*b))
-        m.blend = 0.008
-        m.seg(SOCK, (b[0], b[1] - 0.03, b[2]), c, 0.056, 0.075 if f else 0.056)                    # black gauntlets that widen
-        spike(m, SOCK, (b[0], b[1] - 0.05, b[2] + 0.02), (b[0] + sx * 0.05, b[1] + 0.09, b[2] + 0.15), 0.046)   # elbow and hock blades
-        absolute(m, "foot_" + n)
-        m.blend = 0.02
-        m.sphere(SOCK, 0.066, T(*c))
-        if not f:
-            m.seg(SOCK, c, (c[0], 0.06, c[2] - 0.05), 0.055, 0.06)
-        zf = c[2] - (0.05 if f else 0.10)
-        w = 1.3 if f else 1.1
-        m.sphere(SOCK, 0.080 * w, T(c[0], 0.058, zf) @ S(1.0, 0.62, 1.20))
-        m.blend = 0.006
-        for t in (-1, 0, 1):
-            spike(m, CREAM, (c[0] + t * 0.056 * w, 0.048, zf - 0.075 * w + abs(t) * 0.014), (c[0] + t * 0.070 * w, 0.012, zf - 0.165 * w + abs(t) * 0.02), 0.024 * w, n=4, bend=(0, 0.018, 0))
-
-    tp = bez((0, 0.74, 0.50), (0, 0.66, 0.92), (0, 1.12, 1.00), 9)
-    for i in range(9):
-        absolute(m, ("tail1", "tail2", "tail3")[i // 3])
-        m.blend = 0.03 if i != 6 else 0.006
-        r = 0.045 + 0.075 * math.sin(i / 9 * math.pi)
-        m.limb(FUR if i < 6 else SOCK, tp[i], tp[i + 1], r, 0.045 + 0.075 * math.sin((i + 1) / 9 * math.pi))
-    # markings: pale underside, black stripes over the back
-    toon.mark(m, CREAM, lambda p: 0.10 - np.abs(p[:, 0]), lambda p: (p[:, 1] < 0.72) & (p[:, 1] > 0.45) & (p[:, 2] < 0.32), only=[FUR], line=0.007)
-    for k, z0 in enumerate((0.02, 0.15, 0.28, 0.41)):
-        toon.mark(m, SOCK, lambda p, z0=z0: 0.034 * np.clip((p[:, 1] - 0.70) / 0.12, 0, 1) - 0.003 - np.abs(p[:, 2] - z0 - 0.5 * (0.88 - p[:, 1])), lambda p: p[:, 1] > 0.68, only=[FUR])
-    # flames: crisp glowing licks
+        r = lambda j: 0.030 + 0.062 * math.sin(j / 12 * math.pi) ** 0.9
+        m.limb(FUR if i < 9 else SOCK, tp[i], tp[i + 1], r(i), r(i + 1))
     m.force_clay = False
 
     def lick(p, h, r, lean=(0, 0), stage=0, bone="tail3"):
@@ -127,16 +82,59 @@ def build():
         q = [q[0]] + q
         m.tongue(FLAME, q, [0.002] + [1.25 * r * (0.45 + 1.1 * t) * (1 - t) ** 0.75 + 0.001 for t in (i / 7 for i in range(8))])
     e = tp[-1]
-    lick((e[0], e[1] - 0.02, e[2]), 0.36, 0.085, (0, 0.10))
-    lick((e[0] - 0.05, e[1] - 0.02, e[2] + 0.03), 0.23, 0.05, (-0.08, 0.10))
-    lick((e[0] + 0.05, e[1] - 0.02, e[2] + 0.02), 0.25, 0.05, (0.08, 0.06))
-    for i in range(4):  # mane
-        z = -0.42 + i * 0.085
-        y = 1.165 - i * 0.075
-        lick((0, y, z), 0.19 - i * 0.012, 0.042, (0.02 * (-1) ** i, 0.13), 0, "head" if i == 0 else "neck")
-        lick((0.05 * (-1) ** i, y - 0.02, z + 0.02), 0.27, 0.045, (0.08 * (-1) ** i, 0.20), 1, "neck")
-    for i in range(5):
-        lick((0, 0.92 - i * 0.012, -0.10 + i * 0.12), 0.24, 0.05, (0.02 * (-1) ** i, 0.14), 2, "chest" if i < 3 else "hips")
+    lick((e[0], e[1] - 0.03, e[2]), 0.29, 0.062, (0, 0.08))
+    lick((e[0] - 0.035, e[1] - 0.03, e[2] + 0.02), 0.19, 0.038, (-0.06, 0.07))
+    lick((e[0] + 0.035, e[1] - 0.03, e[2] + 0.01), 0.21, 0.038, (0.06, 0.05))
+    for i in range(6):   # hair of fire from the brow down the neck
+        a = i / 5
+        y, z = 1.715 - 0.25 * a ** 1.5, -0.085 + 0.185 * math.sin(a * 1.75)
+        lick((0, y, z), 0.165 - 0.009 * i, 0.033, (0.012 * (-1) ** i, 0.085 + 0.02 * i), 0, "head")
+        if i < 5:
+            for sx in (-1, 1):
+                lick((sx * 0.036, y - 0.014, z + 0.020), 0.125, 0.026, (sx * 0.028, 0.080), 0, "head")
+        lick((0.022 * (-1) ** i, y - 0.01, z + 0.012), 0.23, 0.034, (0.05 * (-1) ** i, 0.15), 1, "head")
+    for sx in (-1, 1):
+        for i in range(3):
+            lick((sx * (0.235 + 0.02 * i), 1.345 - 0.025 * i, 0.0 + 0.025 * i), 0.19 - 0.03 * i, 0.034, (sx * 0.06, 0.08), 2, "arm_r" if sx > 0 else "arm_l")
+    for i in range(4):
+        lick((0, 1.36 - i * 0.085, 0.105 + 0.006 * i), 0.18, 0.036, (0.015 * (-1) ** i, 0.14), 2, "chest" if i < 3 else "spine")
     m.force_clay = True
-    clips(m, ("tail1", "tail2", "tail3"), stride=30, run_stride=50, bob=0.025, run_bob=0.10, jaw="jaw")
+    hero.clips(m, ("tail1", "tail2", "tail3"), stride=32, run=52, heavy=0.8)
     return m
+
+
+def head(m):
+    # the head: human brow, cheekbones and gaze on a short fox's muzzle
+    absolute(m, "head")
+    m.blend = 0.035
+    m.sphere(FUR, 0.108, T(0, 1.565, -0.035) @ S(0.96, 1.0, 1.06))
+    m.sphere(FUR, 0.080, T(0, 1.505, -0.075) @ S(0.96, 0.80, 0.95))
+    m.blend = 0.018
+    m.limb(FUR, (0, 1.535, -0.115), (0, 1.519, -0.200), 0.038, 0.024)
+    m.limb(CREAM, (0, 1.508, -0.110), (0, 1.503, -0.190), 0.036, 0.024)
+    m.blend = 0.006
+    m.sphere(DARK, 0.0145, T(0, 1.529, -0.206) @ S(1.25, 0.85, 0.75))
+    m.blend = 0.003
+    m.sphere(DARK, 1.0, T(0, 1.4915, -0.150) @ S(0.036, 0.0040, 0.062))                     # the line of the mouth
+    for sx in (-1, 1):
+        spike(m, DARK, (sx * 0.012, 1.548, -0.150), (sx * 0.074, 1.585, -0.090), 0.012, bend=(sx * 0.004, -0.010, -0.014))   # dark round the eyes
+        m.blend = 0.014
+        m.sphere(CREAM, 0.040, T(sx * 0.052, 1.512, -0.092) @ S(0.95, 0.80, 0.90))
+        spike(m, CREAM, (sx * 0.066, 1.512, -0.066), (sx * 0.142, 1.462, 0.000), 0.036)
+        spike(m, FUR, (sx * 0.076, 1.540, -0.050), (sx * 0.168, 1.512, 0.030), 0.034)
+        m.blend = 0.016
+        pts = bez((sx * 0.058, 1.632, -0.018), (sx * 0.105, 1.730, -0.005), (sx * 0.150, 1.870, 0.045), 16)
+        for i, p in enumerate(pts):
+            t = i / 16
+            m.sphere(SOCK if t > 0.66 else FUR, 0.047 * (1 - t) ** 0.70 * (1 + 0.55 * t) + 0.004, T(*p) @ RY(-sx * 0.35) @ RZ(-sx * 0.30) @ S(1, 1.2, 0.38))
+        m.blend = 0.006
+        spike(m, CREAM, (sx * 0.066, 1.652, -0.034), (sx * 0.112, 1.765, -0.006), 0.023, bend=(-sx * 0.002, 0, -0.008))
+        m.blend = 0.010
+        tube(m, FUR_D, bez((sx * 0.016, 1.572, -0.146), (sx * 0.045, 1.600, -0.142), (sx * 0.088, 1.604, -0.096), 6), [0.009, 0.013, 0.0145, 0.014, 0.012, 0.009, 0.004])  # brow
+        e = T(sx * 0.0445, 1.560, -0.1270) @ RY(-sx * 0.38) @ RZ(sx * 0.26)
+        m.blend = 0.003
+        m.sphere(DARK, 0.0285, e @ T(0, 0, 0.006) @ S(1.22, 0.88, 0.70))
+        m.eye(e, 0.0250, 0.0185, EYE, iris_r=0.90, pupil=(0.40, 0.52), slit=True, white=(0.95, 0.90, 0.78), depth=0.80)
+    absolute(m, "jaw")
+    m.blend = 0.008
+    m.limb(CREAM, (0, 1.480, -0.090), (0, 1.482, -0.166), 0.034, 0.020)

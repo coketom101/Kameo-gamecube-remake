@@ -1,9 +1,10 @@
 # Changelog
 
-## Godot, after preview 11 (2026-12-28): Bold cartoon look, first three creatures
-Thomas asked for the creatures to follow the style of a picture he sent. Only the style is taken (hard outlines, plain colours, exaggerated shapes); all designs are an original reconstruction.
-- `shaders/toon.gdshader` (light in steps) and `shaders/ink.gdshader` (the outline); `tools/sculpt/toon.py` and `bake.flat_paint` for plain colours, ink between colours and painted markings.
-- Stonehorn, Emberclaw and Tidefin reshaped and recoloured. Fusions led by them use the same look.
+## Godot, after preview 11 (2026-12-28): Creatures with human-like bodies, first three
+Thomas asked for creatures that are more human while keeping a creature feel. All designs are an original reconstruction. Not in a build yet.
+- **Stonehorn, Emberclaw and Tidefin redesigned.** They stand upright, with muscles, arms, hands and clothes, and keep their heads, horn, claws, fins and tails. The detailed painted look stays.
+- **Upright motions:** walking, running, punches, kicks, jumps and swimming, from the free KayKit clips and our own. Stonehorn's attack is now "Stone Fists".
+- `tools/sculpt/hero.py` is the shared human-like body for the creatures that follow. A cartoon look tried earlier the same day was taken out again.
 
 ## Godot preview 11 (2026-12-27): Everyone remade
 All designs are an original reconstruction.

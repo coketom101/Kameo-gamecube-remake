@@ -35,10 +35,11 @@ WOLF = dict(src="wolf", walk=1.15, run=1.35)
 LIZARD = dict(src="wolf", walk=1.3, run=1.3, body=0.6, low=True)
 STAG = dict(src="stag", walk=1.1, run=1.3)
 RHINO = dict(src="triceratops", walk=1.25, run=1.35)
-FOUR = {"emberclaw": FOX, "stormtail": FOX, "auroramane": FOX, "blazecrest": FOX, "frostmaw": WOLF, "burrowfang": WOLF, "clingtail": LIZARD, "dustscale": LIZARD, "briardrake": LIZARD, "stormfin": LIZARD,
-        "thornroot": STAG, "stonehorn": RHINO, "magmaback": RHINO, "karstback": RHINO, "forgefang": WOLF, "grovehorn": RHINO, "bastionback": RHINO}
+FOUR = {"stormtail": FOX, "auroramane": FOX, "blazecrest": FOX, "frostmaw": WOLF, "burrowfang": WOLF, "clingtail": LIZARD, "dustscale": LIZARD, "briardrake": LIZARD, "stormfin": LIZARD,
+        "thornroot": STAG, "magmaback": RHINO, "karstback": RHINO, "forgefang": WOLF, "grovehorn": RHINO, "bastionback": RHINO}
 FOLK = ("olm", "tansy", "grumble", "nib", "pearl")
-GOLEM = ("prismgolem", "thornguard", "stillstone")
+GOLEM = ("prismgolem", "thornguard", "stillstone", "stonehorn")
+FIGHTER = ("emberclaw", "tidefin")  # creatures built like people
 
 
 def hero(sk, old):
@@ -75,6 +76,18 @@ def golem(sk, old):
     hit = lambda c, n, share: aimed(c, HANDS, strike(old[n], HANDS), share)
     return {"idle": t("Idle_A", loop=True), "walk": t("Walking_A", loop=True), "run": t("Running_A", loop=True), "charge": stride(t("Running_A", loop=True).speed(1.25), 1.15), "attack": hit(t("Melee_2H_Slam"), "attack", 0.8), "attack2": hit(t("Melee_1H_Slash"), "attack2", 0.9),
             "attack_2": hit(t("Melee_Unarmed_Smash"), "attack", 0.62), "attack2_2": hit(t("Melee_Unarmed_Punch"), "attack2", 0.95), "hurt": t("Hit_A"), "roar": t("Flexing", a=0.05, b=0.6), "fidget_2": t("Idle_B", a=0, b=0.6), "death": t("Death_A")}
+
+
+def fighter(sk, old):
+    A, K = "adventurer", "kaykit_medium"
+    t = lambda src, clip, **k: two(sk, src, clip, **{"legs": -6 if src == A else 0, "arms": -6 if src == A else 4, **k})
+    ats = {n: strike(old[n], HANDS) for n in ("attack", "attack2")}
+    hit = lambda c, n, share: aimed(c, HANDS, ats[n], share)
+    return {"idle": t(A, "Idle_Neutral", loop=True), "walk": t(A, "Walk", loop=True), "run": stride(t(K, "Running_A", loop=True, arms=10), 1.15), "charge": stride(t(K, "Running_A", loop=True, arms=10).speed(1.25), 1.2),
+            "attack": hit(t(A, "Punch_Right"), "attack", 0.8), "attack_2": hit(t(A, "Punch_Left"), "attack", 0.8), "attack2": hit(t(K, "Melee_Unarmed_Attack_Kick", arms=8), "attack2", 0.9), "attack2_2": hit(t(K, "Melee_2H_Attack_Spin", arms=8), "attack2", 0.62),
+            "jump": t(K, "Jump_Start", a=0.35, b=1.0), "fall": t(K, "Jump_Idle", loop=True, ground=False), "land": t(K, "Jump_Land"), "dodge": t(A, "Roll", a=0.06, b=0.9),
+            "special": t(K, "Ranged_Magic_Spellcasting_Long", a=0, b=0.55, arms=8), "roar": t(K, "Ranged_Magic_Summon", a=0.1, b=0.75, arms=8), "throw": t(K, "Throw", arms=8), "cheer": t(K, "Cheering"),
+            "hurt": t(A, "HitRecieve"), "hurt_2": t(A, "HitRecieve_2"), "death": t(A, "Death"), "fidget_2": t(K, "Idle_B", arms=8)}
 
 
 def beast(sk, old, src, walk, run, body=0.8, low=False):
@@ -165,7 +178,7 @@ def clips(name, sk, acts):
         sk = Skeleton([str(x) for x in d["names"]], d["parents"].tolist(), d["t"], unit(d["r"].astype(float)))
     for n, (f, keys, root) in acts.items():
         old[n] = written(sk, f, keys, root, n in LOOPS or n == "jump")
-        if n in ON_SPOT and name not in ("tidefin", "voltick", "bramblemaw"):
+        if n in ON_SPOT and name not in ("voltick", "bramblemaw"):
             plant(old[n])
     if new_sk is not sk:
         sk = new_sk
@@ -176,6 +189,8 @@ def clips(name, sk, acts):
         new = folk(sk, old)
     elif name in GOLEM:
         new = golem(sk, old)
+    elif name in FIGHTER:
+        new = fighter(sk, old)
     elif name in FOUR:
         new = beast(sk, old, **FOUR[name])
     else:

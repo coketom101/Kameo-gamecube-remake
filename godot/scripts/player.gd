@@ -336,7 +336,7 @@ func _special(q: Dictionary, dt: float) -> void:
 	flame_t = maxf(0, flame_t - dt); var chill := Forms.can(form, "frost"); var on := flame_t > 0 and not chill; var cold := flame_t > 0 and chill
 	frost_fx.emitting = cold; frost_fx.position = forward() * 1.1 * size() + Vector3.UP * (0.75 if kind == "frostmaw" else 1.35) * size(); frost_fx.rotation.y = yaw
 	if cold: game.frost(global_position + forward() * 2.6 + Vector3.UP * 0.6, 2.4, forward(), dt, form)
-	flame_fx.emitting = on; var f := forward(); flame_fx.position = f * 0.9 + Vector3.UP * 1.0 if kind == "emberclaw" else (f * 1.0 + Vector3.UP * 1.25) * size(); flame_fx.rotation.y = yaw; flame_light.position = f * 2.6 + Vector3.UP; flame_light.light_energy = lerpf(flame_light.light_energy, (3.0 + randf()) if on else 0.0, 0.3)
+	flame_fx.emitting = on; var f := forward(); flame_fx.position = f * 0.9 + Vector3.UP * 1.5 if kind == "emberclaw" else (f * 1.0 + Vector3.UP * 1.25) * size(); flame_fx.rotation.y = yaw; flame_light.position = f * 2.6 + Vector3.UP; flame_light.light_energy = lerpf(flame_light.light_energy, (3.0 + randf()) if on else 0.0, 0.3)
 	if on: game.burn(global_position + f * 2.4 + Vector3.UP * 0.8, 2.3, f, dt)
 
 func _to_rod(i: int) -> void: energy = maxf(0.0, energy - 0.12); zip = {"from": global_position, "to": game.world.rods[i].p + Vector3.UP * (RuinsWorld.ROD_TOP + 0.1), "t": 0.0, "rod": i}; velocity = Vector3.ZERO; game.sfx("blast", 0); model.once("jump", 0.4)

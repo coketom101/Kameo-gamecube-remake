@@ -1,7 +1,7 @@
 # Next Tasks (build order)
 
 ## Godot version, next
-**Now (2026-12-28):** the bold cartoon look. Three creatures done (ids in `CharModel.TOON`); once Thomas likes them, the other creatures, enemies, bosses, special fusions and the kit parts (`tools/sculpt/kits.py`).
+**Now (2026-12-28):** human-like bodies for the creatures (`godot/tools/sculpt/hero.py`). Stonehorn, Emberclaw and Tidefin are done. Next: Clingtail, Galecrest, Lumisprite, Magmaback, Burrowfang and Frostmaw, then the bosses that can be played, the special fusions and the enemies, then preview 12 (version/code 13). Small flaws left: the edge of Tidefin's strap, the shape of the shell on its shoulder.
 
 Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable preview after each step.
 1. Done: Sunfall Canyon and the Glowdeep (preview 4). Get his view of it on his phone: frame rate, how dark the cave is, how hard Karstback is.

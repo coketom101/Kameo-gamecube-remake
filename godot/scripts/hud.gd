@@ -32,7 +32,7 @@ var duel_v: Array[SubViewport] = []
 var evo := PanelContainer.new(); var evo_l := {}
 var book := Control.new(); var book_l := {}; var book_id := "fenna"; var book_btn := {}
 var cred := Control.new()
-const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.12, -1.2, 3.1], "emberclaw": [1.12, -0.55, 1.75], "tidefin": [0.80, -0.55, 1.65], "bramble": [0.80, -0.1, 3.0], "cinderling": [0.90, -0.1, 3.3], "rimeling": [0.88, -0.1, 3.3], "boulderling": [0.78, -0.1, 3.0],
+const FRAME := {"fenna": [1.45, 0.0, 1.15], "stonehorn": [1.72, -0.45, 2.3], "emberclaw": [1.62, -0.05, 1.45], "tidefin": [1.54, -0.05, 1.40], "bramble": [0.80, -0.1, 3.0], "cinderling": [0.90, -0.1, 3.3], "rimeling": [0.88, -0.1, 3.3], "boulderling": [0.78, -0.1, 3.0],
 	"clingtail": [0.42, -0.75, 1.7], "galecrest": [1.15, -0.40, 1.9], "magmaback": [1.62, -0.75, 3.0], "lumisprite": [0.78, 0.0, 1.9], "bramblemaw": [1.45, -0.9, 3.9], "prismgolem": [2.0, -0.35, 3.6], "thornguard": [1.95, -0.25, 3.9],
 	"burrowfang": [0.66, -0.75, 2.0], "frostmaw": [0.82, -0.85, 2.1], "karstback": [1.0, -1.35, 2.7], "dustscale": [0.56, -0.62, 1.9], "gloomflit": [1.14, -0.1, 2.1],
 	"thornroot": [1.52, -0.62, 2.1], "stormtail": [0.88, -0.66, 1.75], "duskwarden": [1.92, -0.2, 2.6], "stillstone": [1.45, -0.1, 2.9], "voltick": [0.55, -0.45, 2.4],

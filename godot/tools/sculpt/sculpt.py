@@ -139,9 +139,6 @@ class SculptModel(_Base):
     TUFT = None      # length of the locks of fur; 0 for none
     LAND = True      # it stands on the ground, so no locks at its feet
     LID = 40         # how far open the upper lids rest, degrees
-    TOON = False     # the cartoon look: plain colours and ink lines, see bake.flat_paint
-    INK = 0.007      # half the width of those lines, metres
-    INK_COLOR = (0.05, 0.05, 0.08)
     hairy = None     # function(points) -> 0..1, where locks grow
     dense = None     # function(points) -> how much more texture they get
 
@@ -207,9 +204,11 @@ class SculptModel(_Base):
     def tongue(self, color, pts, radii, sides=10):
         """One smooth lathed shape along pts, for flames."""
         rings = []
+        w = Vector(pts[-1]) - Vector(pts[0])
+        ref = Vector((1, 0, 0)) if abs(w.x) < 0.7 * w.length else Vector((0, 0, 1))   # one for the whole shape, or it would twist
         for i, (p, r) in enumerate(zip(pts, radii)):
             d = (Vector(pts[min(i + 1, len(pts) - 1)]) - Vector(pts[max(i - 1, 0)])).normalized()
-            u = d.cross(Vector((0, 0, 1)) if abs(d.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            u = d.cross(ref).normalized()
             w = u.cross(d)
             rings.append([self.bm.verts.new(k64blend.G(Vector(p) + (u * math.cos(a) + w * math.sin(a)) * r)) for a in (k * math.tau / sides for k in range(sides))])
         for a, b in zip(rings, rings[1:]):
@@ -230,7 +229,7 @@ class SculptModel(_Base):
         self.sphere(col, 1.0, xf @ Matrix.Diagonal((rx, ry, rx * depth, 1)))
         self.force_clay, self.blend = was, blend
         inv = _npm(Matrix.LocRotScale(loc, rot, None).inverted())
-        self.paint.append((bake.ink_eye if self.TOON else bake.eye)(inv, (rx, ry), iris, **kw))
+        self.paint.append(bake.eye(inv, (rx, ry), iris, **kw))
         if self.LID:
             self.eyes.append([np.array(loc, np.float32), max(rx, ry), inv, (rx, ry, rx * depth), self.cur_bone, None])
 

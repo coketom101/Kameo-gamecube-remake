@@ -13,12 +13,6 @@ const LOOK := {
 	"blazecrest": {"rim": 0.42, "rimc": Color(1.0, 0.78, 0.45)}, "grovehorn": {"rim": 0.32, "emit": 0.5}, "stormfin": {"rim": 0.48, "rimc": Color(0.7, 0.88, 1.0), "emit": 1.0},
 	"forgefang": {"rim": 0.38, "rimc": Color(1.0, 0.66, 0.38)}, "auroramane": {"rim": 0.50, "rimc": Color(0.70, 1.0, 0.95), "emit": 0.9}, "briardrake": {"rim": 0.36, "rimc": Color(1.0, 0.86, 0.80), "emit": 0.9}, "bastionback": {"rim": 0.34, "rimc": Color(0.85, 0.90, 1.0)}, "stormwarden": {"rim": 0.48, "rimc": Color(0.66, 0.76, 1.0), "emit": 1.3},
 }
-## Drawn as cartoons: plain colours, light in steps and an ink line around the shape.
-const TOON := ["stonehorn", "emberclaw", "tidefin"]
-static var _inked: ShaderMaterial
-static func ink() -> ShaderMaterial:
-	if _inked == null: _inked = ShaderMaterial.new(); _inked.shader = load("res://shaders/ink.gdshader")
-	return _inked
 var anim: AnimationPlayer
 var mats: Array[ShaderMaterial] = []
 var glow: Array[ShaderMaterial] = []
@@ -84,7 +78,6 @@ static func make(id: String, stage_ := 0) -> CharModel:
 				sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.55 if id != "gloomflit" else 1.1); m.glow.append(sm)
 			else:
 				sm.shader = load("res://shaders/creature.gdshader") if id != "duskwarden" else _ghostly()
-				if id in TOON: sm.shader = load("res://shaders/toon.gdshader"); sm.next_pass = ink()
 				if n.begins_with("set_"):  # remade characters: one set of pictures for each kind of surface
 					for t: String in ["a", "n", "m"]: sm.set_shader_parameter("tex_" + t, load("res://assets/models/%s_%s_%s.png" % [suit if "cloth" in n else id, n.substr(4), t]))
 				if "vane" in n or n == "lid": sm.set_shader_parameter("gloss", 0.62)
