@@ -1,6 +1,6 @@
 extends SceneTree
 ## Records gameplay frames, one scene per run: godot --rendering-method mobile --fixed-fps 24 -s tests/clip.gd -- outdir scene
-## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, for any fusion: x_book x_tri x_fly x_powers x_king x_new1 x_new2 x_many, and for bonds: fuse blaze storm grove team tempest, and story scenes: s_open s_maw s_stone s_grow s_end. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
+## Scenes: run fight wall flame swim pouch catch evolve cling fly bomb boss giants morph powers golem guard book zoo h_a h_b h_c h_foes, and in the canyon: canyon dust dig plates frost floe karst roll, and in the ruins: night grow spark still volt dusk shade, and in the village: stroll olm forge mill parade, for any fusion: x_book x_tri x_fly x_powers x_king x_new1 x_new2 x_many, and for bonds: fuse blaze storm grove team tempest, and story scenes: s_open s_maw s_stone s_grow s_end. FPS in the environment must match --fixed-fps (24 if unset). The game is played by steering the real player, nothing is faked.
 var g: Game
 var p: Player
 var dir := ""
@@ -12,7 +12,7 @@ func rec(secs: float, b := {}, turn := 0.0) -> void:
 		var o := b.duplicate(); if not o.has("move"): o.move = Vector3.ZERO
 		p.bot = o; for key in ["attack", "special", "jump", "power", "ultra"]: b.erase(key)
 		if turn != 0.0: g.cam_yaw += turn / fps
-		g.mouse_idle = 0; p.invuln = 99; await process_frame; if zoom != 0: g.cam.fov = maxf(zoom, 1.0)
+		g.mouse_idle = 0; p.invuln = 99; await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_jpg("%s/%04d.jpg" % [dir, k], 0.93); k += 1
 func way(yaw: float, extra := {}) -> Dictionary:
@@ -29,13 +29,14 @@ func _initialize() -> void:
 	if OS.has_environment("FAST"): root.msaa_3d = Viewport.MSAA_DISABLED; root.anisotropic_filtering_level = Viewport.ANISOTROPY_DISABLED; root.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA  # drawing without a GPU
 	
 	g.hud.black.color.a = 0; g.hud.title.visible = false; g.hud.play.visible = true; g.story.show = false; g.start(true); g.unlocked = ["fenna", "stonehorn", "emberclaw", "tidefin"]
+	RenderingServer.frame_pre_draw.connect(func() -> void: if zoom != 0.0: g.cam.fov = zoom)
 	if OS.has_environment("FAST"): g.world.quality(1); root.msaa_3d = Viewport.MSAA_DISABLED
 	var foe := func(kd: String, x: float, z: float, hp := 0) -> Foe: g.spawn_foe(kd, g.world.ground(x, z)); var e: Foe = g.enemies[-1]; e.home = e.position; e.hp = hp if hp > 0 else e.hp; return e
 	var grown := func(id: String) -> void: g.grow[id] = 38; if id not in g.unlocked: g.rescue(id, true)
-	if a[1] in ["canyon", "dust", "dig", "plates", "frost", "floe", "karst", "roll"]:
+	if a[1] in ["canyon", "dust", "dig", "plates", "frost", "floe", "karst", "roll", "h_foes"]:
 		p.global_position = Vector3(0, 3, 54); g.move_to("canyon"); g.world.quality(1); g.flags.merge({"hint_stakestrue": true, "hint_sungatefalse": true, "hint_sungatetrue": true, "hint_vent0true": true, "hint_karst_seenfalse": true})
 		for id: String in ["burrowfang", "frostmaw", "magmaback", "clingtail"]: g.rescue(id, true)
-	if a[1] in ["stroll", "olm", "forge", "mill", "parade", "wear"]:
+	if a[1] in ["stroll", "olm", "forge", "mill", "parade", "wear", "h_a", "h_b", "h_c"]:
 		g.move_to("village"); g.world.quality(1); g.flags["won"] = true; g.flags["won2"] = true; g.flags["won3"] = true; g.flags.merge({"glow_hint": true, "hint_q_forge_readytrue": true, "hint_mill_ontrue": true}); var vw := g.world as VillageWorld
 		for id: String in ["thornroot", "stormtail", "magmaback", "galecrest"]: g.rescue(id, true)
 		g.hud.msg_t = 0; g.hud.ban.modulate.a = 0
@@ -43,6 +44,12 @@ func _initialize() -> void:
 			"stroll": await put(0.6, 47, 0.0, "fenna", -0.02); await rec(6.5, way(0.0, {"hold": true}))
 			"wear":  # her three outfits, close up
 				await put(0.6, 30, 0.0, "fenna", -0.02); p.yaw = PI; zoom = 26.0; await rec(1.4, {}, 0.12); g.next_outfit(); g.hud.msg_t = 0; await rec(1.4, {}, 0.12); g.next_outfit(); g.hud.msg_t = 0; await rec(1.4, {}, 0.12); zoom = 0.0
+			"h_a", "h_b", "h_c":  # everybody with a human-like body: a look, then a blow
+				for id: String in Array(a[2].split(",")) if a.size() > 2 else {"h_a": ["stonehorn", "emberclaw", "tidefin", "clingtail", "galecrest", "lumisprite"], "h_b": ["magmaback", "burrowfang", "frostmaw", "karstback", "thornroot", "stormtail"], "h_c": Bonds.FUSE.keys().slice(0, 7)}[a[1]]:
+					if id not in g.unlocked: g.unlocked.append(id)
+					g.grow[id] = 8; await put(0.6, 30, 0.0, id, -0.02); p.yaw = PI - 0.45; g.hud.ban.modulate.a = 0
+					zoom = rad_to_deg(2.0 * atan(0.95 * float(Forms.s(id).h) * p.size() / float(Forms.s(id).cam))); await rec(0.95, {}, 0.2); await rec(0.55, {"attack": true}, 0.2)
+				zoom = 0.0
 			"olm":
 				g.flags["q_tree"] = true; g.flags["tree"] = 2; vw.bloom(2, true); var o := g.villager("olm").position; await put(o.x - 1.2, o.z + 2.4, 0.4); await rec(0.4); g.act_on(); await rec(2.6); g.talk_next(); await rec(1.8)
 				for i in 9: if g.state == "talk": g.talk_next()
@@ -203,6 +210,15 @@ func _initialize() -> void:
 				if id not in g.unlocked: g.unlocked.append(id)
 				await put(-2, 38, 0.0, id, -0.06); p.yaw = PI - 0.6; zoom = 48.0 if id in ["stonehorn", "duskwarden", "grovehorn"] else 32.0; await rec(1.2, {}, 0.25)
 			zoom = 0.0
+		"h_foes":  # the enemies in a row, then at her
+			for e: Node in g.enemies: e.queue_free()
+			g.enemies.clear(); g.hud.play.visible = false; await put(1, 44.0, 0.0, "fenna", -0.08); var row := ["thornling", "voltick", "cinderling", "dustscale", "rimeling", "gloomflit", "boulderling"]; var es: Array = []
+			for i in row.size():
+				var e: Foe = foe.call(row[i], 1.0 + (i - 3) * 1.5, 38.0 + 0.3 * absf(i - 3), 60)
+				if e.get("buried"): e._bury(false)
+				e.set_physics_process(false); e.yaw = PI; e.model.rotation.y = PI; es.append(e)
+			p.visible = false; zoom = 34.0; await rec(2.2, {}, 0.05); p.visible = true; zoom = 0.0; g.hud.play.visible = true; p.set_form("emberclaw"); for e: Foe in es: e.set_physics_process(true)
+			for i in 5: await rec(0.5, {"attack": true})
 		"guard":
 			g.enemies.clear(); await put(-2, 40, 0.0); var tg: Foe = foe.call("thornguard", -2.6, 33.5); await rec(1.3)
 			for i in 6: if is_instance_valid(tg): p.yaw = atan2(-(tg.global_position.x - p.global_position.x), -(tg.global_position.z - p.global_position.z)); await rec(0.45, {"attack": true})

@@ -1,10 +1,14 @@
 # Changelog
 
-## Godot, after preview 11 (2026-12-28): Creatures with human-like bodies, first three
-Thomas asked for creatures that are more human while keeping a creature feel. All designs are an original reconstruction. Not in a build yet.
-- **Stonehorn, Emberclaw and Tidefin redesigned.** They stand upright, with muscles, arms, hands and clothes, and keep their heads, horn, claws, fins and tails. The detailed painted look stays.
-- **Upright motions:** walking, running, punches, kicks, jumps and swimming, from the free KayKit clips and our own. Stonehorn's attack is now "Stone Fists".
-- `tools/sculpt/hero.py` is the shared human-like body for the creatures that follow. A cartoon look tried earlier the same day was taken out again.
+## Godot preview 12 (2026-12-28): Creatures with human-like bodies
+Thomas asked for creatures that are more human while keeping a creature feel. All designs are an original reconstruction. The detailed painted look stays.
+- **All twelve creatures redesigned.** They stand upright, with muscles, arms, hands and clothes, and keep their heads, horns, claws, fins, wings and tails: Stonehorn a mountain warrior, Emberclaw a fire fox fighter, Tidefin a river guardian, Clingtail a climber in a scarf, Galecrest a winged hawk knight, Lumisprite a moth sprite, Magmaback a lava smith, Burrowfang a miner, Frostmaw a snow wrestler, Karstback an old tortoise warrior, Thornroot a stag guardian and Stormtail a storm runner.
+- **Seven special fusions follow:** Blazecrest, Grovehorn, Stormfin, Forgefang, Auroramane, Briardrake and Bastionback stand like people and carry parts of both creatures.
+- **Enemies too.** The four Thornling kinds are thorn goblins with arms and claws, Dustscale a lizard raider, Voltick a beetle knight with four arms, and Gloomflit a bat thief. They are fought as before.
+- **Upright motions:** walking, running, punches, kicks, jumps, flying, climbing, swimming and digging, from the free KayKit and Quaternius clips and our own. Some attacks have new names, such as Stone Fists, Talon Strike, Icicle Claws and Rampart Fists.
+- Camera, size, portraits and touch buttons fit the new bodies.
+- Bramblemaw, the boss with three heads, is still a beast: its fight is built on the three heads.
+- For developers: `tools/sculpt/hero.py` is the shared body; `hero.based_on` makes a fusion from its leader.
 
 ## Godot preview 11 (2026-12-27): Everyone remade
 All designs are an original reconstruction.

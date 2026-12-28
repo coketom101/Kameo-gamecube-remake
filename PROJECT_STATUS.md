@@ -2,12 +2,12 @@
 
 _Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 
-## Godot version (preview 11, 2026-12-27)
+## Godot version (preview 12, 2026-12-28)
 On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a better-fitting engine, on Windows and Android. The first region is rebuilt in `godot/`.
 - **Verified:** `tests/route.gd` plays Whisperwood Glade from the start to the Heartstone, 32 of 32 checks. In-game screenshots were reviewed on the phone renderer. Both builds export; the APK's signature is valid and its packed files start without script errors on Linux.
-- **Human-like creatures (2026-12-28, not in a build yet):** Stonehorn, Emberclaw and Tidefin. Seen in the viewer and in the glade on the phone renderer; `tests/gait.gd`, the story, bonds, mechanics and all region and route tests pass. Not run on a phone or PC, and Tidefin swimming at the water surface has not been looked at in the game.
+- **Human-like creatures (preview 12, 2026-12-28):** all twelve creatures, seven special fusions and the seven ordinary enemies that were beasts. Seen in the viewer from all sides and in their main moves; `tests/gait.gd` and all twelve test runs (mechanics, bonds, story, four regions, four routes) pass with them. Also seen in the game: the canyon boss fight with its stun, climbing a cliff and swimming. Not run on a phone or a Windows PC yet.
 - **Preview 2 on a real phone:** Thomas ran it on his Android phone and said it runs smoothly and the buttons feel right.
-- **Not verified:** previews 3 to 11 have not been run on a phone, so the frame rate there in the canyon, the ruins and the village is unknown, and no build has been run on a Windows PC. The music was chosen by measuring key, tempo and loudness, not by ear.
+- **Not verified:** previews 3 to 12 have not been run on a phone, so the frame rate there in the canyon, the ruins and the village is unknown, and no build has been run on a Windows PC. The music was chosen by measuring key, tempo and loudness, not by ear.
 - **Preview 2, verified by `tests/mechanics.gd`** (each one played headless): elemental shells, pouch summoning and companions, eating glow and evolving, catching, lock-on, wind columns, cliff climbing, flying, bombs, light against gloom, the Bramblemaw fight from face-off to end, saving, and the touch buttons.
 - **Preview 3, verified by `tests/mechanics.gd`:** both boss forms (as Fenna and from the pouch), the Prism Golem fight, the Thornguard's shield, ten levels and four shapes, all twenty powers and ultimates, the three-blow combo, music changes, the creature book and credits.
 - **Preview 4, verified by `tests/canyon.gd` and `tests/canyon_route.gd`:** the waygate both ways, burrowing and the stockade, the plates and the sun gate, frost on vents and water, companions doing those jobs, Dustscales and Gloomflits, the Karstback fight from waking to the Heartstone, the six new powers, saving across regions, and a walk from the canyon's waygate to its Heartstone.

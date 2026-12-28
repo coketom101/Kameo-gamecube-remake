@@ -1,7 +1,7 @@
 # Next Tasks (build order)
 
 ## Godot version, next
-**Now (2026-12-28):** human-like bodies for the creatures (`godot/tools/sculpt/hero.py`). Stonehorn, Emberclaw and Tidefin are done. Next: Clingtail, Galecrest, Lumisprite, Magmaback, Burrowfang and Frostmaw, then the bosses that can be played, the special fusions and the enemies, then preview 12 (version/code 13). Small flaws left: the edge of Tidefin's strap, the shape of the shell on its shoulder.
+**Done (2026-12-28):** human-like bodies for all creatures, special fusions and enemies (`godot/tools/sculpt/hero.py`), preview 12. Get Thomas's view of the designs. Ideas left: Bramblemaw as a human-like boss (its fight depends on three heads), the parts ordinary fusions borrow (`tools/sculpt/kits.py`), jaws that open without stretching, the edge of Tidefin's strap and the shape of its shoulder shell. The next APK needs version/code 14.
 
 Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable preview after each step.
 1. Done: Sunfall Canyon and the Glowdeep (preview 4). Get his view of it on his phone: frame rate, how dark the cave is, how hard Karstback is.

@@ -18,7 +18,7 @@ godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/bonds
 godot --headless --path godot --fixed-fps 60 --audio-driver Dummy -s tests/story.gd -- [opening bosses stones ending ...]  # the story scenes
 godot --path godot --fixed-fps 60 -s tests/story_shots.gd -- outdir [opening maw ending ...]  # a picture of every shot of a scene
 godot --path godot --fixed-fps 60 -s tests/play_shots.gd -- outdir [names]              # in-game screenshots
-godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim|pouch|catch|evolve|cling|fly|bomb|boss|giants|powers|golem|guard  # frames for a gameplay clip
+godot --path godot --fixed-fps 24 -s tests/clip.gd -- outdir run|fight|wall|flame|swim|pouch|catch|evolve|cling|fly|bomb|boss|giants|powers|golem|guard|h_a|h_b|h_c|h_foes  # frames for a gameplay clip
 godot --path godot -s tests/viewer.gd -- out.png fenna:idle:0:20 stonehorn              # character viewer
 godot --headless --path godot --export-release Windows        # to build/windows
 godot --headless --path godot --export-debug Android          # to build/android, needs an Android SDK and a debug keystore

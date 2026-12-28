@@ -377,7 +377,7 @@ func _caged() -> void:
 		var body := StaticBody3D.new(); body.collision_layer = SOLID; body.position = p; body.set_meta("kind", "cage"); body.set_meta("form", id); body.set_meta("hp", 3); add_child(body)
 		var mi := MeshInstance3D.new(); mi.mesh = prop("cage"); mi.scale = Vector3.ONE * (1.0 if id in ["stonehorn", "magmaback"] else 0.78); body.add_child(mi)
 		var cy := CylinderShape3D.new(); cy.radius = 2.1 * mi.scale.x; cy.height = 3.4; var c2 := CollisionShape3D.new(); c2.shape = cy; c2.position.y = 1.6; body.add_child(c2)
-		var m := CharModel.make(id); m.scale = Vector3.ONE * (0.8 if id == "stonehorn" else (0.62 if id == "magmaback" else 0.95)); m.rotation.y = {"stonehorn": PI, "emberclaw": PI, "tidefin": -PI / 2}.get(id, PI); body.add_child(m); cages[id] = body
+		var m := CharModel.make(id); m.scale = Vector3.ONE * (0.95 if id != "magmaback" else 0.85); m.rotation.y = {"stonehorn": PI, "emberclaw": PI, "tidefin": -PI / 2}.get(id, PI); body.add_child(m); cages[id] = body
 
 ## Motes and the region's Heartstone.
 func _treasure() -> void:
