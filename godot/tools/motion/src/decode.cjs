@@ -1,0 +1,9 @@
+// decodes glTF animations (also meshopt-compressed) to plain JSON: node dump.cjs decoder.cjs in.glb out.json
+const fs=require('fs');const M=require(process.argv[2]);const D=M.MeshoptDecoder||M;
+(async()=>{await D.ready;const b=fs.readFileSync(process.argv[3]);const n=b.readUInt32LE(12);const j=JSON.parse(b.subarray(20,20+n));const bin=b.subarray(20+n+8);
+const views=j.bufferViews.map(v=>{const e=(v.extensions||{}).EXT_meshopt_compression;if(!e)return bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength);const o=new Uint8Array(e.count*e.byteStride);D.decodeGltfBuffer(o,e.count,e.byteStride,bin.subarray(e.byteOffset||0,(e.byteOffset||0)+e.byteLength),e.mode,e.filter);return o;});
+const T={5126:[4,'getFloat32',1],5122:[2,'getInt16',32767],5120:[1,'getInt8',127],5123:[2,'getUint16',65535],5121:[1,'getUint8',255]};const C={SCALAR:1,VEC3:3,VEC4:4,MAT4:16};
+const acc=i=>{const a=j.accessors[i],[s,f,d]=T[a.componentType],c=C[a.type],v=j.bufferViews[a.bufferView];const st=(v.extensions?.EXT_meshopt_compression?.byteStride)||v.byteStride||s*c;const u=views[a.bufferView];const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);const o=[];for(let k=0;k<a.count;k++)for(let q=0;q<c;q++){let x=dv[f]((a.byteOffset||0)+k*st+q*s,true);if(a.componentType!=5126&&a.normalized)x=Math.max(-1,x/d);o.push(x);}return o;};
+const seen=new Set();const out={nodes:j.nodes.map(x=>({name:x.name,children:x.children||[],t:x.translation||[0,0,0],r:x.rotation||[0,0,0,1],s:x.scale||[1,1,1]})),clips:{}};
+for(const a of j.animations||[]){const nm=a.name.split('|').pop();if(out.clips[nm])continue;out.clips[nm]=a.channels.filter(c=>c.target.path!='weights'&&c.target.path!='scale').map(c=>{const s=a.samplers[c.sampler];return{node:c.target.node,path:c.target.path,interp:s.interpolation||'LINEAR',t:acc(s.input),v:acc(s.output)}});}
+fs.writeFileSync(process.argv[4],JSON.stringify(out));})();

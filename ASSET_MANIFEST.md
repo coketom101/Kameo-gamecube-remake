@@ -1,5 +1,7 @@
 # Asset Manifest
 
+_The Godot version lists its assets, including the free third-party ones, in `godot/ASSET_SOURCES.md`. This page covers the C++ version._
+
 Every asset is original. Game art is generated in code, apart from the small sample models listed below. No proprietary assets are used. Imported art (see MODELING_GUIDE.md) must be original, or carry a licence that allows redistribution, and must be listed here.
 
 | Asset | Source | Status |

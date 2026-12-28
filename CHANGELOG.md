@@ -1,5 +1,124 @@
 # Changelog
 
+## Godot preview 12 (2026-12-28): Creatures with human-like bodies
+Thomas asked for creatures that are more human while keeping a creature feel. All designs are an original reconstruction. The detailed painted look stays.
+- **All twelve creatures redesigned.** They stand upright, with muscles, arms, hands and clothes, and keep their heads, horns, claws, fins, wings and tails: Stonehorn a mountain warrior, Emberclaw a fire fox fighter, Tidefin a river guardian, Clingtail a climber in a scarf, Galecrest a winged hawk knight, Lumisprite a moth sprite, Magmaback a lava smith, Burrowfang a miner, Frostmaw a snow wrestler, Karstback an old tortoise warrior, Thornroot a stag guardian and Stormtail a storm runner.
+- **Seven special fusions follow:** Blazecrest, Grovehorn, Stormfin, Forgefang, Auroramane, Briardrake and Bastionback stand like people and carry parts of both creatures.
+- **Enemies too.** The four Thornling kinds are thorn goblins with arms and claws, Dustscale a lizard raider, Voltick a beetle knight with four arms, and Gloomflit a bat thief. They are fought as before.
+- **Upright motions:** walking, running, punches, kicks, jumps, flying, climbing, swimming and digging, from the free KayKit and Quaternius clips and our own. Some attacks have new names, such as Stone Fists, Talon Strike, Icicle Claws and Rampart Fists.
+- Camera, size, portraits and touch buttons fit the new bodies.
+- Bramblemaw, the boss with three heads, is still a beast: its fight is built on the three heads.
+- For developers: `tools/sculpt/hero.py` is the shared body; `hero.based_on` makes a fusion from its leader.
+
+## Godot preview 11 (2026-12-27): Everyone remade
+All designs are an original reconstruction.
+- **Fenna looks human.** Natural proportions, longer hair with a braid, and wings that show only while she is in the air.
+- **Three outfits:** the green Trail Coat she starts in, the blue Leaf Tunic and the Dawn Festival tunic. The Outfit button in the pause menu changes them; the choice is saved.
+- **The five villagers remade in Blender** with new clothes and faces that blink, speak and show their mood.
+- **Every creature, enemy, boss and special fusion re-sculpted.** Bodies are smoother, with a pass of fine detail on each surface: locks of fur, layered feathers, wing skin, leaves, bark, wrinkled hide, scales and cracked stone.
+- **Creatures blink**, fusions of two or three included.
+
+## Godot preview 10 (2026-12-27): Fenna remade, and everybody walks forward
+- **Fixed: Fenna and most creatures walked backwards.** The hand-written motions swung hanging limbs the wrong way. A new test (`tests/gait.gd`) measures the feet of every character, so it cannot come back unseen.
+- **Real motions for every creature.** Free (CC0) motions by Kay Lousberg and Quaternius, fitted to every skeleton by our own tools, with our own where nothing free fits. Fenna has 39: walk, run, sneak, sidesteps, steps back, rolls in four directions, attack chains, hurt, falling down and more. Feet keep pace with the ground.
+- **Striking while running.** Attacks, throws and flinches play on the upper body while the legs keep going.
+- **Fenna remade in Blender.** A new body, face, layered hair, woven tunic, leaf skirt, stitched boots, wings and lantern, with fine relief painted for each material. Her body starts from the free (CC0) MakeHuman figure, reshaped to our own design. She blinks, smiles, cheers and looks fierce when she strikes.
+- The other characters keep their earlier sculpts for now; they follow in the same way.
+
+## Godot preview 9 (2026-12-26): Any two, any three
+Almost every creature can now fuse with any other. The creatures, names and moves are an original reconstruction.
+- **Any two or three creatures fuse**, bosses included: 1,464 combinations. The one who leads gives the body, so the same three make three different creatures. Partners add horns, wings, tails, back pieces, colours, glowing veins, elements and what they can do in the world (fly, dive, burrow, light up the dark).
+- **Five more fusions with a model of their own:** Forgefang (Magmaback and Burrowfang), Auroramane (Frostmaw and Lumisprite), Briardrake (Clingtail and Bramblemaw), Bastionback (Karstback and Prism Golem) and Stormwarden (Duskwarden and Stormtail). That makes eight, and every creature and boss is in one.
+- **Three powers and an ultimate for everyone.** 32 new powers open at levels 5 and 8: shields, rings, rays, leaps and healing. N, or Swap on a phone, chooses which one the Power button uses.
+- **Bonus powers.** A fusion has its parents' powers and one of its own that joins their elements. Two last 45 seconds, three last 40.
+- **The Mix page** in the creature book shows any combination in 3D before it is made, and keeps the one Fenna likes best.
+- **Add.** A third creature can join a fusion that is already standing.
+- New key: N for the next power. There is no gamepad button for it yet.
+
+## Godot preview 8 (2026-12-26): Story scenes
+Short scenes played by the game's own models in the place where Fenna stands. The story, the words and the characters are an original reconstruction.
+- **An opening** over the glade, the first cage and the sleeping boss, ending behind Fenna's back so the game begins without a cut.
+- **Meeting a boss.** Each of the four has two shots and two lines of its own the first time, before the split-screen face-off.
+- **Bosses set free.** A beaten boss comes back without its thorns and meets Fenna before it joins her. The first creature out of a cage gets a moment too.
+- **Heartstones.** Fenna holds the stone up, then the camera goes to the waygate it has woken.
+- **Growing.** A creature's new shape is shown up close, unless there is a fight going on.
+- **An ending** at the Great Tree with everyone Fenna has freed, and a hint of what comes next.
+- Jump, attack or a tap goes to the next shot; Esc or the Skip button ends the scene. What a scene changes in the game is never lost by skipping it.
+- **Fixed:** a face-off that was interrupted could start a fight with a boss from another place.
+
+## Godot preview 7 (2026-12-26): Two shapes, one heart
+Team attacks and fused creatures. An original reconstruction: the three creatures, the moves and the idea of the bond are our own.
+- **The bond.** Hits fill a pink bar under the hearts, faster when a creature from the pouch lands them. A full bond buys one team attack or one fusion.
+- **Team attacks.** Two partners strike together, with a move for every pair of elements (21, and one more for the bosses' prism): Meteor Fall, Tempest, Firestorm, Spring Bloom and so on. The blow carries both elements, so either can break a shell. The partners are two creatures that are out, or Fenna's own form and one creature.
+- **Three fused creatures.** Emberclaw and Galecrest become Blazecrest, a gryphon that flies and breathes fire. Stonehorn and Thornroot become Grovehorn, a walking hill with a grove on its back. Tidefin and Stormtail become Stormfin, a storm sea dragon. Each has its own model, four shapes, an attack, a special, a Power and an Ultimate.
+- **Become or summon.** In one half's form Fenna becomes the fusion; otherwise it stands beside her, and a second press lets her step into it. It keeps what its halves could do in the world: cracked rock, seed beds, rods, diving, wind and flame. It lasts as long as the bond, 45 seconds, and glow it eats feeds its halves.
+- **Olm teaches it** once the Great Tree has its three Heartstones.
+- New keys: G for a team attack, H to fuse (or press and hold the left stick). Graphics quality moved to F9. On a phone the Team, Fuse, Become and Part buttons appear when they can be used.
+
+## Godot preview 6 (2026-12-26): Rootholm, the village
+A place between the regions, with people in it. An original reconstruction: the village, its people and everything they say are our own.
+- **Rootholm** lies round the Great Tree in late afternoon light: cottages, a smithy, a mill on a hill, a market, a pond with a jetty. The glade's waygate now leads here, the west gate goes to the canyon and the east gate to the ruins.
+- **Five people**, Olm, Tansy, Grumble, Nib and Pearl. They stroll and work, look up and wave, and talk in close-up with words that type themselves out.
+- **Seven side quests** with lasting rewards: energy that comes back faster, stronger Wisp Bolts, a garden where glow gathers, an arrow to the nearest mote, a third creature out at once, and two hearts. A Tasks page in the pause menu keeps track.
+- **The Great Tree** takes back each Heartstone and comes into blossom.
+- **24 more glimmer motes**, a village tune, and "Rootholm" on the title screen, in a save of its own with every creature free.
+
+## Godot preview 5 (2026-12-26): Moonfall Ruins
+The third region, and the first at night. The reference video shows ruins and night scenes; the place, its creatures and its puzzles are an original reconstruction.
+- **Moonfall Ruins:** a fallen city under a big moon, with stars, torches, fireflies and its own tune. A second waygate in the Glowdeep leads there once Karstback's Heartstone is found.
+- **Three new forms.** Thornroot wakes seed beds and raises a pillar of roots under its own feet. Stormtail leaps from rod to rod as lightning. The Duskwarden, the new boss, steps through foes and hangs on the night air. Each has ten levels, four shapes, a Power and an Ultimate, and can be thrown from the pouch.
+- **Two new foes, both catchable.** A Stillstone only moves when it is off the screen. A Voltick shocks whoever claws it while it shines.
+- **New puzzles:** roots that lift a barred gate, three storm rods that must hold their charge together, and braziers to light. Companions do these jobs too.
+- **Boss, the Duskwarden:** a shade that blows pass through. Three burning braziers pull it into the light for a while; then it blows them out.
+- **"Moonfall Ruins" on the title screen** starts there directly, in a save of its own.
+- **Fixed:** a bolt aimed at a cage could swerve to a creature close by. The creature book now has pages for the three ruins forms (missing from the first upload of this build).
+
+## Godot preview 4 (2026-12-26): Sunfall Canyon and the Glowdeep
+The second region. The reference video shows canyons and caves; the place, its creatures and its puzzles are an original reconstruction.
+- **Sunfall Canyon:** stepped sandstone walls, arches, giant ribs, dry grass. The glade's waygate wakes once the Forest Heartstone is back and leads there; it works both ways, and one save covers both regions.
+- **The Glowdeep:** a cave with its own ceiling and light, lit by crystals, mushrooms, a glowing pool and Fenna's lantern. Lumisprite lights a wider circle.
+- **Three new forms.** Burrowfang digs, moves unseen under the ground and bursts out below foes. Frostmaw's breath freezes water into floes to walk on and shuts steam vents. Karstback, the new boss, rolls through everything. Each has ten levels, four shapes, a Power and an Ultimate, and can be thrown from the pouch.
+- **Two new foes, both catchable.** Dustscales swim under the sand and burst out. Gloomflits are made of cave dark, so only light can touch them.
+- **New puzzles:** a stockade to dig out, a sun gate with two plates that have to be held down together (creatures from the pouch do it), and vents to freeze. Companions do the jobs that suit them without being told.
+- **Boss, Karstback:** a geode tortoise whose shell turns every blow, until its own roll takes it into a crystal pillar.
+- **"Sunfall Canyon" on the title screen** starts there directly, with the glade's creatures free, in a save of its own.
+- Two more tunes, for the canyon and the cave. The camera looks over Fenna's head when her back is to a wall. The rain-type ultimates now land on the ground every time.
+
+## Godot preview 3 (2026-12-26): bosses to play as, levels, powers and music
+Style and mechanics are measured against the reference video. Everything in it is an original reconstruction; nothing from the video is in the game.
+- **Beaten bosses join Fenna.** The Bramblemaw and the new Prism Golem can be turned into or thrown from the pouch. Their attacks carry every element, so they get through any shell.
+- **New boss, the Prism Golem.** It sleeps until the Bramblemaw is beaten. Its crystals change between fire, water and stone; the element that beats the colour cracks them and brings it to its knees.
+- **New soldier, the Thornguard:** a tall armoured brute whose shield stops blows from the front.
+- **Ten levels and four shapes for every creature**, by eating glow. The last shape is two and a half times the first one's size. Each shape has its own name. Fenna levels up from glimmer motes.
+- **Twenty new moves.** Every form has a Power from level 3 and an Ultimate from level 6: earthquakes, tornadoes, whirlpools, falling stars and more. Creatures thrown from the pouch use theirs too.
+- **Bosses are much bigger**, with mist over their arenas.
+- **Animation:** Fenna has a three-blow combo, a throw, a cast, a cheer and an idle fidget. Creatures, foes and bosses roar, eat, land, get stunned and swing two ways. Heads turn to look at things, and hair and tails swing behind the movement.
+- **Music:** five free tunes that fade between title, glade, high ground, fights and bosses. Sixteen new sound effects. Credits screen.
+- **Catching** is now seen from behind Fenna, with the live creature on the end of the thread.
+- **Creature book** (M, or in the pause menu): each form live, its level, its next shape and its four moves.
+- Sunbeams through the trees. Loading is about ten times quicker (20 s to 2 s in the headless test).
+
+## Godot preview 2 (2026-12-26): the mechanics seen in the reference video
+The ideas come from watching the GameCube-era part of the prototype video. All characters, names, art and rules here are an original reconstruction.
+- **Pouch summoning.** Fenna throws up to two creatures from the pouch. They follow her, fight beside her and pick foes their element can beat. One tap throws the best two, another calls them back.
+- **Elements: stone, fire, water, leaf.** Three new foes wear a shell that only the right element breaks: Boulderling (stone or leaf), Cinderling (water), Rimeling (fire). An icon over each foe shows what it needs.
+- **Eating and evolving.** Beaten foes drop glow, and glowing bugs live in the glade. Creatures leap at it and eat it. Five make a creature evolve, fourteen make it fully grown.
+- **Catching.** Wear a wild foe down until it is dazed, aim the lantern, and steer it into the dark heart of a rainbow tunnel. A card shows what was caught, and it can then be thrown from the pouch.
+- **Glade boss, the Bramblemaw.** Split-screen face-off, then three heads (stone, ember, frost) that each need their own element. A head that slams down is stuck for a moment.
+- **Four more creatures, newly sculpted:** Clingtail runs up any cliff, Galecrest flies on wing beats, Magmaback lays bombs that crack any shell, Lumisprite's light parts the gloom.
+- **Wind columns** lift a gliding Fenna. **Lock-on** keeps her facing a foe while she circles.
+- Leaves between the camera and the player now thin out.
+- Keys, gamepad and touch buttons for all of it; saves keep it. `tests/mechanics.gd` checks each mechanic by playing it.
+
+## Godot preview 1 (2026-12-26)
+- **New version of the first region in Godot 4.8** (`godot/`), for Windows and Android. The C++ game is unchanged.
+- Whisperwood Glade rebuilt (original reconstruction): rolling terrain, cliffs, a lake with a drowned arch, dense grass, trees, sky, soft shadows.
+- Fenna, Stonehorn, Emberclaw, Tidefin and the Thornling re-sculpted, each with colour, normal and gloss textures baked from the sculpt: hair strands, fur, woven cloth, cracked hide, painted faces and eyes.
+- Playable start to finish: three cages, Thornling fights, ledges, ivy climb, cracked wall, ice wall, dive, Forest Heartstone, saving.
+- Touch controls, phone graphics settings, title and pause menus.
+- Free assets for the first time: five CC0 ground, rock and bark textures from Poly Haven and two OFL fonts. See `godot/ASSET_SOURCES.md`.
+- `godot/tests/route.gd` plays the whole region by steering the real player (32 checks).
+
 ## 0.25.0 (2026-12-14)
 - **Character lighting, GameCube-era style** (GameCube and Enhanced modes; N64 Retro keeps plain lighting): the sun wraps softly round the dark side, ambient light is brighter from the sky than from the ground, and a soft rim light outlines characters against the scene.
 - **Animation cross-fades**: imported models blend between clips over 0.12 s (walk to run, run to jump, landing, attacks) instead of snapping. Used for the player's model.

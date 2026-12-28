@@ -1,5 +1,21 @@
 # Next Tasks (build order)
 
+## Godot version, next
+**Done (2026-12-28):** human-like bodies for all creatures, special fusions and enemies (`godot/tools/sculpt/hero.py`), preview 12. Get Thomas's view of the designs. Ideas left: Bramblemaw as a human-like boss (its fight depends on three heads), the parts ordinary fusions borrow (`tools/sculpt/kits.py`), jaws that open without stretching, the edge of Tidefin's strap and the shape of its shoulder shell. The next APK needs version/code 14.
+
+Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable preview after each step.
+1. Done: Sunfall Canyon and the Glowdeep (preview 4). Get his view of it on his phone: frame rate, how dark the cave is, how hard Karstback is.
+2. Done: Moonfall Ruins (preview 5). Get his view on his phone: frame rate with the torches, how dark the night is, how hard the Duskwarden is.
+3. Done: Rootholm, the hub village, with five people and seven side quests (preview 6). Get his view on his phone: frame rate, whether the quests are clear, how the talking feels.
+4. Done: team attacks for every pair of elements and three fusion forms (preview 7). Get his view on his phone: whether the bond fills at the right pace, whether 45 seconds is long enough, and which pairs he wants next.
+5. Done: story scenes (preview 8). Get his view: whether they are too long, and whether he wants voices or more of them.
+6. Done: any two or three creatures fuse, three powers for everyone (preview 9). Get his view: which mixes look wrong, which deserve a sculpt of their own, and the balance of the new powers. Give Swap a gamepad button.
+7. Done in preview 11 (get his view on his phone, frame rate too): every character remade in Blender with a skeleton, more motions and a last pass of fine detail. Done: motions for everyone and Fenna (preview 10). Villagers, creatures, enemies, bosses and special fusions followed in preview 11. Left over: the parts that ordinary fusions borrow (`godot/tools/sculpt/kits.py`) and jaws that open without stretching. Get his view of the new Fenna first where it changes the style.
+8. Port the remaining three creatures (Springhop, Pyrowing, Abysshell). Re-sculpt them with `godot/tools/sculpt` (each needs surfaces, painted eyes, a look, and an entry in `Forms.POWER`).
+9. Replace the synthesised sound effects that are left (`.wav` files) with free ones.
+
+## C++ version
+
 Done in 0.3: settings menu, Great Tree Hollow hub, waygates, Crystal Caverns first chamber, Magmaback, model import pipeline.
 Done in 0.4: all seven P1 items below, and the Prism Golem (item 17).
 Done in 0.5: items 8, 9, 15 and 17b, plus companion orders (Follow, Attack, Hold).

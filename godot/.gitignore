@@ -1,0 +1,8 @@
+.godot/
+*.import
+build/
+# these four must stay uncompressed: the shaders read slopes from them
+!assets/textures/detail.png.import
+!assets/textures/hearts.png.import
+!assets/textures/soft.png.import
+!assets/textures/smoke.png.import
