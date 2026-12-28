@@ -74,6 +74,24 @@ def tint(m, base, to, mask, soft=0.012, like=0.07):
     m.paint.append(fn)
 
 
+def onto(m, pts, d=(0, 0, 1), lift=0.0):
+    """Moves points along d to where they first meet what has been shaped so far, lift metres above it."""
+    D = np.array(Vector(d).normalized(), np.float32)
+    prims = m.clay.get(0, [])
+    t = np.arange(0, 3.0, 0.006, np.float32)
+    out = []
+    for p in pts:
+        a = np.array(p, np.float32) - D * 1.5
+        f = m._field(prims, a + t[:, None] * D)
+        i = int(np.argmax(f < 0))
+        if i == 0:
+            out.append(tuple(p))
+            continue
+        q = t[i - 1] + 0.006 * f[i - 1] / (f[i - 1] - f[i]) - lift
+        out.append(tuple(float(v) for v in a + D * q))
+    return out
+
+
 def lerp(a, b, t):
     return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
 
@@ -136,7 +154,7 @@ def torso(m, C, front, chest_r, waist_r, depth, pecs=1.0, belly=0.0, seam=None):
     return top
 
 
-def arms(m, C, up, low, hand, fingers=4, claw=None, fist=1.0, Hc=None, Fc=None, web=None):
+def arms(m, C, up, low, hand, fingers=4, claw=None, fist=1.0, Hc=None, Fc=None, web=None, pad=None):
     """up, low, hand: thickness of upper arm, forearm and hand. Hc: hand colour, Fc: forearm colour."""
     k = m.SCALE
     Hc, Fc = Hc or C, Fc or C
@@ -174,6 +192,8 @@ def arms(m, C, up, low, hand, fingers=4, claw=None, fist=1.0, Hc=None, Fc=None, 
             tube(m, Hc, [p0, p1, p2, p3], [r * 1.08, r * 1.05, r * 0.95, r * 0.74])
             m.sphere(Hc, r * 1.16, T(*p0))                                                                                      # knuckle
             tips.append((p1, p2, r))
+            if pad:
+                m.sphere(pad, 1.0, T(p3[0], p3[1] + r * 0.2, p3[2]) @ S(r * 1.25, r * 1.55, r * 1.70))
             if claw:
                 spike(m, claw, p3, (p3[0] - x * h * 0.16, p3[1] - h * 0.30, p3[2]), r * 0.80, n=4, bend=(x * h * 0.05, 0, 0))
         if web:
@@ -183,6 +203,8 @@ def arms(m, C, up, low, hand, fingers=4, claw=None, fist=1.0, Hc=None, Fc=None, 
         q0, q1, q2 = off(c, -x * h * 0.10, h * 0.20, -h * 0.42), off(c, -x * h * 0.22, -h * 0.20, -h * 0.78), off(c, -x * h * 0.30, -h * 0.58, -h * 0.80)
         m.blend = 0.012 * k
         tube(m, Hc, [q0, q1, q2], [h * 0.20, h * 0.165, h * 0.115])
+        if pad:
+            m.sphere(pad, h * 0.17, T(*q2) @ S(1, 1.2, 1))
         if claw:
             m.blend = 0.005 * k
             spike(m, claw, q2, off(q2, -x * h * 0.02, -h * 0.28, h * 0.04), h * 0.10, n=4)

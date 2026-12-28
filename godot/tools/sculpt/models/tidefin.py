@@ -117,7 +117,7 @@ def build():
     e = tp[-1]
     absolute(m, "tail2")
     root = [off(e, x * 0.016, 0.01 - abs(x) * 0.004, -0.02 - abs(x) * 0.012) for x in (-3, -2, -1, 0, 1, 2, 3)]
-    tips = [off(e, x * 0.066, -0.05 + 0.012 * abs(x), (0.150, 0.215, 0.215, 0.105)[3 - abs(x)] if False else (0.105, 0.165, 0.205, 0.175)[abs(x)]) for x in (-3, -2, -1, 0, 1, 2, 3)]
+    tips = [off(e, x * 0.066, -0.05 + 0.012 * abs(x), (0.105, 0.165, 0.205, 0.175)[abs(x)]) for x in (-3, -2, -1, 0, 1, 2, 3)]
     blade(m, root, tips, (0.013, 0.004))
     hero.clips(m, ("tail1", "tail2"), stride=30, run=46, heavy=0.9, swim=True)
     return m
