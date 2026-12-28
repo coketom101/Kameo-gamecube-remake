@@ -1,5 +1,10 @@
 # Changelog
 
+## Godot, after preview 11 (2026-12-28): Bold cartoon look, first three creatures
+Thomas asked for the creatures to follow the style of a picture he sent. Only the style is taken (hard outlines, plain colours, exaggerated shapes); all designs are an original reconstruction.
+- `shaders/toon.gdshader` (light in steps) and `shaders/ink.gdshader` (the outline); `tools/sculpt/toon.py` and `bake.flat_paint` for plain colours, ink between colours and painted markings.
+- Stonehorn, Emberclaw and Tidefin reshaped and recoloured. Fusions led by them use the same look.
+
 ## Godot preview 11 (2026-12-27): Everyone remade
 All designs are an original reconstruction.
 - **Fenna looks human.** Natural proportions, longer hair with a braid, and wings that show only while she is in the air.

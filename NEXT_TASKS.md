@@ -1,6 +1,8 @@
 # Next Tasks (build order)
 
 ## Godot version, next
+**Now (2026-12-28):** the bold cartoon look. Three creatures done (ids in `CharModel.TOON`); once Thomas likes them, the other creatures, enemies, bosses, special fusions and the kit parts (`tools/sculpt/kits.py`).
+
 Thomas said yes to this order on 2026-12-26 ("Yep go for it"), with a playable preview after each step.
 1. Done: Sunfall Canyon and the Glowdeep (preview 4). Get his view of it on his phone: frame rate, how dark the cave is, how hard Karstback is.
 2. Done: Moonfall Ruins (preview 5). Get his view on his phone: frame rate with the torches, how dark the night is, how hard the Duskwarden is.

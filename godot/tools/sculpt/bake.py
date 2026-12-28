@@ -276,7 +276,10 @@ def bake(model, ob, prims, stage, kinds, size, path, scale):
     ctx.rim = np.full(len(p), 0.5, np.float32)
     ctx.metal = np.zeros(len(p), np.float32)
     ctx.ao = ao
-    grain(ctx)
+    if model.TOON:
+        flat_paint(ctx, model, prims, parts, kinds)
+    else:
+        grain(ctx)
     ctx.p = flat                                    # painted lines follow the simple mesh, so they stay straight
     for fn in model.paint:
         fn(ctx)
@@ -305,6 +308,43 @@ def bake(model, ob, prims, stage, kinds, size, path, scale):
             out = out.resize((1024, 1024), Image.LANCZOS)
         out.save("%s_%d_%s.png" % (path, stage, tag))
     print("  baked stage %d: %d px, %.0f%% used, %.2f mm per texel" % (stage, size, mask.mean() * 100, mpt * 1000))
+
+
+def flat_paint(c, model, prims, parts, kinds):
+    """The cartoon look: plain colours without grain, only a breath of shade in the folds, and an ink line where two colours meet."""
+    c.rough[:] = 0.75; c.rim[:] = 0.6
+    near_ = {}
+    for pr, (ix, a) in zip(prims, parts):
+        v = near_.setdefault(tuple(pr.color), np.full(len(c.p), 9.0, np.float32))
+        if len(ix):
+            v[ix] = np.minimum(v[ix], a)
+    if len(near_) > 1:
+        two = np.partition(np.stack(list(near_.values())), 1, axis=0)[:2]
+        line = smooth(model.INK * 1.25, model.INK * 0.75, two[1] - two[0])
+        c.col[:] = mix(c.col, np.array(model.INK_COLOR, np.float32), line)
+    c.ao[:] = 0.80 + 0.20 * smooth(0.25, 0.55, c.ao)
+
+
+def ink_eye(inv, r, iris, slit=False, pupil=(0.30, 0.40), gaze=(0.0, 0.0), white=None, **_):
+    """A cartoon eye: one bright colour in a heavy dark ring, a hard pupil and one highlight."""
+    iris = np.array(iris, np.float32)
+
+    def fn(c):
+        q = c.p @ inv[:3, :3].T + inv[:3, 3]
+        x, y = q[:, 0] / r[0], q[:, 1] / r[1]
+        i = np.flatnonzero((c.kind == 7) & (np.abs(x) < 1.6) & (np.abs(y) < 1.6) & (np.abs(q[:, 2]) < 1.6 * max(r)))
+        if not len(i):
+            return
+        x, y = x[i], y[i]
+        col = np.tile(iris, (len(i), 1))
+        col = mix(col, np.minimum(iris * 1.15 + 0.22, 1), smooth(0.02, -0.02, y + 0.15))                   # lighter below, in one hard step
+        if pupil:
+            pd = np.hypot((x - gaze[0]) / (pupil[0] * (0.5 if slit else 1)), (y - gaze[1]) / (pupil[1] * (1.6 if slit else 1)))
+            col = mix(col, np.array((0.03, 0.03, 0.05), np.float32), smooth(1.05, 0.95, pd))
+        col = mix(col, np.ones(3, np.float32), smooth(0.19, 0.16, np.hypot(x + 0.30, y - 0.30)))
+        col = mix(col, np.array((0.03, 0.03, 0.05), np.float32), smooth(0.80, 0.85, np.hypot(x, y)))
+        c.col[i] = col; c.h[i] = 0; c.ao[i] = 1; c.rough[i] = 0.3; c.rim[i] = 0
+    return fn
 
 
 def grain(c):

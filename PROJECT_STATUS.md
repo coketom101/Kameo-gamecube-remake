@@ -5,6 +5,7 @@ _Updated 2026-12-14. Prototype 0.20 (the campaign can be finished)._
 ## Godot version (preview 11, 2026-12-27)
 On 2026-12-26 Thomas asked for GameCube-quality design with free assets and a better-fitting engine, on Windows and Android. The first region is rebuilt in `godot/`.
 - **Verified:** `tests/route.gd` plays Whisperwood Glade from the start to the Heartstone, 32 of 32 checks. In-game screenshots were reviewed on the phone renderer. Both builds export; the APK's signature is valid and its packed files start without script errors on Linux.
+- **Cartoon look (2026-12-28, not in a build yet):** Stonehorn, Emberclaw and Tidefin. Seen in the viewer and in the glade on the phone renderer; `tests/gait.gd`, `mechanics.gd` and the fusion parts of `bonds.gd` pass.
 - **Preview 2 on a real phone:** Thomas ran it on his Android phone and said it runs smoothly and the buttons feel right.
 - **Not verified:** previews 3 to 11 have not been run on a phone, so the frame rate there in the canyon, the ruins and the village is unknown, and no build has been run on a Windows PC. The music was chosen by measuring key, tempo and loudness, not by ear.
 - **Preview 2, verified by `tests/mechanics.gd`** (each one played headless): elemental shells, pouch summoning and companions, eating glow and evolving, catching, lock-on, wind columns, cliff climbing, flying, bombs, light against gloom, the Bramblemaw fight from face-off to end, saving, and the touch buttons.

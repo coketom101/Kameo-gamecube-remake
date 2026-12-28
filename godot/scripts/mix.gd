@@ -112,6 +112,7 @@ static func fit(b: String, sk: Skeleton3D, meshes: Array) -> Dictionary:
 static func _patterned(sh: Shader) -> Shader:
 	if _shaders.has(sh): return _shaders[sh]
 	var n := Shader.new(); n.code = sh.code.replace("uniform float flash = 0.0;", "uniform float flash = 0.0;\nuniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;\nuniform vec3 coat_a : source_color; uniform vec3 coat_b : source_color; uniform vec3 light_a : source_color; uniform vec3 light_b : source_color; uniform float tall = 1.0; uniform float top_k = 0.8;\nvarying vec3 rest;\nvoid vertex() { rest = CUSTOM0.xyz; }").replace("ALBEDO = c;", "float n1 = texture(noise_tex, rest.zy * 0.55 + rest.x * 0.13).r * 0.6 + texture(noise_tex, rest.zy * 1.7 + rest.x * 0.31).r * 0.4; float hgt = rest.y / tall + (n1 - 0.5) * 0.75; float lum = 0.34 + 1.25 * dot(c, vec3(0.3, 0.55, 0.15)); float low = smoothstep(0.46, 0.34, hgt); float high = smoothstep(0.66, 0.78, hgt); c = mix(c, coat_a * lum, low * 0.88); c = mix(c, coat_b * lum, high * top_k); float vein = smoothstep(0.90, 0.985, 1.0 - abs(texture(noise_tex, rest.zy * 0.42 + vec2(rest.x * 0.21, 0.37)).r - 0.5) * 2.6) * m.r; vec3 lit = mix(light_a, light_b, smoothstep(0.35, 0.65, hgt)) * vein;\n\tALBEDO = c;").replace("+ vec3(flash);", "+ lit * (0.55 + 0.25 * sin(TIME * 2.4 + rest.z * 5.0)) + vec3(flash);")
+	if sh.resource_path.ends_with("toon.gdshader"): n.code = n.code.replace("smoothstep(0.46, 0.34, hgt)", "smoothstep(0.405, 0.395, hgt)").replace("smoothstep(0.66, 0.78, hgt)", "smoothstep(0.715, 0.725, hgt)").replace("smoothstep(0.90, 0.985,", "smoothstep(0.955, 0.965,").replace("float lum = 0.34 + 1.25 * dot(c, vec3(0.3, 0.55, 0.15));", "float lum = dot(c, vec3(0.3, 0.55, 0.15)); lum = smoothstep(0.004, 0.03, lum) * (0.55 + 0.8 * lum);")  # cartoons have hard edges and keep their ink
 	_shaders[sh] = n; return n
 
 static func _dyed(b: String, mi: MeshInstance3D) -> ArrayMesh:
@@ -152,7 +153,9 @@ static func _wear(m: CharModel, sk: Skeleton3D, piece: String, bone: String, at:
 		elif "glow" in nm and from in ["prismgolem", "karstback"]: sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.5)
 		elif from == "frostmaw" and "glow" not in nm: sm.shader = load("res://shaders/crystal.gdshader"); sm.set_shader_parameter("color", Color.WHITE); sm.set_shader_parameter("glow", 0.15)
 		else: sm.shader = load("res://shaders/creature.gdshader"); sm.set_shader_parameter("rim_strength", 0.35); if "glow" in nm: sm.set_shader_parameter("emit", 0.9)
-		if sm.shader == load("res://shaders/creature.gdshader"): m.mats.append(sm)
+		if sm.shader == load("res://shaders/creature.gdshader"):
+			m.mats.append(sm)
+			if m.base in CharModel.TOON: sm.shader = load("res://shaders/toon.gdshader"); sm.next_pass = CharModel.ink()
 		mi.set_surface_override_material(i, sm)
 	h.add_child(mi); g.free()
 	if wing != 0.0: m.wings.append([h, h.transform, wing])
