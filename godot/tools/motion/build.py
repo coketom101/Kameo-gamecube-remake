@@ -35,10 +35,10 @@ WOLF = dict(src="wolf", walk=1.15, run=1.35)
 LIZARD = dict(src="wolf", walk=1.3, run=1.3, body=0.6, low=True)
 STAG = dict(src="stag", walk=1.1, run=1.3)
 RHINO = dict(src="triceratops", walk=1.25, run=1.35)
-FOUR = {"dustscale": LIZARD}
 FOLK = ("olm", "tansy", "grumble", "nib", "pearl")
-GOLEM = ("prismgolem", "thornguard", "stillstone", "stonehorn", "magmaback", "frostmaw", "karstback", "grovehorn", "bastionback")
-FIGHTER = ("emberclaw", "tidefin", "clingtail", "galecrest", "burrowfang", "thornroot", "stormtail", "blazecrest", "stormfin", "forgefang", "auroramane", "briardrake")  # creatures built like people
+GOLEM = ("prismgolem", "thornguard", "stillstone", "stonehorn", "magmaback", "frostmaw", "karstback", "grovehorn", "bastionback", "boulderling")
+FIGHTER = ("emberclaw", "tidefin", "clingtail", "galecrest", "burrowfang", "thornroot", "stormtail", "blazecrest", "stormfin", "forgefang", "auroramane", "briardrake",
+           "bramble", "cinderling", "rimeling", "dustscale", "voltick")  # creatures built like people
 
 
 def hero(sk, old):
@@ -190,8 +190,6 @@ def clips(name, sk, acts):
         new = golem(sk, old)
     elif name in FIGHTER:
         new = fighter(sk, old)
-    elif name in FOUR:
-        new = beast(sk, old, **FOUR[name])
     else:
         new = {}
     if name in GOLEM:

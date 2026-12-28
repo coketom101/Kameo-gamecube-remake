@@ -3,7 +3,7 @@ extends SceneTree
 ## godot --headless --path . -s tests/gait.gd
 
 const MIN_CLIPS := 14
-const NO_STEPS := {"lumisprite": ["walk", "run", "back", "charge"], "burrowfang": ["charge"], "forgefang": ["charge"], "karstback": ["charge"]}  # it hovers; they dig; it rolls in its shell
+const NO_STEPS := {"gloomflit": ["walk", "run", "back", "charge"], "lumisprite": ["walk", "run", "back", "charge"], "burrowfang": ["charge"], "forgefang": ["charge"], "karstback": ["charge"]}  # they hover; they dig; it rolls in its shell
 var bad := 0
 func ok(c: bool, what: String) -> void: print(("  ok   " if c else "  FAIL ") + what); if not c: bad += 1
 

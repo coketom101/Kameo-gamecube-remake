@@ -27,10 +27,10 @@ func setup(g: Game, p: Vector3, k := "thornling") -> void:
 	model.scale = Vector3.ONE * size; add_child(model); floor_max_angle = deg_to_rad(50); t = randf() * 2
 	for m: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false): m.visibility_range_end = 55.0
 	if k == "stillstone": s.radius = 0.55; s.height = 2.1; c.position.y = 1.07; aim = 1.15; rad = 0.7; model.loop("stand")
-	if k == "voltick": aim = 0.55; rad = 0.75
-	flies = k == "gloomflit"; if flies: aim = 0.55; rad = 0.7
+	if k == "voltick": aim = 0.8; rad = 0.6
+	flies = k == "gloomflit"; if flies: aim = 0.8; rad = 0.7
 	if k == "dustscale":
-		aim = 0.5; rad = 0.7; mound = Fx.particles({"n": 40, "once": false, "life": 0.7, "c": Color(0.60, 0.40, 0.22, 0.8), "c2": Color(0.48, 0.31, 0.17, 0.3), "add": false, "tex": "smoke", "v": 2.6, "dir": Vector3.UP, "spread": 55.0, "size": 0.8, "r": 0.4}); mound.local_coords = false; add_child(mound); _bury(true)
+		aim = 0.8; rad = 0.6; mound = Fx.particles({"n": 40, "once": false, "life": 0.7, "c": Color(0.60, 0.40, 0.22, 0.8), "c2": Color(0.48, 0.31, 0.17, 0.3), "add": false, "tex": "smoke", "v": 2.6, "dir": Vector3.UP, "spread": 55.0, "size": 0.8, "r": 0.4}); mound.local_coords = false; add_child(mound); _bury(true)
 	stars = Fx.particles({"n": 14, "once": false, "life": 0.8, "c": Color(2.0, 1.7, 0.6), "v": 0.8, "g": Vector3.ZERO, "size": 0.22, "r": 0.45}); stars.position.y = 1.65 * (1.8 if big else 1.0); stars.emitting = false; add_child(stars)
 
 func mark_y() -> float: return 1.35 if kind not in ["thornguard", "stillstone"] else 1.75

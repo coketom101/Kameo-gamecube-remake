@@ -46,7 +46,13 @@ def bigger(m, pivot, k, to=(0, 0, 0)):
     """Everything made inside comes out k times its size, seen from pivot, and moved by to."""
     G = T(*(p + t for p, t in zip(pivot, to))) @ S(k, k, k) @ T(*(-q for q in pivot))
     add, eye, n = m._add, m.eye, set(m.bm.verts)
-    m._add = lambda kind, xf, *q: add(kind, G @ xf, *q)
+
+    def big_add(kind, xf, *q):
+        was = m.blend
+        m.blend = was if was is None or k > 0.9 else was * k      # a shrunk head keeps its creases
+        add(kind, G @ xf, *q)
+        m.blend = was
+    m._add = big_add
 
     def big_eye(xf, rx, ry, *q, **kw):
         was, m._add = m._add, add
